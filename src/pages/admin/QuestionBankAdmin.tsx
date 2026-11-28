@@ -59,6 +59,7 @@ import type {
   Question,
   QuestionDifficulty,
   QuestionOption,
+  QuestionQualityStat,
   QuestionType,
 } from '@/services/question-bank/types';
 
@@ -524,13 +525,13 @@ function DuplicatesPanel() {
 }
 
 function QualityStatsPanel() {
-  const columns: ColumnDef<{
-    question: string;
-    text: string;
-    attempts: number;
-    correctRatePercent: number | null;
-    openIssueCount: number;
-  }>[] = [
+  const [stats, setStats] = useState<QuestionQualityStat[]>([]);
+
+  useEffect(() => {
+    getQualityStats().then(setStats);
+  }, []);
+
+  const columns: ColumnDef<QuestionQualityStat>[] = [
     {
       accessorKey: 'text',
       header: 'Câu hỏi',
@@ -553,10 +554,7 @@ function QualityStatsPanel() {
       columns={columns}
       getRowId={(r) => r.question}
       emptyLabel="Chưa có dữ liệu thống kê"
-      fetcher={async () => {
-        const res = await getQualityStats();
-        return { data: res, total: res.length };
-      }}
+      data={stats}
     />
   );
 }
@@ -782,9 +780,13 @@ export default function QuestionBankAdmin() {
             fetcher={async ({ page, pageSize, search, filters }) => {
               // Column filter popovers allow multi-select, but the API only takes one value per
               // field — best-effort: apply whichever is picked first.
+              // shortcut: BE question list has no text-search param yet — fetch one page (cap
+              // 100) and filter/paginate client-side so `total` matches the search results
+              // instead of the server's pre-search count; upgrade to a server `q` param if the
+              // bank grows past that.
               const res = await listQuestions({
-                page,
-                limit: pageSize,
+                page: 1,
+                limit: 100,
                 type: filters.type?.[0] as QuestionType | undefined,
                 difficulty: filters.difficulty?.[0] as QuestionDifficulty | undefined,
                 status: filters.status?.[0] as Question['status'] | undefined,
@@ -792,7 +794,8 @@ export default function QuestionBankAdmin() {
               const filtered = search
                 ? res.data.filter((q) => q.text.toLowerCase().includes(search.toLowerCase()))
                 : res.data;
-              return { data: filtered, total: res.meta?.total ?? filtered.length };
+              const start = (page - 1) * pageSize;
+              return { data: filtered.slice(start, start + pageSize), total: filtered.length };
             }}
             toolbarActions={[
               {

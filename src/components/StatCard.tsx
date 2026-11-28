@@ -7,13 +7,13 @@ import { cn } from '@/lib/utils';
 export type StatTone = 'blue' | 'peach' | 'mint' | 'blush' | 'lavender' | 'amber' | 'teal';
 
 const TONE_CARD: Record<StatTone, string> = {
-  blue: 'bg-gradient-to-br from-primary-soft to-white border-primary/15',
-  peach: 'bg-gradient-to-br from-accent-soft to-white border-accent/20',
-  mint: 'bg-gradient-to-br from-mint/35 to-white border-mint-foreground/15',
-  blush: 'bg-gradient-to-br from-blush/60 to-white border-blush-foreground/15',
-  lavender: 'bg-gradient-to-br from-lavender/70 to-white border-lavender-foreground/15',
-  amber: 'bg-gradient-to-br from-amber/60 to-white border-amber-foreground/15',
-  teal: 'bg-gradient-to-br from-teal/50 to-white border-teal-foreground/15',
+  blue: 'bg-gradient-to-br from-primary-soft to-card border-primary/15',
+  peach: 'bg-gradient-to-br from-accent-soft to-card border-accent/20',
+  mint: 'bg-gradient-to-br from-mint/35 to-card border-mint-foreground/15',
+  blush: 'bg-gradient-to-br from-blush/60 to-card border-blush-foreground/15',
+  lavender: 'bg-gradient-to-br from-lavender/70 to-card border-lavender-foreground/15',
+  amber: 'bg-gradient-to-br from-amber/60 to-card border-amber-foreground/15',
+  teal: 'bg-gradient-to-br from-teal/50 to-card border-teal-foreground/15',
 };
 
 const TONE_ICON: Record<StatTone, string> = {
@@ -152,7 +152,7 @@ export function StatCard({
           type="button"
           onClick={onViewMore}
           aria-label={`Xem chi tiết: ${label}`}
-          className="absolute right-4 top-4 flex h-7 w-7 items-center justify-center rounded-full bg-white text-foreground shadow-card transition-transform hover:translate-x-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="absolute right-4 top-4 flex h-7 w-7 items-center justify-center rounded-full bg-card text-foreground shadow-card transition-transform hover:translate-x-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <ArrowRight className="h-3.5 w-3.5" />
         </button>
@@ -164,7 +164,7 @@ export function StatCard({
       <div className="relative flex min-w-0 items-center gap-2.5">
         <span
           className={cn(
-            'flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white shadow-card',
+            'flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-card shadow-card',
             TONE_ICON[tone ?? 'blue'],
             !iconSrc && iconClassName,
           )}

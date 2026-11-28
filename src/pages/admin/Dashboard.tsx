@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { ColumnDef } from '@tanstack/react-table';
-import { motion, useReducedMotion } from 'framer-motion';
+import { useReducedMotion } from 'framer-motion';
 import {
   Area,
   AreaChart,
@@ -20,7 +20,6 @@ import { StatCard } from '@/components/StatCard';
 import { Card, CardTitle } from '@/components/ui/card';
 import { StatusBadge } from '@/components/StatusBadge';
 import { DataTablePage } from '@/components/DataTablePage';
-import { fadeUp, pickVariants, staggerContainer } from '@/lib/motion';
 import { listUsers } from '@/services/account';
 import type { AdminUser } from '@/services/account/account.admin.types';
 import { listIssueReports } from '@/services/question-bank';
@@ -139,9 +138,6 @@ export default function AdminDashboard() {
     [],
   );
 
-  const containerVariants = pickVariants(!!reduced, staggerContainer);
-  const itemVariants = pickVariants(!!reduced, fadeUp);
-
   return (
     <AppShell
       menu={adminMenu}
@@ -153,18 +149,13 @@ export default function AdminDashboard() {
       notificationCount={openIssueReports ?? 0}
       area="admin"
     >
-      <motion.div
-        initial="hidden"
-        animate="visible"
-        variants={containerVariants}
-        className="flex flex-col gap-6"
-      >
-        <motion.div variants={itemVariants}>
+      <div className="flex flex-col gap-6">
+        <div>
           <h2 className="text-xl font-bold text-foreground">Xin chào, Administrator</h2>
           <p className="text-sm text-muted-foreground">Tổng quan hệ thống NaviLearn</p>
-        </motion.div>
+        </div>
 
-        <motion.div variants={itemVariants} className="grid gap-4 lg:grid-cols-2">
+        <div className="grid gap-4 lg:grid-cols-2">
           <Card>
             <CardTitle className="mb-4">Lượt làm bài 30 ngày qua</CardTitle>
             <ResponsiveContainer width="100%" height={220}>
@@ -211,9 +202,9 @@ export default function AdminDashboard() {
               </BarChart>
             </ResponsiveContainer>
           </Card>
-        </motion.div>
+        </div>
 
-        <motion.div variants={itemVariants} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <StatCard icon={Users} label="Tổng người dùng" value={totalUsers ?? 0} tone="blue" />
           <StatCard
             icon={FileWarning}
@@ -228,9 +219,9 @@ export default function AdminDashboard() {
             value={aiRequests24h ?? 0}
             iconClassName="bg-gradient-to-br from-primary to-primary-hover"
           />
-        </motion.div>
+        </div>
 
-        <motion.div variants={itemVariants}>
+        <div>
           <h3 className="mb-3 font-semibold text-foreground">Người dùng mới nhất</h3>
           <DataTablePage
             columns={columns}
@@ -241,9 +232,9 @@ export default function AdminDashboard() {
               return { data: res.data, total: res.meta?.total ?? res.data.length };
             }}
           />
-        </motion.div>
+        </div>
 
-        <motion.div variants={itemVariants}>
+        <div>
           <Card>
             <CardTitle className="mb-4">Hoạt động AI gần đây</CardTitle>
             {recentAi.length === 0 ? (
@@ -268,8 +259,8 @@ export default function AdminDashboard() {
               </ul>
             )}
           </Card>
-        </motion.div>
-      </motion.div>
+        </div>
+      </div>
     </AppShell>
   );
 }

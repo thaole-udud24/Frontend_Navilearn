@@ -9,6 +9,7 @@ import { PATHS } from '@/routes/paths';
 import { studentMenu } from '@/config/menu.student';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { ClampLine, DataTablePage } from '@/components/DataTablePage';
 import { StatusBadge } from '@/components/StatusBadge';
@@ -165,17 +166,18 @@ export default function AdminReportItemsStudentPage() {
           </DialogHeader>
           <div className="flex flex-col gap-3 py-2">
             <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Tiêu đề sự cố" />
-            <select
-              value={issueType}
-              onChange={(e) => setIssueType(e.target.value as AdminReportIssueType)}
-              className="h-9 rounded-control border border-input bg-card px-3 text-sm text-foreground"
-            >
-              {Object.entries(ISSUE_TYPE_LABEL).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
+            <Select value={issueType} onValueChange={(v) => setIssueType(v as AdminReportIssueType)}>
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {Object.entries(ISSUE_TYPE_LABEL).map(([value, label]) => (
+                  <SelectItem key={value} value={value}>
+                    {label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
             <Input
               value={location}
               onChange={(e) => setLocation(e.target.value)}

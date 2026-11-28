@@ -15,15 +15,18 @@ import {
   YAxis,
 } from 'recharts';
 import { Download, FileCheck, LineChart as LineChartIcon, Route, Target, TrendingUp } from 'lucide-react';
+import type { ColumnDef } from '@tanstack/react-table';
 
 import { AppShell } from '@/layouts/AppShell';
 import { SubjectFilterPill } from '@/components/GlobalSubjectFilter';
+import { DataTablePage } from '@/components/DataTablePage';
+import type { RowAction } from '@/components/DataTablePage/types';
+import { StatusBadge } from '@/components/StatusBadge';
 import { useAuthStore } from '@/hooks/useAuth';
 import { useSelectedSubject } from '@/hooks/useSubjectStore';
 import { PATHS } from '@/routes/paths';
 import { studentMenu } from '@/config/menu.student';
 import { Button } from '@/components/ui/button';
-import { CardGridSkeleton } from '@/components/ui/skeleton';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
@@ -39,11 +42,11 @@ const LEVEL_LABEL: Record<Mastery['level'], string> = {
   mastered: 'Xuất sắc',
 };
 
-const LEVEL_TONE: Record<Mastery['level'], string> = {
-  novice: 'bg-muted text-muted-foreground',
-  developing: 'bg-primary-soft text-primary',
-  proficient: 'bg-info/15 text-info',
-  mastered: 'bg-primary text-primary-foreground',
+const LEVEL_VARIANT: Record<Mastery['level'], 'neutral' | 'warning' | 'info' | 'success'> = {
+  novice: 'neutral',
+  developing: 'warning',
+  proficient: 'info',
+  mastered: 'success',
 };
 
 function conceptName(concept: Mastery['concept']) {
@@ -70,9 +73,9 @@ export default function MasteryPage() {
     enabled: !!trendTarget,
   });
 
-  const { data, isLoading, refetch } = useQuery({
+  const { data, refetch } = useQuery({
     queryKey: ['mastery-list', selectedSubjectId ?? 'all'],
-    queryFn: () => listMasteries({ page: 1, limit: 50, subjectId: selectedSubjectId ?? undefined }),
+    queryFn: () => listMasteries({ page: 1, limit: 200, subjectId: selectedSubjectId ?? undefined }),
   });
 
   const { data: goalsRes } = useQuery({
@@ -218,7 +221,7 @@ export default function MasteryPage() {
                     dataKey="name"
                     axisLine={false}
                     tickLine={false}
-                    tick={{ fontSize: 12, fill: '#64748b' }}
+                    tick={{ fontSize: 12, fill: 'var(--muted-foreground)' }}
                   />
                   <YAxis hide domain={[0, 105]} />
                   <Tooltip
@@ -229,13 +232,13 @@ export default function MasteryPage() {
                     dataKey="score"
                     radius={[8, 8, 0, 0]}
                     maxBarSize={48}
-                    fill="var(--color-primary, #1d57bd)"
+                    fill="var(--primary)"
                   >
                     <LabelList
                       dataKey="score"
                       position="top"
                       formatter={(v) => `${v ?? 0}%`}
-                      style={{ fontSize: 12, fill: '#475569', fontWeight: 600 }}
+                      style={{ fontSize: 12, fill: 'var(--muted-foreground)', fontWeight: 600 }}
                     />
                   </Bar>
                 </BarChart>
@@ -248,67 +251,87 @@ export default function MasteryPage() {
           )}
         </section>
 
-        {isLoading && <CardGridSkeleton count={6} />}
-
-        {/* Grid thẻ chi tiết kiến thức */}
-        {!isLoading && items.length > 0 && (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {items.map((m) => (
-              <div
-                key={m._id}
-                className="flex flex-col gap-2.5 rounded-card border border-border bg-card p-4 shadow-card transition-shadow hover:shadow-md"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <span className="line-clamp-1 font-semibold text-foreground">
-                    {conceptName(m.concept)}
-                  </span>
-                  <span
-                    className={cn(
-                      'shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold',
-                      LEVEL_TONE[m.level],
-                    )}
-                  >
-                    {LEVEL_LABEL[m.level]}
-                  </span>
-                </div>
-
-                <div
+        {/* Bảng chi tiết kiến thức */}
+        <DataTablePage<Mastery>
+          columns={[
+            {
+              id: 'concept',
+              header: 'Chủ đề / Kiến thức',
+              accessorFn: (r) => conceptName(r.concept),
+              size: 280,
+              cell: ({ row }) => (
+                <span className="font-semibold text-foreground">{conceptName(row.original.concept)}</span>
+              ),
+            },
+            {
+              id: 'level',
+              accessorKey: 'level',
+              header: 'Mức độ',
+              size: 140,
+              cell: ({ row }) => (
+                <StatusBadge variant={LEVEL_VARIANT[row.original.level]}>
+                  {LEVEL_LABEL[row.original.level]}
+                </StatusBadge>
+              ),
+            },
+            {
+              id: 'score',
+              accessorKey: 'score',
+              header: 'Thành thạo',
+              size: 120,
+              cell: ({ row }) => (
+                <span
                   className={cn(
-                    'text-2xl font-bold',
-                    m.score >= 60 ? 'text-primary' : 'text-foreground',
+                    'font-bold',
+                    row.original.score >= 60 ? 'text-primary' : 'text-foreground',
                   )}
                 >
-                  {m.score}%
-                </div>
-
-                <div className="text-xs text-muted-foreground">
-                  {m.attemptsCount} lần làm · {m.correctCount} lần đúng
-                  {m.goalScore != null && ` · Mục tiêu: ${m.goalScore}%`}
-                </div>
-
-                <div className="mt-1 flex items-center gap-3 border-t border-border/60 pt-2.5">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setGoalTarget(m);
-                      setGoalValue(String(m.goalScore ?? 80));
-                    }}
-                    className="inline-flex items-center gap-1.5 text-xs font-medium text-foreground hover:text-primary"
-                  >
-                    <Target className="h-3.5 w-3.5 text-primary" /> Đặt mục tiêu
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setTrendTarget(m)}
-                    className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground"
-                  >
-                    <LineChartIcon className="h-3.5 w-3.5" /> Xu hướng
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
+                  {row.original.score}%
+                </span>
+              ),
+            },
+            {
+              id: 'attempts',
+              accessorKey: 'attemptsCount',
+              header: 'Số lần làm / đúng',
+              size: 150,
+              cell: ({ row }) => (
+                <span className="text-muted-foreground">
+                  {row.original.attemptsCount} lần · {row.original.correctCount} đúng
+                </span>
+              ),
+            },
+            {
+              id: 'goalScore',
+              accessorKey: 'goalScore',
+              header: 'Mục tiêu',
+              size: 110,
+              cell: ({ row }) =>
+                row.original.goalScore != null ? `${row.original.goalScore}%` : 'Chưa đặt',
+            },
+          ] satisfies ColumnDef<Mastery>[]}
+          data={items}
+          getRowId={(r) => r._id}
+          searchPlaceholder="Tìm theo tên chủ đề kiến thức…"
+          emptyLabel="Chưa có dữ liệu thành thạo cho môn học này."
+          rowActions={[
+            {
+              key: 'goal',
+              label: 'Đặt mục tiêu',
+              icon: <Target className="h-4 w-4" />,
+              onSelect: (m) => {
+                setGoalTarget(m);
+                setGoalValue(String(m.goalScore ?? 80));
+              },
+            },
+            {
+              key: 'trend',
+              label: 'Xem xu hướng',
+              icon: <LineChartIcon className="h-4 w-4" />,
+              onSelect: (m) => setTrendTarget(m),
+            },
+          ] satisfies RowAction<Mastery>[]}
+        />
       </div>
 
       <Dialog open={!!goalTarget} onOpenChange={(v) => !v && setGoalTarget(null)}>
@@ -354,7 +377,7 @@ export default function MasteryPage() {
                   <XAxis dataKey="date" tick={{ fontSize: 11 }} />
                   <YAxis domain={[0, 100]} />
                   <Tooltip />
-                  <Line type="monotone" dataKey="score" stroke="#4e88d9" strokeWidth={2} dot />
+                  <Line type="monotone" dataKey="score" stroke="var(--primary)" strokeWidth={2} dot />
                 </LineChart>
               </ResponsiveContainer>
             </div>

@@ -4,11 +4,13 @@ import type { ColumnDef } from '@tanstack/react-table';
 import { Check, Download, KeyRound, ShieldCheck, UserCog, Users } from 'lucide-react';
 
 import { DataTablePage } from '@/components/DataTablePage';
+import { EmptyState } from '@/components/EmptyState';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { StatusBadge } from '@/components/StatusBadge';
+import { StatCard } from '@/components/StatCard';
 import { cn } from '@/lib/utils';
 import {
   exportPermissionMatrix,
@@ -28,10 +30,10 @@ const ACCESS_LABEL: Record<RbacAccess, string> = {
 };
 
 const ACCESS_STYLE: Record<RbacAccess, string> = {
-  none: 'bg-slate-100 text-slate-500',
-  view: 'bg-blue-50 text-blue-700',
-  manage: 'bg-emerald-50 text-emerald-700',
-  own: 'bg-violet-50 text-violet-700',
+  none: 'bg-muted text-muted-foreground',
+  view: 'bg-primary-soft text-primary',
+  manage: 'bg-mint/40 text-mint-foreground',
+  own: 'bg-lavender text-lavender-foreground',
 };
 
 function AccessBadge({ value }: { value: RbacAccess }) {
@@ -40,14 +42,6 @@ function AccessBadge({ value }: { value: RbacAccess }) {
       {value !== 'none' && <Check className="mr-1 h-3.5 w-3.5" />}
       {ACCESS_LABEL[value]}
     </span>
-  );
-}
-
-function EmptyState({ text }: { text: string }) {
-  return (
-    <div className="rounded-card border border-dashed border-border px-4 py-12 text-center text-sm text-muted-foreground">
-      {text}
-    </div>
   );
 }
 
@@ -147,7 +141,7 @@ export default function AdminRbacItemsPage() {
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div>
           <p className="text-sm font-semibold text-primary">Tài khoản &amp; phân quyền</p>
-          <h1 className="mt-1 text-2xl font-bold text-foreground sm:text-3xl">Vai trò và phân quyền</h1>
+          <h1 className="mt-1 text-xl font-bold text-foreground">Vai trò và phân quyền</h1>
           <p className="mt-2 max-w-3xl text-sm text-muted-foreground sm:text-base">
             Tra cứu quyền cố định của Sinh viên và Quản trị viên. Hệ thống không cho tạo vai trò hoặc chỉnh
             quyền.
@@ -159,43 +153,16 @@ export default function AdminRbacItemsPage() {
       </div>
 
       {hasError && (
-        <div className="rounded-control border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+        <div className="rounded-control border border-danger/30 bg-danger/10 p-3 text-sm text-danger">
           Không thể tải một phần dữ liệu RBAC. Hãy kiểm tra Backend và thử lại.
         </div>
       )}
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {[
-          {
-            label: 'Vai trò hệ thống',
-            value: rolesQuery.data?.length ?? 0,
-            icon: ShieldCheck,
-            tone: 'bg-blue-50 text-blue-700',
-          },
-          { label: 'Tổng tài khoản', value: totalUsers, icon: Users, tone: 'bg-violet-50 text-violet-700' },
-          {
-            label: 'Tài khoản hoạt động',
-            value: activeUsers,
-            icon: UserCog,
-            tone: 'bg-emerald-50 text-emerald-700',
-          },
-          {
-            label: 'Nhóm quyền',
-            value: matrixQuery.data?.length ?? 0,
-            icon: KeyRound,
-            tone: 'bg-orange-50 text-orange-700',
-          },
-        ].map(({ label, value, icon: Icon, tone }) => (
-          <div key={label} className="rounded-card border border-border bg-card p-5 shadow-card">
-            <div className="flex items-center gap-3">
-              <span className={cn('flex h-10 w-10 items-center justify-center rounded-full', tone)}>
-                <Icon className="h-5 w-5" />
-              </span>
-              <span className="text-sm font-medium text-muted-foreground">{label}</span>
-            </div>
-            <p className="mt-4 text-3xl font-bold text-foreground">{value}</p>
-          </div>
-        ))}
+        <StatCard icon={ShieldCheck} label="Vai trò hệ thống" value={rolesQuery.data?.length ?? 0} tone="blue" />
+        <StatCard icon={Users} label="Tổng tài khoản" value={totalUsers} tone="lavender" />
+        <StatCard icon={UserCog} label="Tài khoản hoạt động" value={activeUsers} tone="mint" />
+        <StatCard icon={KeyRound} label="Nhóm quyền" value={matrixQuery.data?.length ?? 0} tone="peach" />
       </div>
 
       <Tabs defaultValue="matrix" className="space-y-4">
@@ -222,7 +189,7 @@ export default function AdminRbacItemsPage() {
                       </p>
                     </div>
                   </div>
-                  <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">
+                  <span className="rounded-full bg-muted px-2.5 py-1 text-xs font-semibold text-muted-foreground">
                     Cố định
                   </span>
                 </div>
@@ -234,7 +201,7 @@ export default function AdminRbacItemsPage() {
                   </div>
                   <div>
                     <p className="text-muted-foreground">Đang hoạt động</p>
-                    <p className="mt-1 text-xl font-bold text-emerald-600">{role.activeUsers}</p>
+                    <p className="mt-1 text-xl font-bold text-success">{role.activeUsers}</p>
                   </div>
                 </div>
               </article>
@@ -322,12 +289,15 @@ export default function AdminRbacItemsPage() {
                   </div>
                 ) : (
                   <div className="p-4">
-                    <EmptyState text="Tài khoản đang bị khóa nên không có quyền hiệu lực." />
+                    <EmptyState
+                      bordered
+                      title="Tài khoản đang bị khóa nên không có quyền hiệu lực."
+                    />
                   </div>
                 )}
               </div>
             ) : (
-              <EmptyState text="Chọn một tài khoản để xem quyền hiệu lực." />
+              <EmptyState bordered title="Chọn một tài khoản để xem quyền hiệu lực." />
             )}
           </section>
         </TabsContent>

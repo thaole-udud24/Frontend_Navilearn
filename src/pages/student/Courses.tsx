@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { ColumnDef } from '@tanstack/react-table';
 import { toast } from 'sonner';
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import {
@@ -46,11 +47,14 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { ConceptSelect } from '@/components/ConceptSelect';
+import { DataTablePage } from '@/components/DataTablePage';
+import type { RowAction } from '@/components/DataTablePage/types';
 import { StatusBadge } from '@/components/StatusBadge';
 import { StatCard } from '@/components/StatCard';
 import type { StatTone } from '@/components/StatCard';
 import { cn } from '@/lib/utils';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { getOpenDraft, listGoals, listPlans } from '@/services/planning';
 import { planningKeys } from '@/services/planning/queryKeys';
 import { exportMasteryReport } from '@/services/mastery';
@@ -1036,21 +1040,15 @@ export default function CoursesPage() {
       ) : (
         <>
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex gap-1 rounded-control border border-border bg-muted/40 p-1">
-              {(['all', 'active', 'done'] as const).map((t) => (
-                <button
-                  key={t}
-                  type="button"
-                  onClick={() => setTab(t)}
-                  className={cn(
-                    'rounded-control px-3 py-1.5 text-sm font-medium transition-colors',
-                    tab === t ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
-                  )}
-                >
-                  {TAB_LABEL[t]} ({t === 'all' ? cards.length : t === 'active' ? activeCount : doneCount})
-                </button>
-              ))}
-            </div>
+            <Tabs value={tab} onValueChange={(v) => setTab(v as 'all' | 'active' | 'done')}>
+              <TabsList>
+                {(['all', 'active', 'done'] as const).map((t) => (
+                  <TabsTrigger key={t} value={t}>
+                    {TAB_LABEL[t]} ({t === 'all' ? cards.length : t === 'active' ? activeCount : doneCount})
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+            </Tabs>
 
             <div className="flex flex-wrap items-center gap-2">
               <label className="relative w-full max-w-[200px]">
@@ -1064,14 +1062,15 @@ export default function CoursesPage() {
                 />
               </label>
               <GlobalSubjectFilter compact />
-              <select
-                value={sort}
-                onChange={(e) => setSort(e.target.value as 'newest' | 'name')}
-                className="h-9 rounded-control border border-input bg-card px-2.5 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <option value="newest">Mới nhất</option>
-                <option value="name">Tên A-Z</option>
-              </select>
+              <Select value={sort} onValueChange={(v) => setSort(v as 'newest' | 'name')}>
+                <SelectTrigger className="h-9 w-32">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="newest">Mới nhất</SelectItem>
+                  <SelectItem value="name">Tên A-Z</SelectItem>
+                </SelectContent>
+              </Select>
               <button
                 type="button"
                 onClick={() => setViewAll((v) => !v)}
@@ -1087,30 +1086,116 @@ export default function CoursesPage() {
               Không có môn học nào khớp với bộ lọc hiện tại.
             </p>
           ) : viewAll ? (
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {filtered.map((c, i) => (
-                <CourseCard
-                  key={c.subject._id}
-                  data={c}
-                  tone={toneForIndex(i)}
-                  onCta={() =>
+            <DataTablePage<CourseCardData>
+              columns={[
+                {
+                  id: 'name',
+                  accessorKey: 'name',
+                  header: 'Môn học',
+                  size: 260,
+                  cell: ({ row }) => {
+                    const c = row.original;
+                    return (
+                      <div>
+                        <p className="font-semibold text-foreground">{c.name}</p>
+                        {c.description && (
+                          <p className="line-clamp-1 text-xs text-muted-foreground">{c.description}</p>
+                        )}
+                      </div>
+                    );
+                  },
+                },
+                {
+                  id: 'status',
+                  accessorKey: 'status',
+                  header: 'Trạng thái',
+                  size: 130,
+                  cell: ({ row }) => {
+                    const meta = STATUS_META[row.original.status];
+                    return <StatusBadge variant={meta.variant}>{meta.label}</StatusBadge>;
+                  },
+                },
+                {
+                  id: 'percent',
+                  accessorKey: 'percent',
+                  header: 'Tiến độ',
+                  size: 110,
+                  cell: ({ row }) => <span className="font-semibold">{row.original.percent}%</span>,
+                },
+                {
+                  id: 'remaining',
+                  header: 'Còn lại',
+                  accessorFn: (c) => `${c.remainingLessons} buổi`,
+                  size: 130,
+                  cell: ({ row }) => {
+                    const dur = formatDuration(row.original.remainingMinutes);
+                    return (
+                      <span className="text-xs text-muted-foreground">
+                        {row.original.remainingLessons} buổi{dur ? ` (${dur})` : ''}
+                      </span>
+                    );
+                  },
+                },
+                {
+                  id: 'goal',
+                  header: 'Mục tiêu',
+                  accessorFn: (c) => c.activeGoal?.examName ?? c.planTitle ?? 'Chưa có',
+                  size: 180,
+                  cell: ({ row }) => {
+                    const g = row.original.activeGoal;
+                    if (!g) return <span className="text-xs text-muted-foreground">Chưa đặt mục tiêu</span>;
+                    return (
+                      <span className="text-xs text-foreground">
+                        {g.examName || 'Mục tiêu'} ({g.daysLeft} ngày)
+                      </span>
+                    );
+                  },
+                },
+              ] satisfies ColumnDef<CourseCardData>[]}
+              data={filtered}
+              getRowId={(r) => r.subject._id}
+              searchPlaceholder="Tìm theo tên môn học…"
+              emptyLabel="Không có môn học nào."
+              rowActions={[
+                {
+                  key: 'cta',
+                  label: 'Vào học / Lộ trình',
+                  icon: <PlayCircle className="h-4 w-4" />,
+                  onSelect: (c) =>
                     c.goalCount === 0
                       ? navigate(`${PATHS.student.planner}?concept=${c.conceptId}`)
                       : c.status === 'active'
                         ? navigate(PATHS.student.today)
-                        : navigate(PATHS.student.planner)
-                  }
-                  onViewRoadmap={() => navigate(PATHS.student.goalRoadmap)}
-                  onRemove={() => setRemoving(c.subject)}
-                  onEdit={() => setEditing(c.subject)}
-                  onTogglePin={() => pinMutation.mutate({ id: c.subject._id, pinned: !c.subject.pinned })}
-                  onMoveUp={() => moveSubject(c.subject, -1)}
-                  onMoveDown={() => moveSubject(c.subject, 1)}
-                  canMoveUp={allSubjects.findIndex((s) => s._id === c.subject._id) > 0}
-                  canMoveDown={allSubjects.findIndex((s) => s._id === c.subject._id) < allSubjects.length - 1}
-                />
-              ))}
-            </div>
+                        : navigate(PATHS.student.planner),
+                },
+                {
+                  key: 'roadmap',
+                  label: 'Xem lộ trình',
+                  icon: <Target className="h-4 w-4" />,
+                  onSelect: () => navigate(PATHS.student.goalRoadmap),
+                },
+                {
+                  key: 'pin',
+                  label: 'Ghim / Bỏ ghim',
+                  icon: <Star className="h-4 w-4" />,
+                  onSelect: (c) => pinMutation.mutate({ id: c.subject._id, pinned: !c.subject.pinned }),
+                },
+                {
+                  key: 'edit',
+                  label: 'Chỉnh sửa',
+                  icon: <Pencil className="h-4 w-4" />,
+                  hidden: (c) => !c.isCustom,
+                  onSelect: (c) => setEditing(c.subject),
+                },
+                {
+                  key: 'remove',
+                  label: 'Bỏ môn học',
+                  icon: <Trash2 className="h-4 w-4" />,
+                  danger: true,
+                  onSelect: (c) => setRemoving(c.subject),
+                },
+              ] satisfies RowAction<CourseCardData>[]}
+            />
           ) : (
             <CourseCarousel
               items={filtered}
@@ -1213,36 +1298,49 @@ export default function CoursesPage() {
               )}
             </div>
 
-            <div className="rounded-card border border-border bg-card p-5 shadow-card">
-              <div className="mb-3 flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <div className="mb-2 flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <CalendarClock className="h-4 w-4 text-primary" />
                   <h3 className="font-semibold text-foreground">Việc cần làm sắp tới</h3>
                 </div>
                 <span className="text-xs font-medium text-muted-foreground">{todos.length} đầu việc</span>
               </div>
-              {todos.length === 0 ? (
-                <p className="py-8 text-center text-sm text-muted-foreground">
-                  Chưa có buổi học hay mục tiêu nào sắp tới.
-                </p>
-              ) : (
-                <ul className="flex flex-col gap-2">
-                  {todos.map((t) => (
-                    <li
-                      key={t.id}
-                      className="flex items-center justify-between gap-3 rounded-control bg-muted/40 px-3.5 py-2.5 text-sm"
-                    >
-                      <div className="min-w-0">
-                        <p className="truncate font-medium text-foreground">{t.title}</p>
-                        <p className="truncate text-xs text-muted-foreground">{t.subjectName}</p>
-                      </div>
-                      <span className="shrink-0 rounded-full border border-border bg-card px-2.5 py-1 text-xs font-medium text-foreground">
-                        Hạn {t.dueLabel}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
+              <DataTablePage<typeof todos[number]>
+                columns={[
+                  {
+                    id: 'title',
+                    accessorKey: 'title',
+                    header: 'Đầu việc',
+                    size: 220,
+                    cell: ({ row }) => (
+                      <span className="font-medium text-foreground">{row.original.title}</span>
+                    ),
+                  },
+                  {
+                    id: 'subjectName',
+                    accessorKey: 'subjectName',
+                    header: 'Môn học',
+                    size: 160,
+                    cell: ({ row }) => (
+                      <span className="text-xs text-muted-foreground">{row.original.subjectName}</span>
+                    ),
+                  },
+                  {
+                    id: 'dueLabel',
+                    accessorKey: 'dueLabel',
+                    header: 'Hạn',
+                    size: 110,
+                    cell: ({ row }) => (
+                      <StatusBadge variant="neutral">Hạn {row.original.dueLabel}</StatusBadge>
+                    ),
+                  },
+                ] satisfies ColumnDef<typeof todos[number]>[]}
+                data={todos}
+                getRowId={(r) => r.id}
+                searchPlaceholder="Tìm đầu việc sắp tới…"
+                emptyLabel="Chưa có buổi học hay mục tiêu nào sắp tới."
+              />
             </div>
           </div>
         </>

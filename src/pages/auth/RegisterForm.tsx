@@ -7,7 +7,7 @@ import { toast } from 'sonner';
 
 import { Checkbox } from '@/components/ui/checkbox';
 import { Button } from '@/components/ui/button';
-import { fieldSlideUp, formStagger, shakeX } from '@/lib/motion';
+import { fieldSlideUp, formStagger } from '@/lib/motion';
 import { registerSchema, type RegisterFormValues } from '@/schemas/auth';
 import { FloatingInput } from './FloatingInput';
 import { PasswordStrength } from './PasswordStrength';
@@ -22,7 +22,6 @@ interface RegisterFormProps {
 
 export function RegisterForm({ onSubmit, twoStep = false, onSwitchToLogin }: RegisterFormProps) {
   const [status, setStatus] = useState<SubmitStatus>('idle');
-  const [shake, setShake] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [step, setStep] = useState<1 | 2>(1);
   const firstFieldRef = useRef<HTMLInputElement | null>(null);
@@ -57,7 +56,6 @@ export function RegisterForm({ onSubmit, twoStep = false, onSwitchToLogin }: Reg
       setStatus('success');
     } catch (error) {
       setStatus('error');
-      setShake(true);
       toast.error(error instanceof Error ? error.message : 'Có lỗi xảy ra, vui lòng thử lại');
       window.setTimeout(() => setStatus('idle'), 1200);
     }
@@ -189,15 +187,7 @@ export function RegisterForm({ onSubmit, twoStep = false, onSwitchToLogin }: Reg
   );
 
   return (
-    <motion.form
-      noValidate
-      onSubmit={handleSubmit(submit)}
-      variants={shakeX}
-      initial="initial"
-      animate={shake ? 'shake' : 'initial'}
-      onAnimationComplete={() => setShake(false)}
-      className="flex w-full flex-col gap-4"
-    >
+    <motion.form noValidate onSubmit={handleSubmit(submit)} className="flex w-full flex-col gap-4">
       {twoStep && (
         <div className="flex gap-1.5" aria-hidden>
           <span

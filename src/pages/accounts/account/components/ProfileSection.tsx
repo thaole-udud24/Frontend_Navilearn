@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useAuthStore } from '@/hooks/useAuth';
 import { getProfile, updateProfile, uploadAvatar } from '@/services/account/account.profile.api';
 import { accountKeys } from '@/services/account/queryKeys';
@@ -24,7 +25,6 @@ const DAY_LABEL: Record<Weekday, string> = {
 
 const AVATAR_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
 const AVATAR_MAX_BYTES = 2 * 1024 * 1024;
-const FIELD_CLASS = 'mt-1 h-10 w-full rounded-control border border-input bg-card px-3 text-sm';
 
 interface ProfileSectionProps {
   /** Admins have no study goals or availability (BR-56 applies to students). */
@@ -126,13 +126,14 @@ export function ProfileSection({ variant }: ProfileSectionProps) {
 
   return (
     <div className="flex flex-col gap-6">
+      {/* Avatar row — avatar + info left, nút đổi ảnh right */}
       <div className="flex items-center gap-4">
         <button
           type="button"
           aria-label="Đổi ảnh đại diện"
           onClick={() => fileInput.current?.click()}
           disabled={avatarMutation.isPending}
-          className="group relative flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-primary to-primary-hover text-2xl font-bold text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="group relative flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-primary to-primary-hover text-xl font-bold text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           {avatar ? (
             <img src={avatar} alt="" className="h-full w-full object-cover" />
@@ -153,12 +154,25 @@ export function ProfileSection({ variant }: ProfileSectionProps) {
             e.target.value = '';
           }}
         />
-        <div className="min-w-0">
-          <p className="truncate text-lg font-semibold text-foreground">{profile.fullName}</p>
+        <div className="min-w-0 flex-1">
+          <p className="truncate font-semibold text-foreground">{profile.fullName}</p>
           <p className="truncate text-sm text-muted-foreground">{profile.email}</p>
-          <p className="mt-1 text-xs text-muted-foreground">PNG, JPG hoặc WebP, tối đa 2 MB</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">PNG, JPG hoặc WebP, tối đa 2 MB</p>
         </div>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="shrink-0"
+          disabled={avatarMutation.isPending}
+          onClick={() => fileInput.current?.click()}
+        >
+          <Camera className="h-4 w-4" />
+          Đổi ảnh đại diện
+        </Button>
       </div>
+
+      <hr className="border-border" />
 
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="text-sm">
@@ -169,21 +183,31 @@ export function ProfileSection({ variant }: ProfileSectionProps) {
           Email
           <Input className="mt-1" value={profile.email} disabled />
         </label>
-        <label className="text-sm">
+        <div className="text-sm">
           Ngôn ngữ
-          <select className={FIELD_CLASS} value={locale} onChange={(e) => setLocale(e.target.value as 'vi' | 'en')}>
-            <option value="vi">Tiếng Việt</option>
-            <option value="en">English</option>
-          </select>
-        </label>
-        <label className="text-sm">
+          <Select value={locale} onValueChange={(v) => setLocale(v as 'vi' | 'en')}>
+            <SelectTrigger className="mt-1">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="vi">Tiếng Việt</SelectItem>
+              <SelectItem value="en">English</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="text-sm">
           Múi giờ
-          <select className={FIELD_CLASS} value={timezone} onChange={(e) => setTimezone(e.target.value)}>
-            <option value="Asia/Ho_Chi_Minh">Asia/Ho_Chi_Minh</option>
-            <option value="Asia/Bangkok">Asia/Bangkok</option>
-            <option value="UTC">UTC</option>
-          </select>
-        </label>
+          <Select value={timezone} onValueChange={setTimezone}>
+            <SelectTrigger className="mt-1">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="Asia/Ho_Chi_Minh">Asia/Ho_Chi_Minh</SelectItem>
+              <SelectItem value="Asia/Bangkok">Asia/Bangkok</SelectItem>
+              <SelectItem value="UTC">UTC</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
       </div>
 
       {isStudent && (
@@ -223,7 +247,7 @@ export function ProfileSection({ variant }: ProfileSectionProps) {
         </>
       )}
 
-      <div>
+      <div className="flex justify-end">
         <Button disabled={!canSave} onClick={() => saveMutation.mutate()}>
           {saveMutation.isPending && <Loader2 className="animate-spin" />}
           Lưu hồ sơ

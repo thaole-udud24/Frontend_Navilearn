@@ -25,6 +25,7 @@ import { PATHS } from '@/routes/paths';
 import { studentMenu } from '@/config/menu.student';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { cn } from '@/lib/utils';
 import {
   askAi,
@@ -214,46 +215,27 @@ export default function AiAssistPage() {
         <section className="flex min-h-[580px] flex-col overflow-hidden rounded-card border border-border bg-card shadow-card">
           {/* Mode bar */}
           <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-3">
-            <button
-              type="button"
-              onClick={() => setMode('explain')}
-              className={cn(
-                'rounded-control px-3 py-1.5 text-xs font-semibold transition-colors',
-                mode === 'explain'
-                  ? 'bg-primary text-primary-foreground shadow-sm'
-                  : 'border border-border bg-card text-foreground hover:bg-muted',
-              )}
-            >
-              Giải thích khái niệm
-            </button>
-            <button
-              type="button"
-              disabled={practiceMutation.isPending}
-              onClick={() => {
-                setMode('practice');
-                practiceMutation.mutate();
+            <Tabs
+              value={mode}
+              onValueChange={(v) => {
+                if (v === 'practice') {
+                  setMode('practice');
+                  practiceMutation.mutate();
+                } else if (v === 'essay') {
+                  handleOpenEssayForm();
+                } else {
+                  setMode('explain');
+                }
               }}
-              className={cn(
-                'rounded-control px-3 py-1.5 text-xs font-semibold transition-colors',
-                mode === 'practice'
-                  ? 'bg-primary text-primary-foreground shadow-sm'
-                  : 'border border-border bg-card text-foreground hover:bg-muted',
-              )}
             >
-              {practiceMutation.isPending ? 'Đang tạo…' : 'Tạo câu hỏi luyện tập'}
-            </button>
-            <button
-              type="button"
-              onClick={handleOpenEssayForm}
-              className={cn(
-                'rounded-control px-3 py-1.5 text-xs font-semibold transition-colors',
-                mode === 'essay'
-                  ? 'bg-primary text-primary-foreground shadow-sm'
-                  : 'border border-border bg-card text-foreground hover:bg-muted',
-              )}
-            >
-              Nhận xét bài tự luận
-            </button>
+              <TabsList>
+                <TabsTrigger value="explain">Giải thích khái niệm</TabsTrigger>
+                <TabsTrigger value="practice" disabled={practiceMutation.isPending}>
+                  {practiceMutation.isPending ? 'Đang tạo…' : 'Tạo câu hỏi luyện tập'}
+                </TabsTrigger>
+                <TabsTrigger value="essay">Nhận xét bài tự luận</TabsTrigger>
+              </TabsList>
+            </Tabs>
             <button
               type="button"
               onClick={handleNewChat}

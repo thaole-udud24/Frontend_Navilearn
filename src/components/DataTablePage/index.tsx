@@ -20,8 +20,6 @@ import {
   RefreshCw,
   Search,
 } from 'lucide-react';
-import { motion, useReducedMotion } from 'framer-motion';
-
 import { Checkbox } from '@/components/ui/checkbox';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -30,7 +28,6 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { useDebounce } from '@/hooks/useDebounce';
 import { cn } from '@/lib/utils';
-import { pickVariants, staggerContainer } from '@/lib/motion';
 import { Toolbar } from './Toolbar';
 import { Pagination } from './Pagination';
 import type { DataTablePageProps, FetchParams, RowAction } from './types';
@@ -135,7 +132,6 @@ export function DataTablePage<T>({
   onDataChange,
   rowClassName,
 }: DataTablePageProps<T>) {
-  const reduced = useReducedMotion();
   const isManual = !!fetcher;
 
   // Paging/sorting/search/filters are plain component state, not reflected in the URL — keeps the
@@ -388,15 +384,8 @@ export function DataTablePage<T>({
     setColumnSizing({});
   };
 
-  const containerVariants = pickVariants(!!reduced, staggerContainer);
-
   return (
-    <motion.div
-      initial="hidden"
-      animate="visible"
-      variants={containerVariants}
-      className="min-w-0 rounded-card border border-border bg-card shadow-card"
-    >
+    <div className="min-w-0 rounded-card border border-border bg-card shadow-card">
       <div className="p-3">
         <Toolbar
           columns={columnMetaList}
@@ -573,7 +562,7 @@ export function DataTablePage<T>({
           if (deleteTarget) rowActions?.find((a) => a.key === 'delete')?.onSelect(deleteTarget);
         }}
       />
-    </motion.div>
+    </div>
   );
 }
 

@@ -64,9 +64,6 @@ export function AppShell({
         mobileOpen={mobileOpen}
         onMobileClose={() => setMobileOpen(false)}
         tagline={resolvedTagline}
-        userName={userName}
-        roleLabel={roleLabel}
-        onLogout={onLogout}
         variant={area === 'admin' ? 'dark' : 'light'}
       />
 

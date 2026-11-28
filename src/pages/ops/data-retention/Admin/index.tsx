@@ -1,13 +1,15 @@
 import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Archive, Download, FileUp, Upload } from 'lucide-react';
+import type { ColumnDef } from '@tanstack/react-table';
+import { Archive, Download, FileUp } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { AppShell } from '@/layouts/AppShell';
 import { useAuthStore } from '@/hooks/useAuth';
 import { PATHS } from '@/routes/paths';
 import { adminMenu } from '@/config/menu.admin';
+import { DataTablePage } from '@/components/DataTablePage';
 import { Card, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -15,7 +17,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { saveBlob } from '@/utils/download';
 import { parseCsv, toCsv } from '@/utils/csv';
 import { exportStudentData, getDataActivityLog, getRetentionStats, getStaleRecords } from '@/services/admin-data';
-import type { DataActivityLogEntry } from '@/services/admin-data/types';
+import type {
+  AbandonedAssessment,
+  DataActivityLogEntry,
+  RetentionCollectionStat,
+} from '@/services/admin-data/types';
 import { exportConcepts, importConcepts } from '@/services/knowledge';
 import { exportQuestions } from '@/services/question-bank';
 
@@ -153,41 +159,47 @@ export default function AdminDataRetentionItemsPage() {
     >
       <h1 className="mb-4 text-xl font-bold text-foreground">Dữ liệu</h1>
 
-      <Card className="mb-4">
-        <CardHeader>
-          <CardTitle>Lưu trữ dữ liệu theo bộ dữ liệu</CardTitle>
-        </CardHeader>
-        <p className="mb-3 text-xs text-muted-foreground">
-          Hệ thống không xoá cứng dữ liệu đã có người dùng — bản ghi bị xoá chỉ được chuyển sang trạng thái lưu trữ
-          (soft delete), vẫn đếm được ở đây.
-        </p>
-        <div className="grid grid-cols-[1fr_100px_100px_100px] gap-2 border-b border-border bg-muted p-2 text-xs font-semibold">
-          <span>Bộ dữ liệu</span>
-          <span>Đang dùng</span>
-          <span>Đã lưu trữ</span>
-          <span>Tổng</span>
+      <div className="mb-4">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-base font-semibold text-foreground">Lưu trữ dữ liệu theo bộ dữ liệu</h2>
+            <p className="text-xs text-muted-foreground">
+              Hệ thống không xoá cứng dữ liệu đã có người dùng — bản ghi bị xoá chỉ được chuyển sang trạng thái
+              lưu trữ (soft delete), vẫn đếm được ở đây.
+            </p>
+          </div>
+          {retentionQuery.data && (
+            <div className="text-xs font-semibold text-foreground">
+              Tổng cộng: {retentionQuery.data.totals.active} đang dùng · {retentionQuery.data.totals.archived} lưu trữ ·{' '}
+              {retentionQuery.data.totals.active + retentionQuery.data.totals.archived} tổng
+            </div>
+          )}
         </div>
-        {(retentionQuery.data?.collections ?? []).map((c) => (
-          <div key={c.key} className="grid grid-cols-[1fr_100px_100px_100px] gap-2 border-b border-border p-2 text-xs last:border-b-0">
-            <span>{c.label}</span>
-            <span>{c.active}</span>
-            <span>{c.archived}</span>
-            <span className="font-semibold">{c.total}</span>
-          </div>
-        ))}
-        {retentionQuery.data && (
-          <div className="grid grid-cols-[1fr_100px_100px_100px] gap-2 bg-muted p-2 text-xs font-bold">
-            <span>Tổng cộng</span>
-            <span>{retentionQuery.data.totals.active}</span>
-            <span>{retentionQuery.data.totals.archived}</span>
-            <span>{retentionQuery.data.totals.active + retentionQuery.data.totals.archived}</span>
-          </div>
-        )}
-      </Card>
+        <DataTablePage<RetentionCollectionStat>
+          columns={[
+            { id: 'label', accessorKey: 'label', header: 'Bộ dữ liệu', size: 240 },
+            { id: 'active', accessorKey: 'active', header: 'Đang dùng', size: 120 },
+            { id: 'archived', accessorKey: 'archived', header: 'Đã lưu trữ', size: 120 },
+            {
+              id: 'total',
+              accessorKey: 'total',
+              header: 'Tổng',
+              size: 120,
+              cell: ({ row }) => <span className="font-semibold">{row.original.total}</span>,
+            },
+          ] satisfies ColumnDef<RetentionCollectionStat>[]}
+          data={retentionQuery.data?.collections ?? []}
+          getRowId={(r) => r.key}
+          searchPlaceholder="Tìm theo tên bộ dữ liệu…"
+          emptyLabel="Chưa có dữ liệu lưu trữ."
+        />
+      </div>
 
-      <Card className="mb-4">
-        <CardHeader>
-          <CardTitle>Dữ liệu có thể cần rà soát</CardTitle>
+      <div className="mb-4">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-base font-semibold text-foreground">
+            Bài làm bỏ dở {'>'} {staleDays} ngày ({(staleQuery.data?.abandonedAssessments ?? []).length})
+          </h2>
           <Select value={String(staleDays)} onValueChange={(v) => setStaleDays(Number(v))}>
             <SelectTrigger className="h-8 w-[140px] text-xs">
               <SelectValue />
@@ -198,41 +210,55 @@ export default function AdminDataRetentionItemsPage() {
               <SelectItem value="90">Quá 90 ngày</SelectItem>
             </SelectContent>
           </Select>
-        </CardHeader>
+        </div>
 
-        <p className="mb-2 text-xs font-semibold text-foreground">
-          Bài làm bỏ dở {'>'} {staleDays} ngày ({(staleQuery.data?.abandonedAssessments ?? []).length})
-        </p>
-        {(staleQuery.data?.abandonedAssessments ?? []).length === 0 ? (
-          <p className="mb-3 text-xs text-muted-foreground">Không có bài làm nào bị bỏ dở quá lâu.</p>
-        ) : (
-          <div className="mb-3 flex flex-col gap-1">
-            {(staleQuery.data?.abandonedAssessments ?? []).map((a) => (
-              <div key={a.id} className="flex justify-between rounded-control border border-border p-2 text-xs">
-                <span>
-                  {a.owner?.fullName ?? '—'} ({a.owner?.email ?? '—'}) — {a.conceptName ?? 'Không rõ chủ đề'}
+        <DataTablePage<AbandonedAssessment>
+          columns={[
+            {
+              id: 'owner',
+              header: 'Học viên',
+              accessorFn: (r) => `${r.owner?.fullName ?? '—'} (${r.owner?.email ?? '—'})`,
+              size: 240,
+            },
+            {
+              id: 'conceptName',
+              header: 'Chủ đề',
+              accessorFn: (r) => r.conceptName ?? 'Không rõ chủ đề',
+              size: 220,
+            },
+            {
+              id: 'startedAt',
+              accessorKey: 'startedAt',
+              header: 'Ngày bắt đầu',
+              size: 140,
+              cell: ({ row }) => (
+                <span className="text-muted-foreground">
+                  {new Date(row.original.startedAt).toLocaleDateString('vi-VN')}
                 </span>
-                <span className="text-muted-foreground">{new Date(a.startedAt).toLocaleDateString('vi-VN')}</span>
-              </div>
-            ))}
-          </div>
-        )}
+              ),
+            },
+          ] satisfies ColumnDef<AbandonedAssessment>[]}
+          data={staleQuery.data?.abandonedAssessments ?? []}
+          getRowId={(r) => r.id}
+          searchPlaceholder="Tìm theo học viên hoặc chủ đề…"
+          emptyLabel="Không có bài làm nào bị bỏ dở quá lâu."
+        />
 
-        <p className="mb-2 text-xs font-semibold text-foreground">
-          Bản ghi đã lưu trữ quá {staleDays} ngày, có thể xem lại để dọn dẹp thủ công
-        </p>
-        {(staleQuery.data?.staleArchived ?? []).length === 0 ? (
-          <p className="text-xs text-muted-foreground">Không có bộ dữ liệu nào tồn đọng bản ghi lưu trữ lâu ngày.</p>
-        ) : (
-          <div className="flex flex-wrap gap-2">
-            {(staleQuery.data?.staleArchived ?? []).map((r) => (
-              <span key={r.key} className="rounded-full border border-border px-3 py-1 text-xs">
-                {r.label}: <strong>{r.count}</strong>
-              </span>
-            ))}
-          </div>
+        {(staleQuery.data?.staleArchived ?? []).length > 0 && (
+          <Card className="mt-3">
+            <p className="mb-2 text-xs font-semibold text-foreground">
+              Bản ghi đã lưu trữ quá {staleDays} ngày, có thể xem lại để dọn dẹp thủ công
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {(staleQuery.data?.staleArchived ?? []).map((r) => (
+                <span key={r.key} className="rounded-full border border-border px-3 py-1 text-xs">
+                  {r.label}: <strong>{r.count}</strong>
+                </span>
+              ))}
+            </div>
+          </Card>
         )}
-      </Card>
+      </div>
 
       <div className="mb-4 grid grid-cols-1 gap-4 md:grid-cols-2">
         <Card>
@@ -298,37 +324,43 @@ export default function AdminDataRetentionItemsPage() {
         </Card>
       </div>
 
-      <Card className="p-0">
-        <div className="flex items-center justify-between p-3 pb-0">
-          <CardTitle>Lịch sử nhập/xuất</CardTitle>
-        </div>
-        <div className="mt-2 grid grid-cols-[140px_100px_1fr_160px] gap-2 border-b border-border bg-muted p-3 text-xs font-semibold">
-          <span>Thời gian</span>
-          <span>Loại</span>
-          <span>Kết quả</span>
-          <span>Người thực hiện</span>
-        </div>
-        {(activityQuery.data ?? []).length === 0 ? (
-          <p className="py-8 text-center text-sm text-muted-foreground">
-            <Upload className="mx-auto mb-2 h-5 w-5 text-muted-foreground" />
-            Chưa có lượt nhập/xuất khái niệm hoặc câu hỏi nào.
-          </p>
-        ) : (
-          (activityQuery.data ?? []).map((entry) => {
-            const { loai, ketQua } = activityRowLabel(entry);
-            return (
-              <div key={entry.id} className="grid grid-cols-[140px_100px_1fr_160px] gap-2 border-b border-border p-3 text-xs last:border-b-0">
-                <span>{new Date(entry.createdAt).toLocaleString('vi-VN')}</span>
-                <span>{loai}</span>
-                <span>
-                  {ACTION_LABEL[entry.action] ?? entry.action} — {ketQua}
-                </span>
-                <span className="text-muted-foreground">{entry.actor?.fullName ?? '—'}</span>
-              </div>
-            );
-          })
-        )}
-      </Card>
+      <h2 className="mb-2 text-base font-semibold text-foreground">Lịch sử nhập/xuất</h2>
+      <DataTablePage<DataActivityLogEntry>
+        columns={[
+          {
+            id: 'createdAt',
+            accessorKey: 'createdAt',
+            header: 'Thời gian',
+            size: 160,
+            cell: ({ row }) => new Date(row.original.createdAt).toLocaleString('vi-VN'),
+          },
+          {
+            id: 'type',
+            header: 'Loại',
+            accessorFn: (r) => activityRowLabel(r).loai,
+            size: 100,
+          },
+          {
+            id: 'result',
+            header: 'Kết quả',
+            accessorFn: (r) => `${ACTION_LABEL[r.action] ?? r.action} — ${activityRowLabel(r).ketQua}`,
+            size: 280,
+          },
+          {
+            id: 'actor',
+            header: 'Người thực hiện',
+            accessorFn: (r) => r.actor?.fullName ?? '—',
+            size: 160,
+            cell: ({ row }) => (
+              <span className="text-muted-foreground">{row.original.actor?.fullName ?? '—'}</span>
+            ),
+          },
+        ] satisfies ColumnDef<DataActivityLogEntry>[]}
+        data={activityQuery.data ?? []}
+        getRowId={(r) => r.id}
+        searchPlaceholder="Tìm theo hành động hoặc người thực hiện…"
+        emptyLabel="Chưa có lượt nhập/xuất khái niệm hoặc câu hỏi nào."
+      />
     </AppShell>
   );
 }

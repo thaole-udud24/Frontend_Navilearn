@@ -467,7 +467,7 @@ export default function StudentDashboard() {
             <div className="mt-2 grid grid-cols-3 gap-2">
               {[
                 { label: 'Đang học', value: studying, cls: 'text-primary' },
-                { label: 'Ôn lại', value: needsReview, cls: 'text-[#8a5a14]' },
+                { label: 'Ôn lại', value: needsReview, cls: 'text-amber-foreground' },
                 { label: 'Xong', value: completed, cls: 'text-foreground' },
               ].map((t) => (
                 <div key={t.label} className="rounded-lg bg-muted/50 px-2 py-2 text-center">
@@ -496,9 +496,9 @@ export default function StudentDashboard() {
               </div>
             </div>
 
-            <div className="flex items-center justify-between gap-3 rounded-xl border border-[#8a5a14]/40 bg-[#fbf3e6] p-4">
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-amber-foreground/30 bg-amber p-4">
               <div className="min-w-0">
-                <p className="text-[11px] font-bold uppercase tracking-wide text-[#8a5a14]">Việc tiếp theo nên làm</p>
+                <p className="text-[11px] font-bold uppercase tracking-wide text-amber-foreground">Việc tiếp theo nên làm</p>
                 {nextAction ? (
                   <>
                     <p className="mt-1 text-sm font-semibold text-foreground">Ôn tập chủ đề {nextAction.concept.name}</p>
@@ -515,7 +515,7 @@ export default function StudentDashboard() {
                   type="button"
                   onClick={() => startNextMutation.mutate()}
                   disabled={startNextMutation.isPending}
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-control bg-[#8a5a14] px-4 py-2 text-xs font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-50"
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-control bg-amber-foreground px-4 py-2 text-xs font-semibold text-amber transition-opacity hover:opacity-90 disabled:opacity-50"
                 >
                   {startNextMutation.isPending ? 'Đang bắt đầu…' : 'Bắt đầu'} <ArrowRight className="h-3.5 w-3.5" />
                 </button>

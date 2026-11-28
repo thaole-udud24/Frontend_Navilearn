@@ -16,7 +16,6 @@ import { accountKeys } from '@/services/account/queryKeys';
 import { PasswordSection } from '../components/PasswordSection';
 import { ProfileSection } from '../components/ProfileSection';
 import { StudyReminderSection } from '../components/StudyReminderSection';
-import { AppearanceSection } from '../components/AppearanceSection';
 
 const SECTION = 'rounded-card border border-border bg-card p-5 shadow-card';
 
@@ -47,18 +46,11 @@ export default function StudentAccountPage() {
         <TabsList className="mb-4">
           <TabsTrigger value="account">Tài khoản</TabsTrigger>
           <TabsTrigger value="reminder">Nhắc học</TabsTrigger>
-          <TabsTrigger value="appearance">Giao diện</TabsTrigger>
         </TabsList>
 
         <TabsContent value="reminder">
           <section className={SECTION}>
             <StudyReminderSection />
-          </section>
-        </TabsContent>
-
-        <TabsContent value="appearance">
-          <section className={SECTION}>
-            <AppearanceSection />
           </section>
         </TabsContent>
 

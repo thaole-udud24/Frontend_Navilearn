@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { motion, useReducedMotion } from 'framer-motion';
 import type { ColumnDef } from '@tanstack/react-table';
 import {
   Download,
@@ -33,7 +32,6 @@ import type { RowAction } from '@/components/DataTablePage/types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { StatCard } from '@/components/StatCard';
 import { StatusBadge } from '@/components/StatusBadge';
-import { fadeUp, pickVariants, staggerContainer } from '@/lib/motion';
 import {
   createUser,
   exportUsers,
@@ -60,7 +58,6 @@ function UserStatus({ user }: { user: AdminUser }) {
 
 export default function AdminAccountPage() {
   const navigate = useNavigate();
-  const reduced = useReducedMotion();
   const currentUser = useAuthStore((s) => s.user);
   const logout = useAuthStore((s) => s.logout);
   const [role, setRole] = useState<Role | 'all'>('all');
@@ -89,8 +86,6 @@ export default function AdminAccountPage() {
     enabled: auditOpen,
   });
   const refresh = () => setTableKey((k) => k + 1);
-  const variants = pickVariants(!!reduced, staggerContainer);
-  const itemVariants = pickVariants(!!reduced, fadeUp);
 
   const openCreate = () => {
     setEditing(null);
@@ -230,11 +225,8 @@ export default function AdminAccountPage() {
       area="admin"
       onLogout={signOut}
     >
-      <motion.div initial="hidden" animate="visible" variants={variants} className="flex flex-col gap-6">
-        <motion.div
-          variants={itemVariants}
-          className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end"
-        >
+      <div className="flex flex-col gap-6">
+        <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
           <div>
             <h1 className="text-xl font-bold text-foreground">Quản lý tài khoản</h1>
             <p className="mt-1 text-sm text-muted-foreground">
@@ -259,9 +251,9 @@ export default function AdminAccountPage() {
               Thêm tài khoản
             </Button>
           </div>
-        </motion.div>
+        </div>
 
-        <motion.div variants={itemVariants} className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <StatCard icon={Users} label="Tổng tài khoản" value={total} tone="blue" />
           <StatCard
             icon={UserCheck}
@@ -281,12 +273,9 @@ export default function AdminAccountPage() {
             value={items.filter((u) => !u.emailVerified || !u.isActive).length}
             tone="blush"
           />
-        </motion.div>
+        </div>
 
-        <motion.div
-          variants={itemVariants}
-          className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-end"
-        >
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-end">
           <div className="grid gap-2 sm:grid-cols-2 lg:flex">
             <Select value={role} onValueChange={(value) => setRole(value as Role | 'all')}>
               <SelectTrigger className="w-full lg:w-44">
@@ -314,9 +303,9 @@ export default function AdminAccountPage() {
             <FileClock />
             Nhật ký quản trị
           </Button>
-        </motion.div>
+        </div>
 
-        <motion.div variants={itemVariants}>
+        <div>
           <DataTablePage<AdminUser>
             key={`${tableKey}-${role}-${status}`}
             columns={columns}
@@ -339,8 +328,8 @@ export default function AdminAccountPage() {
               return { data: res.data, total: res.meta?.total ?? res.data.length };
             }}
           />
-        </motion.div>
-      </motion.div>
+        </div>
+      </div>
 
       <Dialog open={formOpen} onOpenChange={setFormOpen}>
         <DialogContent>

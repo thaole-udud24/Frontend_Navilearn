@@ -610,8 +610,8 @@ function KnowledgeTreeCanvas({
             variant={BackgroundVariant.Dots}
             gap={22}
             size={1.4}
-            color="#DCE4F8"
-            style={{ background: '#F7F8FF' }}
+            color="var(--border)"
+            style={{ background: 'var(--background)' }}
           />
           <MiniMap
             pannable
@@ -620,10 +620,11 @@ function KnowledgeTreeCanvas({
             style={{
               margin: 12,
               borderRadius: 10,
+              background: 'var(--card)',
               border: '1px solid var(--border)',
               boxShadow: 'var(--shadow-card)',
             }}
-            maskColor="rgba(220, 228, 248, 0.5)"
+            maskColor="rgba(120, 140, 180, 0.2)"
             nodeColor={(n) => (n.data as ConceptNodeData)?.cluster?.accent ?? '#9BAACB'}
           />
         </ReactFlow>
