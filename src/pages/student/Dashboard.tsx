@@ -22,7 +22,8 @@ import { RecentActivityCard, type StudentActivityEntry } from './components/Rece
 import { CalendarScheduleCard, type ScheduleItem } from './components/CalendarScheduleCard';
 import { DashboardMasteryOverview } from './components/DashboardMasteryOverview';
 import { exportMasteryReport } from '@/services/mastery';
-const conceptName = (c: Mastery['concept']) => (typeof c === 'string' ? c : c.name);
+const conceptName = (c: Mastery['concept'] | null) =>
+  !c ? 'Kiến thức đã xoá' : typeof c === 'string' ? c : c.name;
 
 import {
   dashboardMockEnabled,
@@ -177,7 +178,7 @@ export default function StudentDashboard() {
         id: g._id,
         type: 'deadline' as const,
         title: g.title,
-        subtitle: typeof g.concept === 'string' ? g.concept : g.concept.name,
+        subtitle: conceptName(g.concept),
         time: isToday
           ? `HẠN ${deadline.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}`
           : deadline.toLocaleDateString('vi-VN'),
