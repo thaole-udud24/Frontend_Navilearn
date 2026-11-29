@@ -516,7 +516,7 @@ function StageInspectorPanel({
           aria-label="Đánh dấu chặng"
           disabled={isBookmarking}
           onClick={() => onToggleBookmark(session._id, !isBookmarked)}
-          className={cn(isBookmarked && 'border-amber-400 bg-amber-50 text-amber-600')}
+          className={cn(isBookmarked && 'border-amber-foreground/40 bg-amber text-amber-foreground')}
         >
           <Bookmark className={cn('h-4 w-4', isBookmarked && 'fill-current')} />
         </Button>

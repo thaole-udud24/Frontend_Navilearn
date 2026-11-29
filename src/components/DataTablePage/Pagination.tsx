@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { motion } from 'framer-motion';
 
 import { cn } from '@/lib/utils';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -88,19 +87,17 @@ export function Pagination({ page, pageSize, total, onPageChange, onPageSizeChan
               …
             </span>
           ) : (
-            <motion.button
+            <button
               key={p}
               type="button"
               onClick={() => goTo(p)}
-              layout
-              transition={{ duration: 0.15 }}
               className={cn(
                 'min-w-[32px] rounded-control px-2 py-1.5 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
                 p === page ? 'bg-primary text-primary-foreground' : 'text-foreground hover:bg-muted',
               )}
             >
               {p}
-            </motion.button>
+            </button>
           ),
         )}
         <button

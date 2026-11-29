@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import type { ColumnDef } from '@tanstack/react-table';
 import { toast } from 'sonner';
 import { AlertTriangle, Bot, Database, Flag, RefreshCw } from 'lucide-react';
 
@@ -8,6 +9,7 @@ import { useAuthStore } from '@/hooks/useAuth';
 import { PATHS } from '@/routes/paths';
 import { adminMenu } from '@/config/menu.admin';
 import { StatCard } from '@/components/StatCard';
+import { DataTablePage } from '@/components/DataTablePage';
 import { Card, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { StatusBadge } from '@/components/StatusBadge';
@@ -57,6 +59,52 @@ export default function AdminMonitoringItemsPage() {
     load();
   }, [load]);
 
+  const recentColumns = useMemo<ColumnDef<AiAssistAdminOverview['aiRequests']['recent'][number]>[]>(
+    () => [
+      {
+        id: 'kind',
+        header: 'Loại',
+        accessorFn: (r) => KIND_LABEL[r.kind] ?? r.kind,
+        size: 200,
+      },
+      {
+        id: 'owner',
+        header: 'Người yêu cầu',
+        accessorFn: (r) => r.owner?.fullName || r.owner?.email || '—',
+        size: 200,
+        cell: ({ row }) => (
+          <span className="text-muted-foreground">
+            {row.original.owner?.fullName || row.original.owner?.email || '—'}
+          </span>
+        ),
+      },
+      {
+        id: 'status',
+        header: 'Trạng thái',
+        accessorFn: (r) => (r.reported ? 'Bị báo lỗi' : r.valid ? 'Hợp lệ' : 'Không hợp lệ'),
+        size: 140,
+        cell: ({ row }) => {
+          const item = row.original;
+          if (item.reported) return <StatusBadge variant="danger">Bị báo lỗi</StatusBadge>;
+          if (item.valid) return <StatusBadge variant="success">Hợp lệ</StatusBadge>;
+          return <StatusBadge variant="warning">Không hợp lệ</StatusBadge>;
+        },
+      },
+      {
+        id: 'createdAt',
+        accessorKey: 'createdAt',
+        header: 'Thời gian',
+        size: 180,
+        cell: ({ row }) => (
+          <span className="text-muted-foreground">
+            {new Date(row.original.createdAt).toLocaleString('vi-VN')}
+          </span>
+        ),
+      },
+    ],
+    [],
+  );
+
   return (
     <AppShell
       menu={adminMenu}
@@ -105,83 +153,46 @@ export default function AdminMonitoringItemsPage() {
         />
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Card>
-          <CardTitle className="mb-4">Yêu cầu AI gần đây</CardTitle>
-          {!overview || overview.aiRequests.recent.length === 0 ? (
-            <p className="py-8 text-center text-sm text-muted-foreground">
-              {loading ? 'Đang tải...' : 'Chưa có yêu cầu AI nào'}
-            </p>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b border-border text-left text-xs font-semibold text-muted-foreground">
-                    <th className="py-2 pr-2">Loại</th>
-                    <th className="py-2 pr-2">Người yêu cầu</th>
-                    <th className="py-2 pr-2">Trạng thái</th>
-                    <th className="py-2">Thời gian</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {overview.aiRequests.recent.map((item) => (
-                    <tr key={item._id} className="border-b border-border last:border-0">
-                      <td className="py-2 pr-2">{KIND_LABEL[item.kind] ?? item.kind}</td>
-                      <td className="py-2 pr-2 text-muted-foreground">
-                        {item.owner?.fullName || item.owner?.email || '—'}
-                      </td>
-                      <td className="py-2 pr-2">
-                        {item.reported ? (
-                          <StatusBadge variant="danger">Bị báo lỗi</StatusBadge>
-                        ) : item.valid ? (
-                          <StatusBadge variant="success">Hợp lệ</StatusBadge>
-                        ) : (
-                          <StatusBadge variant="warning">Không hợp lệ</StatusBadge>
-                        )}
-                      </td>
-                      <td className="py-2 text-muted-foreground">
-                        {new Date(item.createdAt).toLocaleString('vi-VN')}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </Card>
-
-        <Card>
-          <CardTitle className="mb-4">Tình trạng hệ thống</CardTitle>
-          <div className="flex flex-col gap-3 text-sm">
-            <div className="flex items-center justify-between">
-              <span className="flex items-center gap-2 text-muted-foreground">
-                <Database className="h-4 w-4" /> Cơ sở dữ liệu
-              </span>
-              {overview ? (
-                <StatusBadge variant={overview.health.dbConnected ? 'success' : 'danger'}>
-                  {overview.health.dbConnected ? 'Đã kết nối' : `Mất kết nối (${overview.health.dbState})`}
-                </StatusBadge>
-              ) : (
-                '—'
-              )}
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-muted-foreground">Thời gian hoạt động (uptime)</span>
-              <span className="font-medium text-foreground">
-                {overview ? formatUptime(overview.health.uptimeSec) : '—'}
-              </span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-muted-foreground">Giới hạn truy cập ({overview?.rateLimit.scope})</span>
-              <span className="font-medium text-foreground">
-                {overview
-                  ? `Tối đa ${overview.rateLimit.max} lần / ${Math.round(overview.rateLimit.windowMs / 60000)} phút`
-                  : '—'}
-              </span>
-            </div>
+      <Card className="mb-4">
+        <CardTitle className="mb-3">Tình trạng hệ thống</CardTitle>
+        <div className="grid gap-3 text-sm sm:grid-cols-3">
+          <div className="flex items-center justify-between rounded-control border border-border bg-muted/20 px-3 py-2.5">
+            <span className="flex items-center gap-2 text-muted-foreground">
+              <Database className="h-4 w-4" /> Cơ sở dữ liệu
+            </span>
+            {overview ? (
+              <StatusBadge variant={overview.health.dbConnected ? 'success' : 'danger'}>
+                {overview.health.dbConnected ? 'Đã kết nối' : `Mất kết nối (${overview.health.dbState})`}
+              </StatusBadge>
+            ) : (
+              '—'
+            )}
           </div>
-        </Card>
-      </div>
+          <div className="flex items-center justify-between rounded-control border border-border bg-muted/20 px-3 py-2.5">
+            <span className="text-muted-foreground">Thời gian hoạt động</span>
+            <span className="font-medium text-foreground">
+              {overview ? formatUptime(overview.health.uptimeSec) : '—'}
+            </span>
+          </div>
+          <div className="flex items-center justify-between rounded-control border border-border bg-muted/20 px-3 py-2.5">
+            <span className="text-muted-foreground">Giới hạn ({overview?.rateLimit.scope ?? '—'})</span>
+            <span className="font-medium text-foreground">
+              {overview
+                ? `${overview.rateLimit.max} lần / ${Math.round(overview.rateLimit.windowMs / 60000)} phút`
+                : '—'}
+            </span>
+          </div>
+        </div>
+      </Card>
+
+      <h2 className="mb-2 text-base font-semibold text-foreground">Yêu cầu AI gần đây</h2>
+      <DataTablePage<AiAssistAdminOverview['aiRequests']['recent'][number]>
+        columns={recentColumns}
+        data={overview?.aiRequests.recent ?? []}
+        getRowId={(r) => r._id}
+        searchPlaceholder="Tìm theo loại yêu cầu hoặc người yêu cầu…"
+        emptyLabel={loading ? 'Đang tải...' : 'Chưa có yêu cầu AI nào'}
+      />
     </AppShell>
   );
 }

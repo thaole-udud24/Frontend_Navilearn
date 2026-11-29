@@ -12,7 +12,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ClampLine, DataTablePage } from '@/components/DataTablePage';
 import { StatusBadge } from '@/components/StatusBadge';
-import { cn } from '@/lib/utils';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   listAdminReportItems,
   respondAdminReportItem,
@@ -137,26 +137,22 @@ export default function AdminReportItemsAdminPage() {
     >
       <h1 className="mb-4 text-xl font-bold text-foreground">Hỗ trợ › Sự cố từ sinh viên</h1>
 
-      <div className="mb-4 flex flex-wrap gap-2">
-        {FILTERS.map((f) => (
-          <button
-            key={f.key}
-            type="button"
-            onClick={() => {
-              setStatusFilter(f.key);
-              reload();
-            }}
-            className={cn(
-              'rounded-full border px-3 py-1 text-sm font-medium transition-colors',
-              statusFilter === f.key
-                ? 'border-primary bg-primary text-primary-foreground'
-                : 'border-border bg-card text-muted-foreground hover:bg-muted',
-            )}
-          >
-            {f.label}
-          </button>
-        ))}
-      </div>
+      <Tabs
+        value={statusFilter}
+        onValueChange={(v) => {
+          setStatusFilter(v as AdminReportItemStatus | 'all');
+          reload();
+        }}
+        className="mb-4"
+      >
+        <TabsList className="h-auto w-full flex-wrap justify-start overflow-x-auto p-1 sm:w-auto">
+          {FILTERS.map((f) => (
+            <TabsTrigger key={f.key} value={f.key}>
+              {f.label}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+      </Tabs>
 
       <div className="grid gap-4 lg:grid-cols-[1.3fr_1fr]">
         <DataTablePage<AdminReportItem>

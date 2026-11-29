@@ -59,7 +59,7 @@ import { RefreshCw } from 'lucide-react';
 import { TheoryBlockEditor } from '@/components/TheoryBlockEditor';
 import { TheoryBlockViewer } from '@/components/TheoryBlockViewer';
 import { StageQuestionBank } from '@/components/StageQuestionBank';
-import { Tabs, TabsContent } from '@/components/ui/tabs';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { cn } from '@/lib/utils';
 import { isStepReady, TemplateStepTree } from './components/TemplateStepTree';
 
@@ -1003,23 +1003,15 @@ function RoadmapMapDialog({
                     ngân hàng câu hỏi.
                   </p>
                 </div>
-                <div className="flex shrink-0 gap-1 rounded-control border border-border bg-muted/40 p-1">
-                  {ROADMAP_FILTERS.map((f) => (
-                    <button
-                      key={f.key}
-                      type="button"
-                      onClick={() => setFilter(f.key)}
-                      className={cn(
-                        'rounded-control px-2.5 py-1 text-xs font-medium transition-colors',
-                        filter === f.key
-                          ? 'bg-primary text-primary-foreground'
-                          : 'text-muted-foreground hover:bg-muted',
-                      )}
-                    >
-                      {f.label} ({filterCount[f.key]})
-                    </button>
-                  ))}
-                </div>
+                <Tabs value={filter} onValueChange={(v) => setFilter(v as (typeof ROADMAP_FILTERS)[number]['key'])}>
+                  <TabsList className="shrink-0">
+                    {ROADMAP_FILTERS.map((f) => (
+                      <TabsTrigger key={f.key} value={f.key}>
+                        {f.label} ({filterCount[f.key]})
+                      </TabsTrigger>
+                    ))}
+                  </TabsList>
+                </Tabs>
               </div>
 
               <div className="mb-4 flex justify-center">

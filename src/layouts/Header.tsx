@@ -1,19 +1,17 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { motion, useReducedMotion } from 'framer-motion';
+import { toast } from 'sonner';
 import {
   Bell,
   CheckCheck,
   ChevronDown,
   Flame,
-  Globe,
-  Grid3x3,
   KeyRound,
   LogOut,
   Menu,
-  Moon,
   Search,
+  Settings,
   Trophy,
   User,
 } from 'lucide-react';
@@ -22,6 +20,7 @@ import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/hooks/useAuth';
 import { PATHS } from '@/routes/paths';
 import { assetUrl } from '@/utils/assetUrl';
+import { ThemeToggle } from '@/components/ThemeToggle';
 import { accountKeys, getBadges, getStreak } from '@/services/account';
 import {
   listNotificationItems,
@@ -55,15 +54,9 @@ interface HeaderProps {
   onLogout?: () => void;
 }
 
-const LANGUAGES = [
-  { code: 'vi', short: 'VI', label: 'Tiếng Việt' },
-  { code: 'en', short: 'EN', label: 'English' },
-];
-
-function NotificationBell({ compact, notificationCountOverride }: { compact?: boolean; notificationCountOverride?: number }) {
+function NotificationBell({ notificationCountOverride }: { notificationCountOverride?: number }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const reduced = useReducedMotion();
   const user = useAuthStore((state) => state.user);
   const [open, setOpen] = useState(false);
 
@@ -90,11 +83,13 @@ function NotificationBell({ compact, notificationCountOverride }: { compact?: bo
   const markAllMutation = useMutation({
     mutationFn: markAllNotificationsRead,
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: notificationItemKeys.all }),
+    onError: () => toast.error('Không thể đánh dấu đã đọc, vui lòng thử lại'),
   });
 
   const readMutation = useMutation({
     mutationFn: markNotificationRead,
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: notificationItemKeys.all }),
+    onError: () => toast.error('Không thể đánh dấu đã đọc, vui lòng thử lại'),
   });
 
   const handleOpenItem = (item: NotificationItem) => {
@@ -108,18 +103,11 @@ function NotificationBell({ compact, notificationCountOverride }: { compact?: bo
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <motion.button
+        <button
           type="button"
           aria-label="Thông báo"
           data-testid="header-notification-bell"
-          animate={unreadCount > 0 && !reduced ? { rotate: [0, -8, 8, -8, 0] } : undefined}
-          transition={{ duration: 0.5, repeat: unreadCount > 0 ? Infinity : 0, repeatDelay: 3 }}
-          className={cn(
-            'relative flex h-10 w-10 shrink-0 items-center justify-center bg-card text-foreground focus-visible:outline-none focus-visible:ring-2',
-            compact
-              ? 'rounded-full border border-border shadow-card focus-visible:ring-ring'
-              : 'rounded-control bg-white focus-visible:ring-white',
-          )}
+          className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-border bg-card text-foreground shadow-card transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <Bell className="h-5 w-5" />
           {unreadCount > 0 && (
@@ -130,7 +118,7 @@ function NotificationBell({ compact, notificationCountOverride }: { compact?: bo
               {unreadCount > 99 ? '99+' : unreadCount}
             </span>
           )}
-        </motion.button>
+        </button>
       </PopoverTrigger>
       <PopoverContent align="end" className="tw-scope w-80 p-0 sm:w-96">
         <div className="flex items-center justify-between border-b border-border px-4 py-3">
@@ -207,17 +195,16 @@ function AvatarMenu({
   userName,
   roleLabel,
   onLogout,
-  light,
 }: {
   userName: string;
   roleLabel: string;
   onLogout?: () => void;
-  light?: boolean;
 }) {
   const navigate = useNavigate();
   const user = useAuthStore((state) => state.user);
   const logout = useAuthStore((state) => state.logout);
-  const initial = userName.trim().charAt(0).toUpperCase();
+  const displayName = user?.fullName || userName;
+  const initial = displayName.trim().charAt(0).toUpperCase();
   const avatar = assetUrl(user?.avatarUrl);
   const isAdmin = user?.role === 'admin';
   const profilePath = isAdmin ? PATHS.admin.profile : PATHS.student.profile;
@@ -236,55 +223,187 @@ function AvatarMenu({
       <DropdownMenuTrigger asChild>
         <button
           type="button"
-          className={cn(
-            'flex items-center gap-1.5 rounded-control px-1.5 py-1 focus-visible:outline-none focus-visible:ring-2',
-            light ? 'hover:bg-muted focus-visible:ring-ring' : 'hover:bg-white/10 focus-visible:ring-white',
-          )}
+          aria-label="Tài khoản"
+          data-testid="header-avatar-menu"
+          className="flex h-10 shrink-0 items-center gap-2 rounded-full py-0.5 pl-0.5 pr-1.5 transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:pr-2.5"
         >
-          <span
-            className={cn(
-              'flex h-9 w-9 items-center justify-center overflow-hidden rounded-full text-sm font-bold',
-              light
-                ? 'bg-gradient-to-br from-primary to-primary-hover text-primary-foreground'
-                : 'bg-white/20',
-            )}
-          >
-            {avatar ? (
-              <img src={avatar} alt={userName} className="h-full w-full object-cover" />
-            ) : (
-              initial
-            )}
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-primary to-primary-hover text-sm font-bold text-primary-foreground">
+            {avatar ? <img src={avatar} alt={displayName} className="h-full w-full object-cover" /> : initial}
           </span>
-          <span className="hidden text-left sm:block">
-            <span
-              className={cn(
-                'block text-sm font-semibold leading-tight',
-                light ? 'text-foreground' : 'text-white',
-              )}
-            >
-              {userName}
-            </span>
-            {!light && <span className="block text-xs leading-tight text-white/80">{roleLabel}</span>}
+          <span className="hidden max-w-[160px] text-left md:block">
+            <span className="block truncate text-sm font-semibold leading-tight text-foreground">{displayName}</span>
+            <span className="block truncate text-[11px] leading-tight text-muted-foreground">{roleLabel}</span>
           </span>
-          <ChevronDown className={cn('h-4 w-4', light ? 'text-muted-foreground' : 'text-white/80')} />
+          <ChevronDown className="hidden h-4 w-4 text-muted-foreground sm:block" />
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent className="tw-scope w-48" align="end">
+      <DropdownMenuContent className="tw-scope w-60" align="end" sideOffset={8} collisionPadding={8}>
+        {/* Text-only identity block: the avatar is already on the trigger, no second copy here. */}
+        <div className="px-2.5 py-2">
+          <p className="truncate text-sm font-semibold text-foreground">{displayName}</p>
+          {user?.email && <p className="truncate text-xs text-muted-foreground">{user.email}</p>}
+          <p className="mt-0.5 text-[11px] font-medium text-primary">{roleLabel}</p>
+        </div>
+        <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={() => navigate(profilePath)}>
-          <User className="h-4 w-4" /> Hồ sơ
+          <User className="h-4 w-4" /> Hồ sơ cá nhân
         </DropdownMenuItem>
+        {!isAdmin && (
+          <DropdownMenuItem onSelect={() => navigate(PATHS.student.settings)}>
+            <Settings className="h-4 w-4" /> Cài đặt tài khoản
+          </DropdownMenuItem>
+        )}
         <DropdownMenuItem onSelect={() => navigate(passwordPath)}>
           <KeyRound className="h-4 w-4" /> Đổi mật khẩu
         </DropdownMenuItem>
-        <DropdownMenuItem>
-          <Moon className="h-4 w-4" /> Giao diện sáng/tối
-        </DropdownMenuItem>
         <DropdownMenuSeparator />
-        <DropdownMenuItem className="text-danger" onSelect={handleLogout}>
+        <DropdownMenuItem className="text-danger focus:text-danger" onSelect={handleLogout}>
           <LogOut className="h-4 w-4" /> Đăng xuất
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
+  );
+}
+
+function StreakBadge() {
+  const [badgesOpen, setBadgesOpen] = useState(false);
+  const { data: streak } = useQuery({
+    queryKey: accountKeys.streak,
+    queryFn: getStreak,
+    staleTime: 60_000,
+  });
+  const { data: badgesData } = useQuery({
+    queryKey: accountKeys.badges,
+    queryFn: getBadges,
+    enabled: badgesOpen,
+  });
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setBadgesOpen(true)}
+        title={`Chuỗi ngày học: ${streak?.current ?? 0} ngày · Kỷ lục: ${streak?.longest ?? 0} ngày`}
+        aria-label={`Chuỗi ngày học: ${streak?.current ?? 0} ngày`}
+        className={cn(
+          'inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-xs font-semibold transition-colors hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:px-3',
+          streak?.activeToday
+            ? 'border-amber-foreground/30 bg-amber text-amber-foreground'
+            : 'border-border bg-muted/40 text-muted-foreground',
+        )}
+      >
+        <Flame className={cn('h-3.5 w-3.5', streak?.activeToday && 'fill-current')} />
+        <span>
+          {streak?.current ?? 0}
+          <span className="hidden sm:inline"> ngày</span>
+        </span>
+      </button>
+      <Dialog open={badgesOpen} onOpenChange={setBadgesOpen}>
+        <DialogContent className="tw-scope max-w-md">
+          <DialogHeader>
+            <DialogTitle>Chuỗi ngày học &amp; Tủ huy hiệu</DialogTitle>
+          </DialogHeader>
+          <div className="flex flex-col gap-4 py-2">
+            <div className="grid grid-cols-2 gap-3">
+              <div className="rounded-xl border border-amber-foreground/30 bg-amber p-3 text-center">
+                <p className="flex items-center justify-center gap-1.5 text-2xl font-bold text-amber-foreground">
+                  <Flame className="h-6 w-6 fill-current" />
+                  <span>{streak?.current ?? 0}</span>
+                </p>
+                <p className="text-xs text-amber-foreground/80">Chuỗi hiện tại (ngày)</p>
+              </div>
+              <div className="rounded-xl border border-border bg-muted/30 p-3 text-center">
+                <p className="text-2xl font-bold text-foreground">{streak?.longest ?? 0}</p>
+                <p className="text-xs text-muted-foreground">Kỷ lục dài nhất (ngày)</p>
+              </div>
+            </div>
+            <div>
+              <p className="mb-2 text-xs font-bold uppercase text-muted-foreground">Huy hiệu mốc chuỗi</p>
+              <div className="grid grid-cols-2 gap-2">
+                {(badgesData?.catalog ?? []).map((b) => {
+                  const earned = (badgesData?.earned ?? []).find((e) => e.code === b.code);
+                  return (
+                    <div
+                      key={b.code}
+                      className={cn(
+                        'flex items-center gap-2 rounded-xl border p-2.5 text-xs',
+                        earned
+                          ? 'border-amber-foreground/30 bg-amber/60 text-foreground'
+                          : 'border-border bg-muted/20 text-muted-foreground opacity-65',
+                      )}
+                    >
+                      <Trophy
+                        className={cn('h-4 w-4 shrink-0', earned ? 'text-amber-foreground' : 'text-muted-foreground')}
+                      />
+                      <div className="min-w-0">
+                        <p className="truncate font-semibold">{b.name}</p>
+                        <p className="text-[11px]">Mốc {b.thresholdDays} ngày</p>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
+
+/** One action cluster for every header (Admin + Student): streak (student) · bell · theme · avatar.
+ * The theme toggle sits right beside the avatar and is the only theme control in the app. */
+function HeaderActions({
+  userName,
+  roleLabel,
+  notificationCount,
+  onLogout,
+}: {
+  userName: string;
+  roleLabel: string;
+  notificationCount: number;
+  onLogout?: () => void;
+}) {
+  const user = useAuthStore((state) => state.user);
+  return (
+    <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+      {user?.role === 'student' && <StreakBadge />}
+      <NotificationBell notificationCountOverride={notificationCount} />
+      <ThemeToggle />
+      <AvatarMenu userName={userName} roleLabel={roleLabel} onLogout={onLogout} />
+    </div>
+  );
+}
+
+function SidebarToggles({
+  onToggleSidebar,
+  onMobileMenuClick,
+  onBanner,
+}: {
+  onToggleSidebar?: () => void;
+  onMobileMenuClick: () => void;
+  onBanner?: boolean;
+}) {
+  const base =
+    'h-9 w-9 shrink-0 items-center justify-center rounded-control focus-visible:outline-none focus-visible:ring-2';
+  const tone = onBanner
+    ? 'text-white hover:bg-white/10 focus-visible:ring-white'
+    : 'text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-ring';
+  return (
+    <>
+      {/* Exactly one hamburger per breakpoint: collapse on desktop, drawer on mobile/tablet. */}
+      <button
+        type="button"
+        aria-label="Thu gọn / mở rộng thanh điều hướng"
+        onClick={onToggleSidebar}
+        className={cn(base, tone, 'hidden lg:flex')}
+      >
+        <Menu className="h-5 w-5" />
+      </button>
+      <button type="button" aria-label="Mở menu" onClick={onMobileMenuClick} className={cn(base, tone, 'flex lg:hidden')}>
+        <Menu className="h-5 w-5" />
+      </button>
+    </>
   );
 }
 
@@ -299,136 +418,34 @@ export function Header({
   onToggleSidebar,
   onLogout,
 }: HeaderProps) {
-  const [lang, setLang] = useState(LANGUAGES[0]);
-  const [badgesOpen, setBadgesOpen] = useState(false);
-  const user = useAuthStore((state) => state.user);
-  const isStudent = user?.role === 'student';
-
-  const { data: streak } = useQuery({
-    queryKey: accountKeys.streak,
-    queryFn: getStreak,
-    enabled: isStudent,
-    staleTime: 60_000,
-  });
-
-  const { data: badgesData } = useQuery({
-    queryKey: accountKeys.badges,
-    queryFn: getBadges,
-    enabled: isStudent && badgesOpen,
-  });
+  const actions = (
+    <HeaderActions
+      userName={userName}
+      roleLabel={roleLabel}
+      notificationCount={notificationCount}
+      onLogout={onLogout}
+    />
+  );
 
   if (compact) {
     return (
-      <header className="sticky top-0 z-30 border-b border-border bg-card/80 backdrop-blur-sm">
-        <div className="flex h-[72px] items-center gap-3 px-4 sm:px-6">
-          <button
-            type="button"
-            aria-label="Thu gọn / mở rộng thanh điều hướng"
-            onClick={onToggleSidebar}
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-control text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <Menu className="h-5 w-5" />
-          </button>
+      <header className="sticky top-0 z-30 border-b border-border bg-card/85 backdrop-blur-sm">
+        <div className="flex h-16 items-center gap-2 px-3 sm:h-[72px] sm:gap-3 sm:px-6">
+          <SidebarToggles onToggleSidebar={onToggleSidebar} onMobileMenuClick={onMobileMenuClick} />
 
-          <button
-            type="button"
-            aria-label="Mở menu"
-            onClick={onMobileMenuClick}
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-control text-muted-foreground hover:bg-muted lg:hidden"
-          >
-            <Menu className="h-5 w-5" />
-          </button>
+          <div className="flex min-w-0 flex-1 justify-center">
+            <label className="relative hidden w-full max-w-md md:block">
+              <span className="sr-only">Tìm kiếm</span>
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <input
+                type="search"
+                placeholder="Tìm kiếm..."
+                className="h-10 w-full rounded-control border border-input bg-background pl-10 pr-4 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              />
+            </label>
+          </div>
 
-          <div className="flex-1" />
-
-          <label className="relative hidden w-full max-w-md md:block">
-            <span className="sr-only">Tìm kiếm</span>
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <input
-              type="search"
-              placeholder="Tìm kiếm..."
-              className="h-11 w-full rounded-control border border-input bg-background pl-10 pr-4 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            />
-          </label>
-
-          <div className="flex-1" />
-
-          {isStudent && (
-            <>
-              <button
-                type="button"
-                onClick={() => setBadgesOpen(true)}
-                title={`Chuỗi ngày học: ${streak?.current ?? 0} ngày · Kỷ lục: ${streak?.longest ?? 0} ngày`}
-                className={cn(
-                  'inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors hover:opacity-90',
-                  streak?.activeToday
-                    ? 'border-amber-300 bg-amber-50 text-amber-700'
-                    : 'border-border bg-muted/40 text-muted-foreground',
-                )}
-              >
-                <Flame className={cn('h-3.5 w-3.5', streak?.activeToday ? 'fill-amber-500 text-amber-500' : '')} />
-                <span>{streak?.current ?? 0} ngày</span>
-              </button>
-              <Dialog open={badgesOpen} onOpenChange={setBadgesOpen}>
-                <DialogContent className="tw-scope max-w-md">
-                  <DialogHeader>
-                    <DialogTitle>Chuỗi ngày học & Tủ huy hiệu</DialogTitle>
-                  </DialogHeader>
-                  <div className="flex flex-col gap-4 py-2">
-                    <div className="grid grid-cols-2 gap-3">
-                      <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3 text-center">
-                        <p className="flex items-center justify-center gap-1.5 text-2xl font-bold text-amber-700">
-                          <Flame className="h-6 w-6 fill-amber-500 text-amber-500" />
-                          <span>{streak?.current ?? 0}</span>
-                        </p>
-                        <p className="text-xs text-amber-800">Chuỗi hiện tại (ngày)</p>
-                      </div>
-                      <div className="rounded-xl border border-border bg-muted/30 p-3 text-center">
-                        <p className="text-2xl font-bold text-foreground">{streak?.longest ?? 0}</p>
-                        <p className="text-xs text-muted-foreground">Kỷ lục dài nhất (ngày)</p>
-                      </div>
-                    </div>
-                    <div>
-                      <p className="mb-2 text-xs font-bold uppercase text-muted-foreground">
-                        Huy hiệu mốc chuỗi
-                      </p>
-                      <div className="grid grid-cols-2 gap-2">
-                        {(badgesData?.catalog ?? []).map((b) => {
-                          const earned = (badgesData?.earned ?? []).find((e) => e.code === b.code);
-                          return (
-                            <div
-                              key={b.code}
-                              className={cn(
-                                'flex items-center gap-2 rounded-xl border p-2.5 text-xs',
-                                earned
-                                  ? 'border-amber-300 bg-amber-50/60 text-foreground'
-                                  : 'border-border bg-muted/20 text-muted-foreground opacity-65',
-                              )}
-                            >
-                              <Trophy
-                                className={cn(
-                                  'h-4 w-4 shrink-0',
-                                  earned ? 'text-amber-500' : 'text-muted-foreground',
-                                )}
-                              />
-                              <div className="min-w-0">
-                                <p className="truncate font-semibold">{b.name}</p>
-                                <p className="text-[11px]">Mốc {b.thresholdDays} ngày</p>
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  </div>
-                </DialogContent>
-              </Dialog>
-            </>
-          )}
-
-          <NotificationBell compact notificationCountOverride={notificationCount} />
-
-          <AvatarMenu userName={userName} roleLabel={roleLabel} onLogout={onLogout} light />
+          {actions}
         </div>
       </header>
     );
@@ -439,67 +456,19 @@ export function Header({
       className="sticky top-0 z-30 text-primary-foreground"
       style={{ background: 'linear-gradient(135deg, var(--primary), var(--primary-hover))' }}
     >
-      <div className="flex h-[72px] items-center gap-3 px-4 sm:px-6">
-        <button
-          type="button"
-          aria-label="Mở menu"
-          onClick={onMobileMenuClick}
-          className="flex h-10 w-10 items-center justify-center rounded-control hover:bg-white/10 lg:hidden"
-        >
-          <Menu className="h-5 w-5" />
-        </button>
-        <button
-          type="button"
-          aria-label="Thu gọn / mở rộng thanh điều hướng"
-          onClick={onToggleSidebar}
-          className="hidden h-10 w-10 items-center justify-center rounded-control hover:bg-white/10 lg:flex"
-        >
-          <Menu className="h-5 w-5" />
-        </button>
-
+      <div className="flex h-16 items-center gap-2 px-3 sm:h-[72px] sm:gap-3 sm:px-6">
+        <SidebarToggles onToggleSidebar={onToggleSidebar} onMobileMenuClick={onMobileMenuClick} onBanner />
         <div className="flex-1" />
-
-        <button
-          type="button"
-          aria-label="Ứng dụng"
-          className="flex h-10 w-10 items-center justify-center rounded-control bg-white text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
-        >
-          <Grid3x3 className="h-5 w-5" />
-        </button>
-
-        <NotificationBell notificationCountOverride={notificationCount} />
-
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <button
-              type="button"
-              aria-label="Chọn ngôn ngữ"
-              className="flex h-10 items-center gap-1.5 rounded-control px-2.5 text-xs font-semibold hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
-            >
-              <Globe className="h-4 w-4" />
-              <span>{lang.short}</span>
-            </button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent className="tw-scope" align="end">
-            {LANGUAGES.map((l) => (
-              <DropdownMenuItem key={l.code} onSelect={() => setLang(l)}>
-                <span className="mr-2 font-mono text-xs font-semibold text-muted-foreground">{l.short}</span>
-                {l.label}
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
-
-        <AvatarMenu userName={userName} roleLabel={roleLabel} onLogout={onLogout} />
+        <div className="rounded-full bg-card/95 p-1 shadow-card">{actions}</div>
       </div>
 
       <div className="px-4 pb-6 pt-1 sm:px-6">
         <div className="flex items-start gap-2">
-          <span className={cn('mt-2 inline-block h-2 w-3 shrink-0 rounded-sm bg-danger')} />
-          <div>
-            <h1 className="text-[28px] font-bold leading-tight text-white">{title}</h1>
+          <span className="mt-2 inline-block h-2 w-3 shrink-0 rounded-sm bg-danger" />
+          <div className="min-w-0">
+            <h1 className="truncate text-2xl font-bold leading-tight text-white sm:text-[28px]">{title}</h1>
             {breadcrumb && breadcrumb.length > 0 && (
-              <p className="text-sm text-white/70">{breadcrumb.join(' / ')}</p>
+              <p className="truncate text-sm text-white/70">{breadcrumb.join(' / ')}</p>
             )}
           </div>
         </div>

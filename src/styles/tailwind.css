@@ -140,8 +140,10 @@
 
   --success: #16a34a;
   --warning: #f59e0b;
-  --danger: #dc2626;
-  --info: #2563eb;
+  --danger: #ef4444;
+  --info: #3b82f6;
+
+  --shadow-card: 0 8px 20px rgba(0, 0, 0, 0.45);
 }
 
 @theme inline {
@@ -268,6 +270,22 @@
     color: inherit;
     text-decoration: inherit;
   }
+}
+
+/* Page canvas follows the theme too, so overscroll / not-yet-mounted areas never show white in
+   dark mode. `theme-switching` (set by utils/theme.ts for one frame) makes every surface flip in
+   the same paint instead of each fading at its own transition speed. */
+html {
+  background-color: var(--background);
+  color-scheme: light;
+}
+html.dark {
+  color-scheme: dark;
+}
+html.theme-switching *,
+html.theme-switching *::before,
+html.theme-switching *::after {
+  transition: none !important;
 }
 
 /* Browser autofill fires no React onChange event, so uncontrolled inputs (FloatingInput) never

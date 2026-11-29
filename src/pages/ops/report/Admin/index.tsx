@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
+import type { ColumnDef } from '@tanstack/react-table';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { Download, Target, TrendingUp, Users } from 'lucide-react';
 import { toast } from 'sonner';
@@ -9,6 +10,7 @@ import { AppShell } from '@/layouts/AppShell';
 import { useAuthStore } from '@/hooks/useAuth';
 import { PATHS } from '@/routes/paths';
 import { adminMenu } from '@/config/menu.admin';
+import { DataTablePage } from '@/components/DataTablePage';
 import { Card, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -21,7 +23,7 @@ import {
   getVolumeReport,
   listReportSubjects,
 } from '@/services/admin-insights';
-import type { ReportKind } from '@/services/admin-insights/types';
+import type { ReportKind, TopMissedQuestion } from '@/services/admin-insights/types';
 
 const REPORT_LABEL: Record<ReportKind, string> = {
   'learning-effectiveness': 'Hiệu quả học tập',
@@ -243,33 +245,49 @@ export default function AdminReportItemsPage() {
       )}
 
       {reportKind === 'top-missed' && (
-        <Card className="p-0">
-          <div className="grid grid-cols-[1fr_180px_120px_140px] gap-2 border-b border-border bg-muted p-3 text-xs font-semibold">
-            <span>Câu hỏi</span>
-            <span>Chủ đề</span>
-            <span>Tổng lượt sai</span>
-            <span>Số học viên từng sai</span>
-          </div>
-          {(topMissedQuery.data ?? []).length === 0 ? (
-            <p className="py-10 text-center text-sm text-muted-foreground">
-              Chưa có câu hỏi nào bị học viên làm sai (hoặc dữ liệu đã được xử lý hết).
-            </p>
-          ) : (
-            (topMissedQuery.data ?? []).map((q) => (
-              <div
-                key={q.questionId}
-                className="grid grid-cols-[1fr_180px_120px_140px] gap-2 border-b border-border p-3 text-xs last:border-b-0"
-              >
-                <span className="truncate" title={q.questionText}>
-                  {q.questionText}
+        <DataTablePage<TopMissedQuestion>
+          columns={[
+            {
+              id: 'questionText',
+              accessorKey: 'questionText',
+              header: 'Câu hỏi',
+              size: 360,
+              cell: ({ row }) => (
+                <span className="line-clamp-2 text-foreground" title={row.original.questionText}>
+                  {row.original.questionText}
                 </span>
-                <span className="text-muted-foreground">{q.conceptName ?? '—'}</span>
-                <span className="font-semibold text-foreground">{q.totalWrongCount}</span>
-                <span>{q.studentCount}</span>
-              </div>
-            ))
-          )}
-        </Card>
+              ),
+            },
+            {
+              id: 'conceptName',
+              header: 'Chủ đề',
+              accessorFn: (r) => r.conceptName ?? '—',
+              size: 180,
+              cell: ({ row }) => (
+                <span className="text-muted-foreground">{row.original.conceptName ?? '—'}</span>
+              ),
+            },
+            {
+              id: 'totalWrongCount',
+              accessorKey: 'totalWrongCount',
+              header: 'Tổng lượt sai',
+              size: 130,
+              cell: ({ row }) => (
+                <span className="font-semibold text-foreground">{row.original.totalWrongCount}</span>
+              ),
+            },
+            {
+              id: 'studentCount',
+              accessorKey: 'studentCount',
+              header: 'Số học viên từng sai',
+              size: 150,
+            },
+          ] satisfies ColumnDef<TopMissedQuestion>[]}
+          data={topMissedQuery.data ?? []}
+          getRowId={(r) => r.questionId}
+          searchPlaceholder="Tìm theo nội dung câu hỏi hoặc chủ đề…"
+          emptyLabel="Chưa có câu hỏi nào bị học viên làm sai (hoặc dữ liệu đã được xử lý hết)."
+        />
       )}
     </AppShell>
   );

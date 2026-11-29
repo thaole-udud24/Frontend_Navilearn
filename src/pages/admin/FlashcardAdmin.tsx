@@ -18,7 +18,6 @@ import {
   PlayCircle,
   RotateCw,
   Trash2,
-  type LucideIcon,
 } from 'lucide-react';
 
 import { AppShell } from '@/layouts/AppShell';
@@ -34,6 +33,7 @@ import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { ConceptSelect } from '@/components/ConceptSelect';
 import { StatusBadge } from '@/components/StatusBadge';
 import { StatCard } from '@/components/StatCard';
+import { EmptyState } from '@/components/EmptyState';
 import { ClampLine, DataTablePage } from '@/components/DataTablePage';
 import { cn } from '@/lib/utils';
 import {
@@ -395,16 +395,6 @@ function StudyModeDialog({
   );
 }
 
-function EmptyState({ icon: Icon, label, action }: { icon: LucideIcon; label: string; action?: ReactNode }) {
-  return (
-    <div className="flex flex-col items-center gap-3 py-16 text-center">
-      <Icon className="h-10 w-10 text-muted-foreground" />
-      <p className="text-sm text-muted-foreground">{label}</p>
-      {action}
-    </div>
-  );
-}
-
 export default function FlashcardAdmin() {
   const navigate = useNavigate();
   const logout = useAuthStore((s) => s.logout);
@@ -603,7 +593,7 @@ export default function FlashcardAdmin() {
             {cards.length === 0 ? (
               <EmptyState
                 icon={BookOpen}
-                label="Bộ thẻ này chưa có thẻ nào."
+                title="Bộ thẻ này chưa có thẻ nào."
                 action={
                   <AddButton variant="outline" onClick={() => setEditingCard('new')}>
                     Thêm thẻ đầu tiên

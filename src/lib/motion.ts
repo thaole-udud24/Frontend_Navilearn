@@ -72,9 +72,3 @@ export const textLineReveal: Variants = {
   hidden: { y: '100%', opacity: 0 },
   visible: { y: '0%', opacity: 1, transition: { duration: 0.5, ease: easeOut } },
 };
-
-/** Shake used on full-form submit failure. */
-export const shakeX: Variants = {
-  initial: { x: 0 },
-  shake: { x: [0, -6, 6, -4, 4, 0], transition: { duration: 0.4 } },
-};

@@ -6,7 +6,7 @@ import { AtSign, Eye, EyeOff, Lock } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { Checkbox } from '@/components/ui/checkbox';
-import { fieldSlideUp, formStagger, shakeX } from '@/lib/motion';
+import { fieldSlideUp, formStagger } from '@/lib/motion';
 import { loginSchema, type LoginFormValues } from '@/schemas/auth';
 import { FloatingInput } from './FloatingInput';
 import { GoogleButton } from './GoogleButton';
@@ -23,7 +23,6 @@ export function LoginForm({ onSubmit, onForgotPassword, onSwitchToRegister }: Lo
   // see AuthPage.tsx), so hardcoded ids collided; useId keeps each mounted instance unique.
   const uid = useId();
   const [status, setStatus] = useState<SubmitStatus>('idle');
-  const [shake, setShake] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const firstFieldRef = useRef<HTMLInputElement | null>(null);
 
@@ -53,7 +52,6 @@ export function LoginForm({ onSubmit, onForgotPassword, onSwitchToRegister }: Lo
       setStatus('success');
     } catch (error) {
       setStatus('error');
-      setShake(true);
       toast.error(error instanceof Error ? error.message : 'Có lỗi xảy ra, vui lòng thử lại');
       window.setTimeout(() => setStatus('idle'), 1200);
     }
@@ -63,15 +61,7 @@ export function LoginForm({ onSubmit, onForgotPassword, onSwitchToRegister }: Lo
   const identifierValue = watch('identifier');
 
   return (
-    <motion.form
-      noValidate
-      onSubmit={handleSubmit(submit)}
-      variants={shakeX}
-      initial="initial"
-      animate={shake ? 'shake' : 'initial'}
-      onAnimationComplete={() => setShake(false)}
-      className="flex w-full flex-col gap-4"
-    >
+    <motion.form noValidate onSubmit={handleSubmit(submit)} className="flex w-full flex-col gap-4">
       <motion.div variants={formStagger} initial="hidden" animate="visible" className="flex flex-col gap-4">
         <motion.div variants={fieldSlideUp}>
           <FloatingInput

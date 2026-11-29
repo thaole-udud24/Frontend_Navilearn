@@ -53,7 +53,7 @@ export function DialogColorHeader({
         HEADER_TONE_CLASS[tone],
       )}
     >
-      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white shadow-card">
+      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-card shadow-card">
         <Icon className="h-5 w-5" />
       </span>
       <div className="min-w-0 flex-1">

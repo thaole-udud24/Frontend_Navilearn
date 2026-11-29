@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { ColumnDef } from '@tanstack/react-table';
 import { toast } from 'sonner';
 import { BookOpen, CheckCircle2, PlayCircle } from 'lucide-react';
 
@@ -11,11 +12,11 @@ import { SubjectFilterPill } from '@/components/GlobalSubjectFilter';
 import { PATHS } from '@/routes/paths';
 import { studentMenu } from '@/config/menu.student';
 import { Button } from '@/components/ui/button';
-import { ListSkeleton } from '@/components/ui/skeleton';
 import { ConceptSelect } from '@/components/ConceptSelect';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { StatusBadge } from '@/components/StatusBadge';
+import { DataTablePage } from '@/components/DataTablePage';
 import { listWrongItems, markWrongItemMastered, wrongItemKeys } from '@/services/wrong-item';
 import type { WrongItem, WrongItemStatus } from '@/services/wrong-item/types';
 import { startRetryWrongItems } from '@/services/assessment';
@@ -41,9 +42,8 @@ export function WrongItemsContent() {
   const statusFilter = (searchParams.get('status') as StatusFilter) || 'open';
 
   const [openId, setOpenId] = useState<string | null>(null);
-  const [selectedIds, setSelectedIds] = useState<string[]>([]);
-  const [explainOpen, setExplainOpen] = useState(false);
-  const [explainSingle, setExplainSingle] = useState<WrongItem | null>(null);
+  const [explainRows, setExplainRows] = useState<WrongItem[]>([]);
+  const [tableKey, setTableKey] = useState(0);
 
   const updateParam = (key: string, val: string) => {
     const next = new URLSearchParams(searchParams);
@@ -51,42 +51,21 @@ export function WrongItemsContent() {
     else next.delete(key);
     if (key === 'subject') next.delete('concept');
     setSearchParams(next, { replace: true });
-    setSelectedIds([]);
   };
 
-  const filters = {
-    status: statusFilter === 'all' ? undefined : (statusFilter as WrongItemStatus),
-    subjectId: subject || undefined,
-    concept: concept || undefined,
-    limit: 100,
-  };
-
-  const { data, isLoading } = useQuery({
-    queryKey: wrongItemKeys.list(filters),
-    queryFn: () => listWrongItems(filters),
-  });
-  const items = data?.data ?? [];
-
-  // Separate real count of unmastered ("chưa khắc phục") wrong items for the wireframe pill badge.
   const openCountFilters = {
     status: 'open' as const,
     subjectId: subject || undefined,
     concept: concept || undefined,
-    limit: 1,
+    limit: 100,
   };
   const { data: openCountRes } = useQuery({
     queryKey: [...wrongItemKeys.list(openCountFilters), 'count'],
     queryFn: () => listWrongItems(openCountFilters),
   });
-  const openCount = openCountRes?.meta?.total ?? items.filter((i) => i.status === 'open').length;
+  const openItems = useMemo(() => openCountRes?.data ?? [], [openCountRes]);
+  const openCount = openCountRes?.meta?.total ?? openItems.length;
 
-  const openItems = useMemo(() => items.filter((i) => i.status === 'open'), [items]);
-  const selectedItems = useMemo(
-    () => items.filter((i) => selectedIds.includes(i._id)),
-    [items, selectedIds],
-  );
-
-  // "Làm lại tất cả câu sai": uses concept if chosen, otherwise takes the first concept group or all open items.
   const retryAllMutation = useMutation({
     mutationFn: () => {
       if (concept) return startRetryWrongItems(concept);
@@ -108,11 +87,8 @@ export function WrongItemsContent() {
   });
 
   const retrySelectedMutation = useMutation({
-    mutationFn: () => startRetryWrongItems(undefined, selectedIds),
-    onSuccess: (attempt) => {
-      setOpenId(attempt._id);
-      setSelectedIds([]);
-    },
+    mutationFn: (ids: string[]) => startRetryWrongItems(undefined, ids),
+    onSuccess: (attempt) => setOpenId(attempt._id),
     onError: (err) =>
       toast.error(
         (err as ApiError).message ||
@@ -124,18 +100,57 @@ export function WrongItemsContent() {
     mutationFn: (id: string) => markWrongItemMastered(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: wrongItemKeys.all });
+      setTableKey((k) => k + 1);
       toast.success('Đã chuyển sang "Đã khắc phục"');
     },
   });
 
-  const toggleSelected = (id: string) =>
-    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
-  const allSelected = items.length > 0 && selectedIds.length === items.length;
-  const toggleSelectAll = () => setSelectedIds(allSelected ? [] : items.map((i) => i._id));
+  const columns: ColumnDef<WrongItem>[] = useMemo(
+    () => [
+      {
+        id: 'question',
+        header: 'Câu hỏi',
+        cell: ({ row }) => {
+          const q = typeof row.original.question === 'string' ? null : row.original.question;
+          return <span className="font-medium text-foreground">{q?.text ?? 'Câu hỏi đã bị xoá'}</span>;
+        },
+      },
+      {
+        id: 'concept',
+        header: 'Chủ đề',
+        cell: ({ row }) => {
+          const c = typeof row.original.concept === 'string' ? null : row.original.concept;
+          return c?.name ?? '—';
+        },
+      },
+      {
+        accessorKey: 'wrongCount',
+        header: 'Sai lần',
+        cell: ({ getValue }) => <span className="font-bold text-danger">{getValue<number>()}</span>,
+      },
+      {
+        accessorKey: 'lastWrongAt',
+        header: 'Lần cuối',
+        cell: ({ getValue }) => formatShortDate(getValue<string>()),
+      },
+      {
+        accessorKey: 'status',
+        header: 'Trạng thái',
+        cell: ({ getValue }) => {
+          const isOpen = getValue<string>() === 'open';
+          return (
+            <StatusBadge variant={isOpen ? 'danger' : 'success'}>
+              {isOpen ? 'Chưa khắc phục' : 'Đã khắc phục'}
+            </StatusBadge>
+          );
+        },
+      },
+    ],
+    [],
+  );
 
   return (
     <div className="flex flex-col gap-4">
-      {/* Header row — matches Ảnh 3 */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold text-foreground">Sổ câu sai</h1>
@@ -187,169 +202,94 @@ export function WrongItemsContent() {
         </span>
       </div>
 
-      {isLoading && <ListSkeleton rows={4} />}
-
-      {!isLoading && items.length === 0 && (
-        <div className="rounded-card border border-dashed border-border bg-card p-8 text-center text-sm text-muted-foreground">
-          {concept || subject
-            ? 'Không có câu sai nào khớp với bộ lọc hiện tại.'
+      <DataTablePage<WrongItem>
+        key={`${subject}:${concept}:${statusFilter}:${tableKey}`}
+        columns={columns}
+        getRowId={(r) => r._id}
+        searchPlaceholder="Tìm theo câu hỏi, chủ đề…"
+        emptyLabel={
+          concept || subject
+            ? 'Không có câu sai nào khớp với bộ lọc hiện tại'
             : statusFilter === 'open'
               ? 'Sổ câu sai đang trống — bạn đã khắc phục hết các câu sai!'
-              : 'Chưa có câu sai nào được ghi nhận.'}
-        </div>
-      )}
-
-      {!isLoading && items.length > 0 && (
-        <div className="overflow-hidden rounded-card border border-border bg-card shadow-card">
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-border bg-muted/40 text-left text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                  <th className="w-10 px-4 py-3">
-                    <input
-                      type="checkbox"
-                      aria-label="Chọn tất cả"
-                      checked={allSelected}
-                      onChange={toggleSelectAll}
-                    />
-                  </th>
-                  <th className="px-4 py-3">Câu hỏi</th>
-                  <th className="px-4 py-3">Chủ đề</th>
-                  <th className="px-4 py-3 text-center">Sai lần</th>
-                  <th className="px-4 py-3">Lần cuối</th>
-                  <th className="px-4 py-3">Trạng thái</th>
-                  <th className="px-4 py-3 text-right">Thao tác</th>
-                </tr>
-              </thead>
-              <tbody>
-                {items.map((item) => {
-                  const question = typeof item.question === 'string' ? null : item.question;
-                  const conceptObj = typeof item.concept === 'string' ? null : item.concept;
-                  const isOpen = item.status === 'open';
-                  return (
-                    <tr key={item._id} className="border-b border-border last:border-0 hover:bg-muted/20">
-                      <td className="px-4 py-3.5">
-                        <input
-                          type="checkbox"
-                          aria-label={`Chọn câu ${question?.text ?? item._id}`}
-                          checked={selectedIds.includes(item._id)}
-                          onChange={() => toggleSelected(item._id)}
-                        />
-                      </td>
-                      <td className="px-4 py-3.5 font-medium text-foreground">
-                        {question?.text ?? 'Câu hỏi đã bị xoá'}
-                      </td>
-                      <td className="px-4 py-3.5 text-muted-foreground">{conceptObj?.name ?? '—'}</td>
-                      <td className="px-4 py-3.5 text-center font-bold text-danger">{item.wrongCount}</td>
-                      <td className="px-4 py-3.5 text-muted-foreground">{formatShortDate(item.lastWrongAt)}</td>
-                      <td className="px-4 py-3.5">
-                        <div className="flex items-center gap-2">
-                          <StatusBadge variant={isOpen ? 'danger' : 'success'}>
-                            {isOpen ? 'Chưa khắc phục' : 'Đã khắc phục'}
-                          </StatusBadge>
-                          {isOpen && (
-                            <button
-                              type="button"
-                              disabled={masteredMutation.isPending}
-                              onClick={() => masteredMutation.mutate(item._id)}
-                              title="Đánh dấu đã khắc phục"
-                              className="text-xs text-muted-foreground transition-colors hover:text-success"
-                            >
-                              <CheckCircle2 className="h-4 w-4" />
-                            </button>
-                          )}
-                        </div>
-                      </td>
-                      <td className="px-4 py-3.5 text-right">
-                        <button
-                          type="button"
-                          onClick={() => setExplainSingle(item)}
-                          className="text-xs font-semibold text-primary hover:underline"
-                        >
-                          Giải thích
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-
-          {/* Card Footer Action Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border bg-muted/20 px-4 py-3">
-            <span className="text-sm text-muted-foreground">Đã chọn {selectedIds.length} câu</span>
-            <div className="flex items-center gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={selectedIds.length === 0}
-                onClick={() => setExplainOpen(true)}
-              >
-                <BookOpen className="h-4 w-4" /> Xem giải thích
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                disabled={selectedIds.length === 0 || retrySelectedMutation.isPending}
-                onClick={() => retrySelectedMutation.mutate()}
-              >
-                <PlayCircle className="h-4 w-4" /> Làm lại câu đã chọn
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Explanation Dialog for selected or single wrong items */}
-      <Dialog
-        open={explainOpen || !!explainSingle}
-        onOpenChange={(v) => {
-          if (!v) {
-            setExplainOpen(false);
-            setExplainSingle(null);
-          }
+              : 'Chưa có câu sai nào được ghi nhận'
+        }
+        fetcher={async ({ page, pageSize, search }) => {
+          const res = await listWrongItems({
+            status: statusFilter === 'all' ? undefined : (statusFilter as WrongItemStatus),
+            subjectId: subject || undefined,
+            concept: concept || undefined,
+            limit: 100,
+          });
+          const q = search.trim().toLowerCase();
+          const filtered = q
+            ? res.data.filter((item) => {
+                const qText = typeof item.question === 'string' ? '' : item.question?.text ?? '';
+                const cName = typeof item.concept === 'string' ? '' : item.concept?.name ?? '';
+                return qText.toLowerCase().includes(q) || cName.toLowerCase().includes(q);
+              })
+            : res.data;
+          const start = (page - 1) * pageSize;
+          return { data: filtered.slice(start, start + pageSize), total: filtered.length };
         }}
-      >
+        rowActions={[
+          {
+            key: 'explain',
+            label: 'Xem giải thích',
+            icon: <BookOpen className="h-4 w-4" />,
+            onSelect: (row) => setExplainRows([row]),
+          },
+          {
+            key: 'retry',
+            label: 'Làm lại câu này',
+            icon: <PlayCircle className="h-4 w-4" />,
+            hidden: (row) => row.status !== 'open',
+            onSelect: (row) => retrySelectedMutation.mutate([row._id]),
+          },
+          {
+            key: 'mastered',
+            label: 'Đánh dấu đã khắc phục',
+            icon: <CheckCircle2 className="h-4 w-4" />,
+            hidden: (row) => row.status !== 'open',
+            onSelect: (row) => masteredMutation.mutate(row._id),
+          },
+        ]}
+        bulkActions={[
+          {
+            key: 'bulk-explain',
+            label: 'Xem giải thích',
+            onSelect: (rows) => setExplainRows(rows),
+          },
+          {
+            key: 'bulk-retry',
+            label: 'Làm lại câu đã chọn',
+            onSelect: (rows) => retrySelectedMutation.mutate(rows.map((r) => r._id)),
+          },
+        ]}
+      />
+
+      <Dialog open={explainRows.length > 0} onOpenChange={(v) => !v && setExplainRows([])}>
         <DialogContent size="md" className="tw-scope max-h-[80vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>
-              Giải thích ({explainSingle ? 1 : selectedItems.length} câu)
-            </DialogTitle>
+            <DialogTitle>Giải thích chi tiết ({explainRows.length} câu)</DialogTitle>
           </DialogHeader>
-          <div className="flex flex-col gap-3 py-2">
-            {(explainSingle ? [explainSingle] : selectedItems).map((item: WrongItem, idx: number) => {
+          <div className="flex flex-col gap-3">
+            {explainRows.map((item) => {
               const q = typeof item.question === 'string' ? null : item.question;
               const c = typeof item.concept === 'string' ? null : item.concept;
-              const correctOpt = q?.options?.find((o) => o.isCorrect);
               return (
-                <div key={item._id} className="rounded-control border border-border bg-muted/20 p-3 text-sm">
-                  <p className="font-semibold text-foreground">
-                    {idx + 1}. {q?.text ?? 'Câu hỏi đã bị xoá'}
-                  </p>
-                  {c?.name && <p className="mt-0.5 text-xs text-muted-foreground">Chủ đề: {c.name}</p>}
-                  {correctOpt && (
-                    <p className="mt-2 text-xs font-medium text-success">Đáp án đúng: {correctOpt.text}</p>
-                  )}
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    {q?.explanation?.trim()
-                      ? q.explanation
-                      : 'Chưa có lời giải chi tiết cho câu hỏi này — hãy bấm "Làm lại câu đã chọn" để ôn tập.'}
+                <div key={item._id} className="rounded-control border border-border bg-muted/30 p-3">
+                  <p className="text-sm font-semibold text-foreground">{q?.text ?? 'Câu hỏi'}</p>
+                  <p className="mt-0.5 text-xs text-muted-foreground">Chủ đề: {c?.name ?? '—'}</p>
+                  <p className="mt-2 text-sm text-foreground">
+                    {q?.explanation || 'Câu hỏi này chưa có lời giải chi tiết.'}
                   </p>
                 </div>
               );
             })}
           </div>
           <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => {
-                setExplainOpen(false);
-                setExplainSingle(null);
-              }}
-            >
+            <Button type="button" variant="outline" onClick={() => setExplainRows([])}>
               Đóng
             </Button>
           </DialogFooter>
@@ -362,6 +302,7 @@ export function WrongItemsContent() {
         onClose={() => {
           setOpenId(null);
           queryClient.invalidateQueries({ queryKey: wrongItemKeys.all });
+          setTableKey((k) => k + 1);
         }}
       />
     </div>

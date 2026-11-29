@@ -1,11 +1,9 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { ChevronDown, GraduationCap, LogOut } from 'lucide-react';
+import { ChevronDown, GraduationCap } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
-import { useAuthStore } from '@/hooks/useAuth';
-import { assetUrl } from '@/utils/assetUrl';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import type { MenuGroup, MenuItem } from './types';
@@ -16,9 +14,6 @@ interface SidebarProps {
   mobileOpen: boolean;
   onMobileClose: () => void;
   tagline?: string;
-  userName?: string;
-  roleLabel?: string;
-  onLogout?: () => void;
   /** 'dark' reuses the app's existing `.dark` (navy) palette, scoped to just the sidebar — used
    * to tell the Admin area apart from the Student area at a glance. */
   variant?: 'light' | 'dark';
@@ -242,70 +237,8 @@ function SidebarBody({
   );
 }
 
-function ProfileFooter({
-  collapsed,
-  userName,
-  roleLabel,
-  onLogout,
-}: {
-  collapsed: boolean;
-  userName: string;
-  roleLabel: string;
-  onLogout?: () => void;
-}) {
-  const user = useAuthStore((state) => state.user);
-  const avatar = assetUrl(user?.avatarUrl);
-  const displayName = user?.fullName || userName;
-  const initial = displayName.trim().charAt(0).toUpperCase();
-
-  if (collapsed) {
-    return (
-      <div className="flex flex-col items-center gap-2 px-2 pb-3">
-        <span className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-primary to-primary-hover text-sm font-bold text-primary-foreground">
-          {avatar ? (
-            <img src={avatar} alt={displayName} className="h-full w-full object-cover" />
-          ) : (
-            initial
-          )}
-        </span>
-        <button
-          type="button"
-          aria-label="Đăng xuất"
-          onClick={onLogout}
-          className="flex h-8 w-8 items-center justify-center rounded-control text-muted-foreground hover:bg-muted hover:text-danger"
-        >
-          <LogOut className="h-4 w-4" />
-        </button>
-      </div>
-    );
-  }
-
-  return (
-    <div className="mx-2 mb-3 flex items-center gap-3 rounded-card border border-border bg-card p-3 shadow-card">
-      <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-primary to-primary-hover text-sm font-bold text-primary-foreground">
-        {avatar ? (
-          <img src={avatar} alt={displayName} className="h-full w-full object-cover" />
-        ) : (
-          initial
-        )}
-      </span>
-      <div className="min-w-0 flex-1">
-        <div className="truncate text-sm font-bold text-foreground" title={displayName}>
-          {displayName}
-        </div>
-        <div className="truncate text-xs text-muted-foreground">{roleLabel}</div>
-      </div>
-      <button
-        type="button"
-        aria-label="Đăng xuất"
-        onClick={onLogout}
-        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-control text-muted-foreground hover:bg-muted hover:text-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        <LogOut className="h-4 w-4" />
-      </button>
-    </div>
-  );
-}
+// Account identity (avatar, name, sign-out) lives only in the Header's avatar menu — the sidebar no
+// longer repeats the same Avatar + Name + Logout block.
 
 export function Sidebar({
   groups,
@@ -313,9 +246,6 @@ export function Sidebar({
   mobileOpen,
   onMobileClose,
   tagline,
-  userName = 'Người dùng',
-  roleLabel = '',
-  onLogout,
   variant = 'light',
 }: SidebarProps) {
   const { pathname } = useLocation();
@@ -352,7 +282,6 @@ export function Sidebar({
       >
         {header(collapsed)}
         <SidebarBody groups={groups} collapsed={collapsed} pathname={pathname} />
-        <ProfileFooter collapsed={collapsed} userName={userName} roleLabel={roleLabel} onLogout={onLogout} />
       </aside>
 
       {/* Mobile drawer */}
@@ -379,12 +308,6 @@ export function Sidebar({
             >
               {header(false)}
               <SidebarBody groups={groups} collapsed={false} pathname={pathname} />
-              <ProfileFooter
-                collapsed={false}
-                userName={userName}
-                roleLabel={roleLabel}
-                onLogout={onLogout}
-              />
             </motion.aside>
           </>
         )}

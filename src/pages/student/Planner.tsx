@@ -31,6 +31,7 @@ import { Button } from '@/components/ui/button';
 import { AddButton } from '@/components/ui/add-button';
 import { Input } from '@/components/ui/input';
 import { Checkbox } from '@/components/ui/checkbox';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Stepper, type StepperStep } from '@/components/ui/stepper';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -525,18 +526,18 @@ function GoalWizardDialog({
                     value={examScope}
                     onChange={(e) => setExamScope(e.target.value)}
                   />
-                  <select
-                    value={examFormat}
-                    onChange={(e) => setExamFormat(e.target.value)}
-                    className="h-10 rounded-control border border-input bg-card px-3 text-sm text-foreground"
-                  >
-                    <option value="">Hình thức thi — chọn…</option>
-                    {EXAM_FORMATS.map((f) => (
-                      <option key={f} value={f}>
-                        {f}
-                      </option>
-                    ))}
-                  </select>
+                  <Select value={examFormat || undefined} onValueChange={setExamFormat}>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Hình thức thi — chọn…" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {EXAM_FORMATS.map((f) => (
+                        <SelectItem key={f} value={f}>
+                          {f}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                   <Input
                     type="number"
                     min={0}
@@ -1876,13 +1877,13 @@ export default function PlannerPage() {
                         </div>
                       </div>
 
-                      <div className="flex h-full items-center gap-2 rounded-xl border border-amber-300/80 bg-amber-50/90 px-3 py-2 text-amber-900">
-                        <Star className="h-4 w-4 shrink-0 fill-amber-500 text-amber-500" />
+                      <div className="flex h-full items-center gap-2 rounded-xl border border-amber-foreground/30 bg-amber px-3 py-2 text-amber-foreground">
+                        <Star className="h-4 w-4 shrink-0 fill-current" />
                         <div>
                           <p className="text-xs font-bold">
                             {g.targetScore != null ? `≥ ${g.targetScore}` : 'Đạt'}
                           </p>
-                          <p className="text-[11px] text-amber-800/80">Điểm mục tiêu</p>
+                          <p className="text-[11px] text-amber-foreground/80">Điểm mục tiêu</p>
                         </div>
                       </div>
                     </div>
