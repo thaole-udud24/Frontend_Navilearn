@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import type { ColumnDef } from '@tanstack/react-table';
@@ -182,24 +182,36 @@ function ResetRuleDialog({
 function HistoryDialog({ rule, onClose }: { rule: BusinessRule | null; onClose: () => void }) {
   const [list, setList] = useState<RuleHistoryEntry[]>([]);
   const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState('');
+  const ruleId = rule?._id;
 
-  const load = async (r: BusinessRule | null) => {
-    if (!r) return;
+  useEffect(() => {
+    if (!ruleId) return;
+    let cancelled = false;
+    setList([]);
+    setLoadError('');
     setLoading(true);
-    try {
-      setList(await getBusinessRuleHistory(r._id));
-    } catch (err) {
-      toast.error((err as ApiError)?.message || 'Không thể lấy lịch sử thay đổi');
-    } finally {
-      setLoading(false);
-    }
-  };
+
+    const load = async () => {
+      try {
+        const history = await getBusinessRuleHistory(ruleId);
+        if (!cancelled) setList(history);
+      } catch (err) {
+        if (!cancelled) setLoadError((err as ApiError)?.message || 'Không thể lấy lịch sử thay đổi');
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    };
+    void load();
+    return () => {
+      cancelled = true;
+    };
+  }, [ruleId]);
 
   return (
     <Dialog
       open={!!rule}
       onOpenChange={(v) => {
-        if (v) load(rule);
         if (!v) onClose();
       }}
     >
@@ -210,6 +222,8 @@ function HistoryDialog({ rule, onClose }: { rule: BusinessRule | null; onClose: 
         <div className="max-h-[380px] overflow-y-auto py-2">
           {loading ? (
             <p className="py-6 text-center text-sm text-muted-foreground">Đang tải lịch sử...</p>
+          ) : loadError ? (
+            <p role="alert" className="py-6 text-center text-sm text-danger">{loadError}</p>
           ) : list.length === 0 ? (
             <p className="py-8 text-center text-sm text-muted-foreground">
               Quy tắc này vẫn đang ở giá trị nguyên bản, chưa có thay đổi nào.
