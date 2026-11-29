@@ -90,6 +90,7 @@ export const ENDPOINTS = {
     subjects: '/admin-insights/subjects',
     learningEffectiveness: '/admin-insights/learning-effectiveness',
     volume: '/admin-insights/volume',
+    activeUsers: '/admin-insights/active-users',
     topMissedQuestions: '/admin-insights/top-missed-questions',
     export: '/admin-insights/export',
   },
