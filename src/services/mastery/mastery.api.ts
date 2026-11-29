@@ -7,8 +7,17 @@ import type {
   MasteryItem,
   MasteryItemFilters,
   MasteryReportEntry,
+  MasteryProgressAnalysis,
   MasteryTrendPoint,
 } from './types';
+
+export async function getMasteryProgressAnalysis(subjectId?: string): Promise<MasteryProgressAnalysis> {
+  const { data } = await request.get<ApiSuccess<MasteryProgressAnalysis>>(
+    ENDPOINTS.masteryItems.progressAnalysis,
+    { params: subjectId ? { subjectId } : undefined },
+  );
+  return data.data;
+}
 
 export async function listMasteryItems(filters: MasteryItemFilters): Promise<ApiSuccess<MasteryItem[]>> {
   const { data } = await request.get<ApiSuccess<MasteryItem[]>>(ENDPOINTS.masteryItems.list, {
