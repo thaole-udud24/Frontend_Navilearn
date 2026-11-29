@@ -48,7 +48,7 @@ export interface MasteryTrendPoint {
 }
 
 export interface MasteryReportEntry {
-  concept: { _id: string; name: string } | string;
+  concept: { _id: string; name: string } | string | null;
   score: number;
   level: MasteryLevel;
   attemptsCount: number;
