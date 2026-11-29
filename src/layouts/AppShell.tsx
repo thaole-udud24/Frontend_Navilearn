@@ -4,6 +4,8 @@ import { Wrench, HelpCircle, Bug, BookOpen } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
 import { APP_FOOTER_TEXT } from '@/constants/app';
+import { Link } from 'react-router-dom';
+import { PATHS } from '@/routes/paths';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -122,9 +124,13 @@ export function AppShell({
           <DropdownMenuItem>
             <Bug className="h-4 w-4" /> Báo lỗi
           </DropdownMenuItem>
-          <DropdownMenuItem>
-            <BookOpen className="h-4 w-4" /> Hướng dẫn
-          </DropdownMenuItem>
+          {area === 'admin' ? (
+            <DropdownMenuItem asChild>
+              <Link to={PATHS.admin.faq}><BookOpen className="h-4 w-4" /> Hướng dẫn &amp; FAQ</Link>
+            </DropdownMenuItem>
+          ) : (
+            <DropdownMenuItem><BookOpen className="h-4 w-4" /> Hướng dẫn</DropdownMenuItem>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
 

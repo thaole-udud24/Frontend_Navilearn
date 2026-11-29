@@ -56,6 +56,7 @@ export const PATHS = {
     subjectCatalog: '/admin/subject-catalog',
     profile: '/admin/profile',
     changePassword: '/admin/change-password',
+    faq: '/admin/faq',
     supportItems: '/admin/support-items',
     adminReportItems: '/admin/admin-report-items',
     reviewItems: '/admin/review-items',
