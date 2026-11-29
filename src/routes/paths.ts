@@ -6,6 +6,7 @@ export const PATHS = {
   student: {
     root: '/student',
     courses: '/student/courses',
+    learningReports: '/student/learning-reports',
     courseDetail: (subjectId: string) => `/student/courses/${subjectId}`,
     knowledgeMap: '/student/knowledge-map',
     knowledgeStructure: '/student/knowledge-structure',
