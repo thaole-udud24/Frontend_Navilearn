@@ -91,6 +91,7 @@ export interface AskInput {
   question: string;
   concept?: string;
   assessmentItemId?: string;
+  questionId?: string;
 }
 
 export interface ExplainWrongInput {
