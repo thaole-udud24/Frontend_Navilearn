@@ -48,6 +48,7 @@ export default function BusinessRuleAdmin() {
     const [historyRule, setHistoryRule] = useState<BusinessRule | null>(null);
     const [historyList, setHistoryList] = useState<RuleHistoryEntry[]>([]);
     const [historyLoading, setHistoryLoading] = useState(false);
+    const [historyError, setHistoryError] = useState('');
     const [resettingRule, setResettingRule] = useState<BusinessRule | null>(null);
     const [resetReason, setResetReason] = useState('');
 
@@ -126,18 +127,25 @@ export default function BusinessRuleAdmin() {
     }
   };
   
-  const openHistory = async (rule: BusinessRule) => {
-    setHistoryRule(rule);
+  useEffect(() => {
+    if (!historyRule) return;
+    let cancelled = false;
+    setHistoryList([]);
+    setHistoryError('');
     setHistoryLoading(true);
-    try {
-      const data = await getBusinessRuleHistory(rule._id);
-      setHistoryList(data || []);
-    } catch {
-      toast.error('Không thể lấy lịch sử thay đổi');
-    } finally {
-      setHistoryLoading(false);
-    }
-  };
+    const loadHistory = async () => {
+      try {
+        const data = await getBusinessRuleHistory(historyRule._id);
+        if (!cancelled) setHistoryList(data || []);
+      } catch (error) {
+        if (!cancelled) setHistoryError((error as Error)?.message || 'Không thể lấy lịch sử thay đổi');
+      } finally {
+        if (!cancelled) setHistoryLoading(false);
+      }
+    };
+    void loadHistory();
+    return () => { cancelled = true; };
+  }, [historyRule]);
   
   const handleExport = () => {
     const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(rules, null, 2));
@@ -265,7 +273,7 @@ export default function BusinessRuleAdmin() {
                         <Edit3 className="w-3.5 h-3.5" />
                         Chỉnh sửa
                       </Button>
-                      <Button variant="ghost" size="sm" onClick={() => openHistory(rule)} title="Xem lịch sử thay đổi">
+                      <Button variant="ghost" size="sm" onClick={() => setHistoryRule(rule)} title="Xem lịch sử thay đổi">
                         <History className="w-4 h-4 text-muted-foreground" />
                       </Button>
                       {isModified && (
@@ -379,6 +387,8 @@ export default function BusinessRuleAdmin() {
           <div className="max-h-[380px] overflow-y-auto py-2">
             {historyLoading ? (
               <p className="text-center text-sm text-muted-foreground py-6">Đang tải lịch sử...</p>
+            ) : historyError ? (
+              <p role="alert" className="text-center text-sm text-destructive py-6">{historyError}</p>
             ) : historyList.length === 0 ? (
               <div className="text-center py-8">
                 <CheckCircle2 className="w-8 h-8 text-emerald-500 mx-auto mb-2" />
