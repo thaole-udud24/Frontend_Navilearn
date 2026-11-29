@@ -30,7 +30,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
-import { exportMasteryReport, getMasteryTrend, listMasteries, setMasteryGoal } from '@/services/mastery';
+import { exportMasteryReport, getMasteryProgressAnalysis, getMasteryTrend, listMasteries, setMasteryGoal } from '@/services/mastery';
 import type { Mastery } from '@/services/mastery/types';
 import { listGoals } from '@/services/planning';
 import { useExamReadiness } from './components/ExamReadinessCard';
@@ -76,6 +76,11 @@ export default function MasteryPage() {
   const { data, refetch } = useQuery({
     queryKey: ['mastery-list', selectedSubjectId ?? 'all'],
     queryFn: () => listMasteries({ page: 1, limit: 200, subjectId: selectedSubjectId ?? undefined }),
+  });
+
+  const { data: analysis, isLoading: analysisLoading, isError: analysisError } = useQuery({
+    queryKey: ['mastery-progress-analysis', selectedSubjectId ?? 'all'],
+    queryFn: () => getMasteryProgressAnalysis(selectedSubjectId ?? undefined),
   });
 
   const { data: goalsRes } = useQuery({
@@ -157,6 +162,43 @@ export default function MasteryPage() {
       </div>
 
       <div className="flex flex-col gap-5">
+        <section className="rounded-card border border-border bg-card p-5 shadow-card">
+          <h2 className="mb-3 text-base font-semibold text-foreground">Phân tích tiến độ, điểm mạnh và điểm yếu</h2>
+          {analysisLoading ? (
+            <p className="text-sm text-muted-foreground">Đang tải phân tích…</p>
+          ) : analysisError ? (
+            <p role="alert" className="text-sm text-danger">Không thể tải phân tích tiến độ.</p>
+          ) : !analysis?.assessedCount ? (
+            <p className="text-sm text-muted-foreground">Chưa có kết quả đánh giá cho môn học này.</p>
+          ) : (
+            <>
+              <p className="mb-4 text-sm text-muted-foreground">
+                Đã đánh giá {analysis.assessedCount} kiến thức · Trung bình {analysis.averageScore}% ·
+                {' '}{analysis.strongCount} điểm mạnh · {analysis.weakCount} cần củng cố
+              </p>
+              <div className="grid gap-4 md:grid-cols-2">
+                {([
+                  { title: 'Điểm mạnh', entries: analysis.strong, empty: 'Chưa có kiến thức đạt mức thành thạo.' },
+                  { title: 'Cần củng cố', entries: analysis.weak, empty: 'Chưa có kiến thức cần củng cố.' },
+                ] as const).map(({ title, entries, empty }) => (
+                  <div key={title} className="rounded-xl border border-border bg-muted/20 p-4">
+                    <h3 className="mb-2 font-medium text-foreground">{title}</h3>
+                    {entries.length ? entries.map((entry) => (
+                      <div key={entry.concept._id} className="flex items-center justify-between gap-3 border-t border-border py-2 text-sm">
+                        <span className="min-w-0 truncate" title={entry.concept.name}>{entry.concept.name}</span>
+                        <span className="shrink-0 font-semibold">{entry.score}%
+                          <span className="ml-1 font-normal text-muted-foreground">
+                            ({entry.change > 0 ? '+' : ''}{entry.change} điểm)
+                          </span>
+                        </span>
+                      </div>
+                    )) : <p className="text-sm text-muted-foreground">{empty}</p>}
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+        </section>
         {/* Mức sẵn sàng thi */}
         <section className="rounded-card border border-border bg-card p-5 shadow-card">
           <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2">

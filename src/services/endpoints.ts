@@ -199,6 +199,7 @@ export const ENDPOINTS = {
   },
   masteryItems: {
     list: '/mastery-items',
+    progressAnalysis: '/mastery-items/progress-analysis',
     detail: (id: string) => `/mastery-items/${id}`,
     trend: (id: string) => `/mastery-items/${id}/trend`,
     goal: (id: string) => `/mastery-items/${id}/goal`,

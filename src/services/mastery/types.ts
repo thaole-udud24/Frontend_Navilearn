@@ -26,6 +26,23 @@ export interface Mastery {
   updatedAt: string;
 }
 
+export interface MasteryProgressConcept {
+  concept: { _id: string; name: string };
+  score: number;
+  level: MasteryLevel;
+  attemptsCount: number;
+  change: number;
+}
+
+export interface MasteryProgressAnalysis {
+  assessedCount: number;
+  averageScore: number;
+  strongCount: number;
+  weakCount: number;
+  strong: MasteryProgressConcept[];
+  weak: MasteryProgressConcept[];
+}
+
 export interface MasteryItemFilters {
   page?: number;
   limit?: number;
