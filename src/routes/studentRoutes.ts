@@ -28,6 +28,7 @@ import ReviewItemsStudentPage from '@/pages/content/review/Student';
 import NotificationsPage from '@/pages/student/Notifications';
 import PracticeHubPage from '@/pages/student/PracticeHub';
 import PracticeResultPage from '@/pages/student/PracticeResult';
+import LearningReportsPage from '@/pages/student/LearningReports';
 
 // The real dashboard brings its own full AppShell (sidebar + header), so it must render as a
 // sibling of StudentLayout, not nested inside its antd Sider — see routes/index.tsx.
@@ -37,6 +38,7 @@ export const studentIndexRoute = { index: true, element: createElement(StudentDa
 // under the legacy StudentLayout) so clicking them stays on the new design instead of jumping to
 // the old antd shell. Swap each entry for its real page, under the same path, once it ships.
 export const studentComingSoonRoutes = [
+  { path: 'learning-reports', element: createElement(LearningReportsPage) },
   { path: 'courses', element: createElement(CoursesPage) },
   { path: 'knowledge-map', element: createElement(KnowledgeMapPage) },
   // "Cấu trúc kiến thức" merged into "Bản đồ tri thức" (?mode=tree) — redirect old bookmarks.

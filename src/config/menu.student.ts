@@ -60,6 +60,12 @@ export const studentMenu: MenuGroup[] = [
       },
       { label: 'Bài kiểm tra và thi thử', icon: CheckSquare, path: PATHS.student.assessment, roles: ['student'] },
       { label: 'Mức độ thành thạo', icon: TrendingUp, path: PATHS.student.mastery, roles: ['student'] },
+      {
+        label: 'Báo cáo học tập',
+        icon: TrendingUp,
+        path: PATHS.student.learningReports,
+        roles: ['student'],
+      },
     ],
   },
   {
