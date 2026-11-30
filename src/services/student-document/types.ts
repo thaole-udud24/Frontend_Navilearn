@@ -31,6 +31,8 @@ export interface StudentDocument {
   detectedTopics?: string[];
   suggestedConcepts?: Array<{ _id: string; name: string } | string>;
   analyzedAt?: string | null;
+  uploadedAt?: string | null;
+  versions?: { originalName: string; uploadedAt: string; processingStatus?: ProcessingStatus }[];
   createdAt: string;
   updatedAt: string;
 }
