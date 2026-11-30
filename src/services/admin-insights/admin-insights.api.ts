@@ -23,6 +23,16 @@ export async function getVolumeReport(days: number): Promise<VolumeReport> {
   return data.data;
 }
 
+export type ActiveUsersUnit = 'day' | 'week' | 'month';
+
+export async function getActiveUsers(days: 7 | 30 | 90, unit: ActiveUsersUnit) {
+  const { data } = await request.get<ApiSuccess<{ total: number; series: { period: string; total: number }[] }>>(
+    ENDPOINTS.adminInsights.activeUsers,
+    { params: { days, unit } },
+  );
+  return data.data;
+}
+
 export async function getTopMissedQuestions(limit = 20): Promise<TopMissedQuestion[]> {
   const { data } = await request.get<ApiSuccess<TopMissedQuestion[]>>(ENDPOINTS.adminInsights.topMissedQuestions, {
     params: { limit },
