@@ -54,18 +54,22 @@ const splitTags = (tags: string) => tags.split(',').map((t) => t.trim()).filter(
 const conceptId = (c: StudentDocument['concept']) => (typeof c === 'string' ? c : c?._id ?? '');
 const conceptName = (c: StudentDocument['concept']) => (typeof c === 'string' || !c ? null : c.name);
 
-async function loadMatchingDocuments(subjectId: string | undefined, search: string) {
-  const limit = 100;
-  const firstPage = await listStudentDocuments({ page: 1, limit, subjectId });
+async function loadMatchingDocuments(subjectId: string | undefined, search: string, searchContent = false) {
+  const params = {
+    limit: 100,
+    subjectId,
+    contentSearch: searchContent ? search.trim().slice(0, 200) || undefined : undefined,
+  };
+  const firstPage = await listStudentDocuments({ ...params, page: 1 });
   const documents = [...firstPage.data];
   const totalPages = firstPage.meta?.totalPages ?? 1;
   for (let page = 2; page <= totalPages; page += 1) {
-    const result = await listStudentDocuments({ page, limit, subjectId });
+    const result = await listStudentDocuments({ ...params, page });
     documents.push(...result.data);
   }
 
   const query = search.trim().toLowerCase();
-  return query
+  return !searchContent && query
     ? documents.filter((doc) =>
         [doc.title, doc.description ?? '', ...doc.tags].some((value) => value.toLowerCase().includes(query)),
       )
@@ -257,6 +261,7 @@ export default function MyDocumentsPage() {
   const logout = useAuthStore((s) => s.logout);
   const user = useAuthStore((s) => s.user);
   const [tableKey, setTableKey] = useState(0);
+  const [searchContent, setSearchContent] = useState(false);
   const { selectedSubjectId } = useSelectedSubject();
   const [uploadOpen, setUploadOpen] = useState(false);
   const [editing, setEditing] = useState<StudentDocument | null>(null);
@@ -273,7 +278,7 @@ export default function MyDocumentsPage() {
   const exportCsv = async (search: string) => {
     setExportingCsv(true);
     try {
-      const documents = await loadMatchingDocuments(selectedSubjectId ?? undefined, search);
+      const documents = await loadMatchingDocuments(selectedSubjectId ?? undefined, search, searchContent);
       if (documents.length === 0) {
         toast.info('Không có tài liệu phù hợp để xuất');
         return;
@@ -304,7 +309,8 @@ export default function MyDocumentsPage() {
       const updated = await analyzeStudentDocument(doc._id);
       setAnalyzedDoc(updated);
       reload();
-      toast.success('Đã phân tích tài liệu thành công');
+      if (updated.processingStatus === 'READY') toast.success('Đã phân tích và lập chỉ mục nội dung');
+      else toast.warning('Không trích xuất được văn bản từ tài liệu.');
     } catch (err) {
       toast.error((err as ApiError).message || 'Phân tích tài liệu thất bại');
     }
@@ -401,21 +407,34 @@ export default function MyDocumentsPage() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <SubjectFilterPill />
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={searchContent} onChange={(event) => setSearchContent(event.target.checked)} />
+            Tìm trong nội dung
+          </label>
           <Button type="button" onClick={() => setUploadOpen(true)}>
             <Upload className="h-4 w-4" /> Tải lên
           </Button>
         </div>
       </div>
       <DataTablePage<StudentDocument>
-        key={`${tableKey}:${selectedSubjectId ?? 'all'}`}
+        key={`${tableKey}:${selectedSubjectId ?? 'all'}:${searchContent}`}
         columns={columns}
         getRowId={(r) => r._id}
-        searchPlaceholder="Tìm theo tên tài liệu…"
+        searchPlaceholder={searchContent ? 'Tìm trong văn bản đã phân tích…' : 'Tìm theo tên tài liệu…'}
         emptyLabel="Bạn chưa tải lên tài liệu nào"
         onExportCsv={exportCsv}
         isExportingCsv={exportingCsv}
         fetcher={async ({ page, pageSize, search }) => {
           const subjectId = selectedSubjectId ?? undefined;
+          if (searchContent) {
+            const result = await listStudentDocuments({
+              page,
+              limit: pageSize,
+              subjectId,
+              contentSearch: search.trim().slice(0, 200) || undefined,
+            });
+            return { data: result.data, total: result.meta?.total ?? result.data.length };
+          }
           if (search.trim()) {
             const filtered = await loadMatchingDocuments(subjectId, search);
             const start = (page - 1) * pageSize;
@@ -554,15 +573,22 @@ export default function MyDocumentsPage() {
               setReplacing(true);
               setVersionError('');
               try {
-                await replaceStudentDocument(versionDoc._id, replacement);
+                const updated = await replaceStudentDocument(versionDoc._id, replacement);
                 setVersionDoc(null);
                 reload();
+                if (updated.processingStatus === 'READY') {
+                  toast.success('Đã thay và phân tích phiên bản mới');
+                } else if (updated.processingStatus === 'FAILED_NO_TEXT') {
+                  toast.warning('Đã thay phiên bản. Không đọc được văn bản trong tệp mới.');
+                } else {
+                  toast.warning('Đã thay phiên bản. Bạn có thể thử phân tích lại từ danh sách.');
+                }
               } catch {
                 setVersionError('Không thể thay phiên bản. Vui lòng kiểm tra tệp và thử lại.');
               } finally {
                 setReplacing(false);
               }
-            }}>{replacing ? 'Đang tải lên…' : 'Thay phiên bản'}</Button>
+            }}>{replacing ? 'Đang tải lên và xử lý…' : 'Thay phiên bản'}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
