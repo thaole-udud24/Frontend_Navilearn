@@ -60,6 +60,8 @@ export interface DataTablePageProps<T> {
   getRowId: (row: T) => string;
   rowActions?: RowAction<T>[];
   toolbarActions?: ToolbarAction[];
+  onExportCsv?: (search: string) => void;
+  isExportingCsv?: boolean;
   bulkActions?: BulkAction<T>[];
   searchPlaceholder?: string;
   emptyLabel?: string;
