@@ -10,6 +10,7 @@ import AdminRbacItemsPage from '@/pages/accounts/rbac/Admin';
 import AdminSubjectCatalogPage from '@/pages/accounts/subject/Admin';
 import AdminProfilePage from '@/pages/accounts/account/Admin/Profile';
 import AdminChangePasswordPage from '@/pages/accounts/account/Admin/ChangePassword';
+import AdminFaqPage from '@/pages/accounts/account/Admin/Faq';
 import AdminKnowledgeItemsPage from '@/pages/content/knowledge/Admin';
 import AdminRiskItemsPage from '@/pages/planning/risk/Admin';
 import AdminMonitoringItemsPage from '@/pages/ops/monitoring/Admin';
@@ -65,4 +66,5 @@ export const adminShellRoutes = [
   { path: 'subject-catalog', element: createElement(AdminSubjectCatalogPage) },
   { path: 'profile', element: createElement(AdminProfilePage) },
   { path: 'change-password', element: createElement(AdminChangePasswordPage) },
+  { path: 'faq', element: createElement(AdminFaqPage) },
 ];
