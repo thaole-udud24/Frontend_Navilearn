@@ -23,6 +23,7 @@ import {
   analyzeStudentDocument,
   listStudentDocuments,
   removeStudentDocument,
+  replaceStudentDocument,
   updateStudentDocument,
   uploadStudentDocument,
 } from '@/services/student-document';
@@ -236,6 +237,10 @@ export default function MyDocumentsPage() {
   const { selectedSubjectId } = useSelectedSubject();
   const [uploadOpen, setUploadOpen] = useState(false);
   const [editing, setEditing] = useState<StudentDocument | null>(null);
+  const [versionDoc, setVersionDoc] = useState<StudentDocument | null>(null);
+  const [replacement, setReplacement] = useState<File | null>(null);
+  const [versionError, setVersionError] = useState('');
+  const [replacing, setReplacing] = useState(false);
   const [deleting, setDeleting] = useState<StudentDocument | null>(null);
   const [analyzedDoc, setAnalyzedDoc] = useState<StudentDocument | null>(null);
 
@@ -387,6 +392,16 @@ export default function MyDocumentsPage() {
             onSelect: (row) => window.open(`${apiOrigin}${row.fileUrl}`, '_blank'),
           },
           { key: 'edit', label: 'Chỉnh sửa', icon: <Pencil />, onSelect: (row) => setEditing(row) },
+          {
+            key: 'versions',
+            label: 'Lịch sử và thay phiên bản',
+            icon: <Pencil />,
+            onSelect: (row) => {
+              setReplacement(null);
+              setVersionError('');
+              setVersionDoc(row);
+            },
+          },
           { key: 'delete', label: 'Xoá', icon: <Trash2 />, danger: true, onSelect: (row) => setDeleting(row) },
         ]}
       />
@@ -452,6 +467,59 @@ export default function MyDocumentsPage() {
 
       <UploadDialog open={uploadOpen} onOpenChange={setUploadOpen} onUploaded={reload} />
       <EditDialog doc={editing} onOpenChange={(v) => !v && setEditing(null)} onSaved={reload} />
+      <Dialog open={!!versionDoc} onOpenChange={(open) => !open && !replacing && setVersionDoc(null)}>
+        <DialogContent size="md" className="tw-scope">
+          <DialogHeader>
+            <DialogTitle>Lịch sử phiên bản</DialogTitle>
+          </DialogHeader>
+          {versionDoc && (
+            <ul className="max-h-48 space-y-2 overflow-auto text-sm">
+              {[
+                {
+                  originalName: versionDoc.originalName,
+                  uploadedAt: versionDoc.uploadedAt ?? versionDoc.createdAt,
+                  processingStatus: versionDoc.processingStatus,
+                },
+                ...(versionDoc.versions ?? []).slice().reverse(),
+              ].map((version, index) => (
+                <li key={`${version.uploadedAt}-${index}`}>
+                  <p>{version.originalName}{index === 0 && ' (hiện tại)'}</p>
+                  <p>{new Date(version.uploadedAt).toLocaleString('vi-VN')} · {version.processingStatus ?? 'UPLOADED'}</p>
+                </li>
+              ))}
+            </ul>
+          )}
+          <label className="space-y-2 text-sm">
+            <span>Chọn phiên bản mới (PDF/DOCX, tối đa 20 MB)</span>
+            <input type="file" accept=".pdf,.docx" disabled={replacing}
+              onChange={(event) => {
+                setVersionError('');
+                setReplacement(event.target.files?.[0] ?? null);
+              }} />
+          </label>
+          {versionError && <p role="alert" className="text-sm text-danger">{versionError}</p>}
+          <DialogFooter>
+            <Button type="button" disabled={!replacement || replacing} onClick={async () => {
+              if (!versionDoc || !replacement) return;
+              if (replacement.size > 20 * 1024 * 1024) {
+                setVersionError('Tệp tối đa 20 MB.');
+                return;
+              }
+              setReplacing(true);
+              setVersionError('');
+              try {
+                await replaceStudentDocument(versionDoc._id, replacement);
+                setVersionDoc(null);
+                reload();
+              } catch {
+                setVersionError('Không thể thay phiên bản. Vui lòng kiểm tra tệp và thử lại.');
+              } finally {
+                setReplacing(false);
+              }
+            }}>{replacing ? 'Đang tải lên…' : 'Thay phiên bản'}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       <ConfirmDialog
         open={!!deleting}
         onOpenChange={(v) => !v && setDeleting(null)}

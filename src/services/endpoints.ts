@@ -213,6 +213,7 @@ export const ENDPOINTS = {
     detail: (id: string) => `/student-documents/${id}`,
     update: (id: string) => `/student-documents/${id}`,
     analyze: (id: string) => `/student-documents/${id}/analyze`,
+    versions: (id: string) => `/student-documents/${id}/versions`,
   },
   monitoringItems: {
     list: '/monitoring-items',
