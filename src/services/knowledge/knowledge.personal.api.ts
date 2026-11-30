@@ -120,10 +120,10 @@ export async function validateStructure(id: string): Promise<StructureReport> {
   return data.data;
 }
 
-export async function copyStructure(id: string, name?: string): Promise<CopyStructureResult> {
+export async function copyStructure(id: string, name?: string, targetId?: string): Promise<CopyStructureResult> {
   const { data } = await request.post<ApiSuccess<CopyStructureResult>>(
     ENDPOINTS.knowledgeItems.copy(id),
-    name ? { name } : {},
+    { name, targetId },
   );
   return data.data;
 }
