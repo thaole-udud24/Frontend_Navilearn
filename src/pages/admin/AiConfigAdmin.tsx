@@ -22,6 +22,7 @@ const FEATURE_LABELS: Record<AiFeatureKey, string> = {
   generate_concept: 'Tạo khái niệm',
   generate_template: 'Tạo mẫu',
   knowledge_proposal: 'Đề xuất tri thức',
+  doc_analysis: 'Phân tích và truy xuất tài liệu',
   grade_essay: 'Chấm tự luận',
 };
 

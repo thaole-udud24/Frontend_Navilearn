@@ -4,7 +4,7 @@ import { useMutation } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import type { ColumnDef } from '@tanstack/react-table';
 import type { ApiError } from '@/services/apiError';
-import { Download, FileText, FolderTree, Pencil, Sparkles, Star, Trash2, Upload } from 'lucide-react';
+import { Eye, FileText, FolderTree, Pencil, Sparkles, Star, Trash2, Upload } from 'lucide-react';
 
 import { AppShell } from '@/layouts/AppShell';
 import { useAuthStore } from '@/hooks/useAuth';
@@ -23,7 +23,8 @@ import { listAssets, removeAsset, updateAsset, uploadAsset, importAssets } from 
 import { DOCUMENT_ROLES } from '@/services/asset/types';
 import type { Asset, DocumentRole, ProcessingStatus, UpdateAssetInput } from '@/services/asset/types';
 import { ROLE_LABEL } from '@/pages/student/MyDocuments';
-import { apiOrigin } from '@/utils/request';
+import { DocumentPreviewDialog } from '@/components/DocumentPreviewDialog';
+import { ENDPOINTS } from '@/services/endpoints';
 
 function DocumentRoleSelect({ value, onChange }: { value: DocumentRole; onChange: (v: DocumentRole) => void }) {
   return (
@@ -405,6 +406,7 @@ export default function AssetAdmin() {
   const [uploadOpen, setUploadOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [editing, setEditing] = useState<Asset | null>(null);
+  const [preview, setPreview] = useState<Asset | null>(null);
   const [deleting, setDeleting] = useState<Asset | null>(null);
   const [bulkConceptTargets, setBulkConceptTargets] = useState<Asset[]>([]);
 
@@ -529,10 +531,10 @@ export default function AssetAdmin() {
         }}
         rowActions={[
           {
-            key: 'download',
-            label: 'Tải xuống',
-            icon: <Download />,
-            onSelect: (row) => window.open(`${apiOrigin}${row.fileUrl}`, '_blank'),
+            key: 'preview',
+            label: 'Xem nội dung và tải xuống',
+            icon: <Eye />,
+            onSelect: setPreview,
           },
           { key: 'edit', label: 'Chỉnh sửa', icon: <Pencil />, onSelect: (row) => setEditing(row) },
           {
@@ -571,6 +573,9 @@ export default function AssetAdmin() {
         description={`Tài liệu "${deleting?.title ?? ''}" sẽ bị ẩn khỏi danh sách.`}
         onConfirm={handleDelete}
       />
+      {preview && <DocumentPreviewDialog title={preview.title} filename={preview.originalName}
+        mimeType={preview.mimeType} description={preview.description} endpoint={ENDPOINTS.assetItems.detail(preview._id)}
+        onClose={() => setPreview(null)} />}
     </AppShell>
   );
 }

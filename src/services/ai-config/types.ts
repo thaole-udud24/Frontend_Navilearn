@@ -24,7 +24,7 @@ export interface CreateAiConfigItemInput {
 export type AiFeatureKey =
   | 'qa' | 'explain_wrong' | 'practice_question' | 'essay_feedback'
   | 'generate_plan' | 'generate_question' | 'generate_concept'
-  | 'generate_template' | 'knowledge_proposal' | 'grade_essay';
+  | 'generate_template' | 'knowledge_proposal' | 'grade_essay' | 'doc_analysis';
 
 export interface AiServiceConfig {
   provider: 'gemini';

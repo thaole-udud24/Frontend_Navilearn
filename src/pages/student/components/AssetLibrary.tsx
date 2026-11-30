@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { ColumnDef } from '@tanstack/react-table';
 import { Eye, FileText } from 'lucide-react';
@@ -11,7 +12,8 @@ import { studentMenu } from '@/config/menu.student';
 import { DataTablePage } from '@/components/DataTablePage';
 import { listAssets } from '@/services/asset';
 import type { Asset } from '@/services/asset/types';
-import { apiOrigin } from '@/utils/request';
+import { ENDPOINTS } from '@/services/endpoints';
+import { DocumentPreviewDialog } from '@/components/DocumentPreviewDialog';
 
 const conceptName = (c: Asset['concept']) => (!c ? '' : typeof c === 'string' ? c : c.name);
 const conceptId = (c: Asset['concept']) => (!c ? null : typeof c === 'string' ? c : c._id);
@@ -69,6 +71,7 @@ export function AssetLibrary({
   const logout = useAuthStore((s) => s.logout);
   const user = useAuthStore((s) => s.user);
   const { selectedSubjectId } = useSelectedSubject();
+  const [preview, setPreview] = useState<Asset | null>(null);
 
   const scoped = scopeConceptIds !== undefined;
   const scopeSet = new Set(scopeConceptIds ?? []);
@@ -121,10 +124,18 @@ export function AssetLibrary({
             key: 'view',
             label: 'Xem tài liệu',
             icon: <Eye />,
-            onSelect: (row) => window.open(`${apiOrigin}${row.fileUrl}`, '_blank'),
+            onSelect: setPreview,
           },
         ]}
       />
+      {preview && <DocumentPreviewDialog
+        title={preview.title}
+        filename={preview.originalName}
+        mimeType={preview.mimeType}
+        description={preview.description}
+        endpoint={ENDPOINTS.assetItems.detail(preview._id)}
+        onClose={() => setPreview(null)}
+      />}
     </AppShell>
   );
 }

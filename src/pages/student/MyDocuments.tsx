@@ -1,12 +1,11 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import type { ColumnDef } from '@tanstack/react-table';
-import { Download, FileText, Pencil, Sparkles, Trash2, Upload } from 'lucide-react';
+import { Eye, FileText, Pencil, Sparkles, Star, Trash2, Upload } from 'lucide-react';
 
 import { AppShell } from '@/layouts/AppShell';
-import { SubjectFilterPill } from '@/components/GlobalSubjectFilter';
 import { useAuthStore } from '@/hooks/useAuth';
 import { useSelectedSubject } from '@/hooks/useSubjectStore';
 import { PATHS } from '@/routes/paths';
@@ -17,7 +16,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { StatusBadge } from '@/components/StatusBadge';
-import { ConceptSelect } from '@/components/ConceptSelect';
+import { DocumentPreviewDialog } from '@/components/DocumentPreviewDialog';
 import { DataTablePage, ClampLine } from '@/components/DataTablePage';
 import {
   analyzeStudentDocument,
@@ -29,10 +28,13 @@ import {
 } from '@/services/student-document';
 import { DOCUMENT_ROLES } from '@/services/student-document/types';
 import type { DocumentRole, StudentDocument, UpdateStudentDocumentInput } from '@/services/student-document/types';
-import { apiOrigin } from '@/utils/request';
+import { ENDPOINTS } from '@/services/endpoints';
+import { getKnowledgeTree } from '@/services/knowledge';
+import { listAllStudentSubjects, type StudentSubject } from '@/services/student-subject';
 import { toCsv } from '@/utils/csv';
 import { saveBlob } from '@/utils/download';
 import type { ApiError } from '@/services/apiError';
+import { DocumentAiResults } from './components/DocumentAiResults';
 
 export const ROLE_LABEL: Record<DocumentRole, string> = {
   SYLLABUS: 'Đề cương',
@@ -51,13 +53,55 @@ function formatSize(bytes: number) {
 
 const splitTags = (tags: string) => tags.split(',').map((t) => t.trim()).filter(Boolean);
 
-const conceptId = (c: StudentDocument['concept']) => (typeof c === 'string' ? c : c?._id ?? '');
 const conceptName = (c: StudentDocument['concept']) => (typeof c === 'string' || !c ? null : c.name);
+const nodeId = (c: StudentDocument['knowledgeNode']) => (typeof c === 'string' ? c : c?._id ?? '');
+const courseName = (course: StudentSubject) => course.customTitle || conceptName(course.concept) || 'Môn học';
+const NODE_LABEL = { chapter: 'Chương', topic: 'Chủ đề', concept: 'Khái niệm' };
 
-async function loadMatchingDocuments(subjectId: string | undefined, search: string, searchContent = false) {
+function CourseSelect({ courses, value, onChange, empty, disabled }: {
+  courses: StudentSubject[];
+  value: string;
+  onChange: (value: string) => void;
+  empty: string;
+  disabled?: boolean;
+}) {
+  return (
+    <Select value={value || 'none'} onValueChange={(id) => onChange(id === 'none' ? '' : id)} disabled={disabled}>
+      <SelectTrigger aria-label="Môn học"><SelectValue /></SelectTrigger>
+      <SelectContent>
+        <SelectItem value="none">{empty}</SelectItem>
+        {courses.map((course) => <SelectItem value={course._id} key={course._id}>{courseName(course)}</SelectItem>)}
+      </SelectContent>
+    </Select>
+  );
+}
+
+function KnowledgeSelect({ subject, value, onChange }: { subject: string; value: string; onChange: (v: string) => void }) {
+  const tree = useQuery({
+    queryKey: ['my-knowledge', 'tree', subject],
+    queryFn: () => getKnowledgeTree(subject),
+    enabled: Boolean(subject),
+  });
+  const nodes = tree.data?.nodes ?? [];
+  if (!subject) return null;
+  return (
+    <Select value={value || 'none'} onValueChange={(id) => onChange(id === 'none' ? '' : id)}>
+      <SelectTrigger aria-label="Chương, chủ đề hoặc khái niệm liên kết"><SelectValue /></SelectTrigger>
+      <SelectContent>
+        <SelectItem value="none">Chưa phân loại</SelectItem>
+        {value && !nodes.some((node) => node.id === value) && <SelectItem value={value}>Kiến thức đã liên kết</SelectItem>}
+        {nodes.map((node) => (
+          <SelectItem key={node.id} value={node.id}>{NODE_LABEL[node.level]} · {node.name}</SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
+
+async function loadMatchingDocuments(studentSubject: string | undefined, search: string, searchContent = false) {
   const params = {
     limit: 100,
-    subjectId,
+    studentSubject,
     contentSearch: searchContent ? search.trim().slice(0, 200) || undefined : undefined,
   };
   const firstPage = await listStudentDocuments({ ...params, page: 1 });
@@ -97,11 +141,13 @@ function RoleSelect({ value, onChange }: { value: DocumentRole; onChange: (v: Do
 }
 
 function UploadDialog({
-  open,
+  courses,
+  initialSubject,
   onOpenChange,
   onUploaded,
 }: {
-  open: boolean;
+  courses: StudentSubject[];
+  initialSubject: string;
   onOpenChange: (v: boolean) => void;
   onUploaded: () => void;
 }) {
@@ -110,7 +156,11 @@ function UploadDialog({
   const [documentRole, setDocumentRole] = useState<DocumentRole>('SUPPLEMENT');
   const [description, setDescription] = useState('');
   const [tags, setTags] = useState('');
-  const [concept, setConcept] = useState('');
+  const [subject, setSubject] = useState(initialSubject);
+  const [knowledge, setKnowledge] = useState('');
+  const [important, setImportant] = useState(false);
+  const fileError = file && (!/\.(pdf|docx)$/i.test(file.name) ? 'Chọn tệp PDF hoặc DOCX.'
+    : file.size > 20 * 1024 * 1024 ? 'Tệp tối đa 20 MB.' : '');
 
   const mutation = useMutation({
     mutationFn: () =>
@@ -120,16 +170,12 @@ function UploadDialog({
         documentRole,
         description: description || undefined,
         tags: splitTags(tags),
-        concept: concept || undefined,
+        studentSubject: subject,
+        knowledgeNode: knowledge || undefined,
+        important,
       }),
     onSuccess: () => {
       toast.success('Đã tải lên tài liệu');
-      setFile(null);
-      setTitle('');
-      setDocumentRole('SUPPLEMENT');
-      setDescription('');
-      setTags('');
-      setConcept('');
       onOpenChange(false);
       onUploaded();
     },
@@ -137,7 +183,7 @@ function UploadDialog({
   });
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open onOpenChange={onOpenChange}>
       <DialogContent size="sm" className="tw-scope">
         <DialogHeader>
           <DialogTitle>Tải lên tài liệu ôn thi</DialogTitle>
@@ -152,9 +198,18 @@ function UploadDialog({
               if (f && !title) setTitle(f.name.replace(/\.(pdf|docx)$/i, ''));
             }}
           />
+          {fileError && <p role="alert" className="text-sm text-danger">{fileError}</p>}
           <Input placeholder="Tên tài liệu" value={title} onChange={(e) => setTitle(e.target.value)} />
           <RoleSelect value={documentRole} onChange={setDocumentRole} />
-          <ConceptSelect value={concept} onChange={setConcept} parentConcept={null} placeholder="Môn (không bắt buộc)" />
+          <CourseSelect courses={courses} value={subject} empty="Chọn môn học" onChange={(id) => {
+            setSubject(id);
+            setKnowledge('');
+          }} />
+          <KnowledgeSelect subject={subject} value={knowledge} onChange={setKnowledge} />
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={important} onChange={(e) => setImportant(e.target.checked)} />
+            Đánh dấu quan trọng
+          </label>
           <Input
             placeholder="Mô tả (không bắt buộc)"
             value={description}
@@ -170,7 +225,8 @@ function UploadDialog({
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
             Hủy
           </Button>
-          <Button type="button" disabled={!file || !title || mutation.isPending} onClick={() => mutation.mutate()}>
+          <Button type="button" disabled={!file || !title.trim() || !subject || Boolean(fileError) || mutation.isPending}
+            onClick={() => mutation.mutate()}>
             <Upload className="h-4 w-4" /> Tải lên
           </Button>
         </DialogFooter>
@@ -181,10 +237,12 @@ function UploadDialog({
 
 function EditDialog({
   doc,
+  courses,
   onOpenChange,
   onSaved,
 }: {
-  doc: StudentDocument | null;
+  doc: StudentDocument;
+  courses: StudentSubject[];
   onOpenChange: (v: boolean) => void;
   onSaved: () => void;
 }) {
@@ -192,7 +250,9 @@ function EditDialog({
   const [documentRole, setDocumentRole] = useState<DocumentRole>(doc?.documentRole ?? 'SUPPLEMENT');
   const [description, setDescription] = useState(doc?.description ?? '');
   const [tags, setTags] = useState(doc?.tags.join(', ') ?? '');
-  const [concept, setConcept] = useState(conceptId(doc?.concept));
+  const [subject, setSubject] = useState(doc.studentSubject ?? '');
+  const [knowledge, setKnowledge] = useState(nodeId(doc.knowledgeNode));
+  const [important, setImportant] = useState(doc.important ?? false);
 
   const mutation = useMutation({
     mutationFn: (input: UpdateStudentDocumentInput) => updateStudentDocument(doc!._id, input),
@@ -205,19 +265,7 @@ function EditDialog({
   });
 
   return (
-    <Dialog
-      open={!!doc}
-      onOpenChange={(v) => {
-        if (v && doc) {
-          setTitle(doc.title);
-          setDocumentRole(doc.documentRole);
-          setDescription(doc.description ?? '');
-          setTags(doc.tags.join(', '));
-          setConcept(conceptId(doc.concept));
-        }
-        onOpenChange(v);
-      }}
-    >
+    <Dialog open onOpenChange={onOpenChange}>
       <DialogContent size="sm" className="tw-scope">
         <DialogHeader>
           <DialogTitle>Chỉnh sửa tài liệu</DialogTitle>
@@ -225,7 +273,13 @@ function EditDialog({
         <div className="flex flex-col gap-3">
           <Input placeholder="Tên tài liệu" value={title} onChange={(e) => setTitle(e.target.value)} />
           <RoleSelect value={documentRole} onChange={setDocumentRole} />
-          <ConceptSelect value={concept} onChange={setConcept} parentConcept={null} placeholder="Môn (không bắt buộc)" />
+          <CourseSelect courses={courses} value={subject} empty="Chọn môn học" disabled={Boolean(doc.studentSubject)}
+            onChange={(id) => { setSubject(id); setKnowledge(''); }} />
+          <KnowledgeSelect subject={subject} value={knowledge} onChange={setKnowledge} />
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={important} onChange={(e) => setImportant(e.target.checked)} />
+            Đánh dấu quan trọng
+          </label>
           <Input
             placeholder="Mô tả (không bắt buộc)"
             value={description}
@@ -245,7 +299,11 @@ function EditDialog({
             type="button"
             disabled={!title.trim() || mutation.isPending}
             onClick={() =>
-              mutation.mutate({ title: title.trim(), documentRole, description, tags: splitTags(tags), concept })
+              mutation.mutate({
+                title: title.trim(), documentRole, description, tags: splitTags(tags), important,
+                studentSubject: doc.studentSubject ? undefined : subject || undefined,
+                knowledgeNode: knowledge || null,
+              })
             }
           >
             Lưu lại
@@ -263,6 +321,13 @@ export default function MyDocumentsPage() {
   const [tableKey, setTableKey] = useState(0);
   const [searchContent, setSearchContent] = useState(false);
   const { selectedSubjectId } = useSelectedSubject();
+  const { data: courseData } = useQuery({ queryKey: ['document-courses'], queryFn: listAllStudentSubjects });
+  const courses = courseData ?? [];
+  const [courseSelection, setCourseSelection] = useState<string>();
+  const subjectFilter = courseSelection ?? courses.find((course) =>
+    (typeof course.concept === 'string' ? course.concept : course.concept?._id) === selectedSubjectId)?._id ?? '';
+  const [preview, setPreview] = useState<StudentDocument | null>(null);
+  const [analysis, setAnalysis] = useState<StudentDocument | null>(null);
   const [uploadOpen, setUploadOpen] = useState(false);
   const [editing, setEditing] = useState<StudentDocument | null>(null);
   const [versionDoc, setVersionDoc] = useState<StudentDocument | null>(null);
@@ -278,7 +343,7 @@ export default function MyDocumentsPage() {
   const exportCsv = async (search: string) => {
     setExportingCsv(true);
     try {
-      const documents = await loadMatchingDocuments(selectedSubjectId ?? undefined, search, searchContent);
+      const documents = await loadMatchingDocuments(subjectFilter || undefined, search, searchContent);
       if (documents.length === 0) {
         toast.info('Không có tài liệu phù hợp để xuất');
         return;
@@ -337,6 +402,7 @@ export default function MyDocumentsPage() {
       cell: ({ row }) => (
         <span className="flex items-center gap-1.5">
           <FileText className="h-3.5 w-3.5 shrink-0 text-muted-foreground" /> {row.original.title}
+          {row.original.important && <Star size={14} aria-label="Quan trọng" className="fill-warning text-warning" />}
         </span>
       ),
     },
@@ -348,7 +414,14 @@ export default function MyDocumentsPage() {
     {
       id: 'concept',
       header: 'Môn',
-      cell: ({ row }) => conceptName(row.original.concept) ?? '—',
+      cell: ({ row }) => {
+        const course = courses.find((item) => item._id === row.original.studentSubject);
+        const node = row.original.knowledgeNode;
+        return <div>
+          {course ? courseName(course) : conceptName(row.original.concept) ?? '—'}
+          {node && typeof node !== 'string' && <p className="text-xs text-muted-foreground">{NODE_LABEL[node.level]} · {node.name}</p>}
+        </div>;
+      },
     },
     {
       accessorKey: 'description',
@@ -378,6 +451,7 @@ export default function MyDocumentsPage() {
         const st = row.original.processingStatus ?? 'UPLOADED';
         if (st === 'READY') return <StatusBadge variant="success">Sẵn sàng</StatusBadge>;
         if (st === 'FAILED_NO_TEXT') return <StatusBadge variant="danger">Không đọc được chữ</StatusBadge>;
+        if (st === 'EXTRACTING') return <StatusBadge variant="info">Đang trích xuất</StatusBadge>;
         return <StatusBadge variant="warning">Chưa phân tích</StatusBadge>;
       },
     },
@@ -401,12 +475,12 @@ export default function MyDocumentsPage() {
         <div>
           <h1 className="text-xl font-bold text-foreground">Tài liệu của tôi</h1>
           <p className="mt-0.5 text-xs text-muted-foreground">
-            Tài liệu ôn thi riêng của bạn (PDF/DOCX, tối đa 20 MB, tối đa 30 tài liệu đang hoạt động). Chỉ bạn
+            Tài liệu ôn thi riêng của bạn (PDF/DOCX, tối đa 20 MB mỗi tệp và 30 tài liệu mỗi môn). Chỉ bạn
             thấy được tài liệu này — có thể gắn vào mục tiêu ôn thi của bạn.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <SubjectFilterPill />
+          <CourseSelect courses={courses} value={subjectFilter} onChange={setCourseSelection} empty="Tất cả môn học" />
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" checked={searchContent} onChange={(event) => setSearchContent(event.target.checked)} />
             Tìm trong nội dung
@@ -417,7 +491,7 @@ export default function MyDocumentsPage() {
         </div>
       </div>
       <DataTablePage<StudentDocument>
-        key={`${tableKey}:${selectedSubjectId ?? 'all'}:${searchContent}`}
+        key={`${tableKey}:${subjectFilter}:${searchContent}`}
         columns={columns}
         getRowId={(r) => r._id}
         searchPlaceholder={searchContent ? 'Tìm trong văn bản đã phân tích…' : 'Tìm theo tên tài liệu…'}
@@ -425,25 +499,26 @@ export default function MyDocumentsPage() {
         onExportCsv={exportCsv}
         isExportingCsv={exportingCsv}
         fetcher={async ({ page, pageSize, search }) => {
-          const subjectId = selectedSubjectId ?? undefined;
+          const studentSubject = subjectFilter || undefined;
           if (searchContent) {
             const result = await listStudentDocuments({
               page,
               limit: pageSize,
-              subjectId,
+              studentSubject,
               contentSearch: search.trim().slice(0, 200) || undefined,
             });
             return { data: result.data, total: result.meta?.total ?? result.data.length };
           }
           if (search.trim()) {
-            const filtered = await loadMatchingDocuments(subjectId, search);
+            const filtered = await loadMatchingDocuments(studentSubject, search);
             const start = (page - 1) * pageSize;
             return { data: filtered.slice(start, start + pageSize), total: filtered.length };
           }
-          const res = await listStudentDocuments({ page, limit: pageSize, subjectId });
+          const res = await listStudentDocuments({ page, limit: pageSize, studentSubject });
           return { data: res.data, total: res.meta?.total ?? res.data.length };
         }}
         rowActions={[
+          { key: 'analysis', label: 'Xem kết quả AI', icon: <Sparkles />, onSelect: setAnalysis },
           {
             key: 'analyze',
             label: 'Phân tích tài liệu',
@@ -451,10 +526,10 @@ export default function MyDocumentsPage() {
             onSelect: (row) => handleAnalyze(row),
           },
           {
-            key: 'download',
-            label: 'Tải xuống',
-            icon: <Download />,
-            onSelect: (row) => window.open(`${apiOrigin}${row.fileUrl}`, '_blank'),
+            key: 'view',
+            label: 'Xem nội dung và tải xuống',
+            icon: <Eye />,
+            onSelect: setPreview,
           },
           { key: 'edit', label: 'Chỉnh sửa', icon: <Pencil />, onSelect: (row) => setEditing(row) },
           {
@@ -530,8 +605,13 @@ export default function MyDocumentsPage() {
         </DialogContent>
       </Dialog>
 
-      <UploadDialog open={uploadOpen} onOpenChange={setUploadOpen} onUploaded={reload} />
-      <EditDialog doc={editing} onOpenChange={(v) => !v && setEditing(null)} onSaved={reload} />
+      {uploadOpen && <UploadDialog courses={courses} initialSubject={subjectFilter} onOpenChange={setUploadOpen} onUploaded={reload} />}
+      {editing && <EditDialog doc={editing} courses={courses} onOpenChange={(v) => !v && setEditing(null)} onSaved={reload} />}
+      {preview && <DocumentPreviewDialog
+        title={preview.title} filename={preview.originalName} mimeType={preview.mimeType} description={preview.description}
+        endpoint={ENDPOINTS.studentDocuments.detail(preview._id)} onClose={() => setPreview(null)}
+      />}
+      {analysis && <DocumentAiResults document={analysis} onClose={() => setAnalysis(null)} />}
       <Dialog open={!!versionDoc} onOpenChange={(open) => !open && !replacing && setVersionDoc(null)}>
         <DialogContent size="md" className="tw-scope">
           <DialogHeader>
@@ -596,7 +676,7 @@ export default function MyDocumentsPage() {
         open={!!deleting}
         onOpenChange={(v) => !v && setDeleting(null)}
         title="Xoá tài liệu?"
-        description={`Tài liệu "${deleting?.title ?? ''}" sẽ bị ẩn khỏi danh sách.`}
+        description={`Tài liệu "${deleting?.title ?? ''}" và các phiên bản sẽ bị xóa vĩnh viễn. Tải xuống trước nếu cần giữ bản sao.`}
         onConfirm={handleDelete}
       />
     </AppShell>
