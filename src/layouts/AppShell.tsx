@@ -4,8 +4,6 @@ import { Wrench, HelpCircle, Bug, BookOpen } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
 import { APP_FOOTER_TEXT } from '@/constants/app';
-import { Link } from 'react-router-dom';
-import { PATHS } from '@/routes/paths';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -23,7 +21,6 @@ interface AppShellProps {
   breadcrumb?: string[];
   userName: string;
   roleLabel: string;
-  notificationCount?: number;
   /** Shown under the NaviLearn wordmark in the expanded sidebar — defaults per `area` so every
    * page's sidebar looks identical without each one having to pass it. Pass an explicit string to
    * override, or `''` to force none. */
@@ -44,7 +41,6 @@ export function AppShell({
   breadcrumb,
   userName,
   roleLabel,
-  notificationCount,
   tagline,
   compactHeader,
   onLogout,
@@ -78,7 +74,6 @@ export function AppShell({
           breadcrumb={breadcrumb}
           userName={userName}
           roleLabel={roleLabel}
-          notificationCount={notificationCount}
           onMobileMenuClick={() => setMobileOpen(true)}
           compact={compactHeader}
           onToggleSidebar={() => setCollapsed((c) => !c)}
@@ -124,13 +119,9 @@ export function AppShell({
           <DropdownMenuItem>
             <Bug className="h-4 w-4" /> Báo lỗi
           </DropdownMenuItem>
-          {area === 'admin' ? (
-            <DropdownMenuItem asChild>
-              <Link to={PATHS.admin.faq}><BookOpen className="h-4 w-4" /> Hướng dẫn &amp; FAQ</Link>
-            </DropdownMenuItem>
-          ) : (
-            <DropdownMenuItem><BookOpen className="h-4 w-4" /> Hướng dẫn</DropdownMenuItem>
-          )}
+          <DropdownMenuItem>
+            <BookOpen className="h-4 w-4" /> Hướng dẫn
+          </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
 

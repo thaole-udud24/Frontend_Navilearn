@@ -42,8 +42,8 @@ export function Pagination({ page, pageSize, total, onPageChange, onPageSizeChan
   };
 
   return (
-    <div className="flex min-h-14 flex-col items-center justify-center gap-2 border-t border-border px-4 py-2 text-sm sm:grid sm:grid-cols-[1fr_auto_1fr] sm:items-center sm:gap-3 sm:pr-32">
-      <div className="hidden justify-self-start text-muted-foreground sm:block">
+    <div className="flex min-h-14 flex-col items-center justify-center gap-2 border-t border-border px-4 py-2 text-sm sm:flex-row sm:flex-wrap sm:justify-between sm:gap-x-4 sm:pr-32">
+      <div className="hidden whitespace-nowrap text-muted-foreground sm:block">
         Hiển thị {start}–{end} / {total} bản ghi
       </div>
 
@@ -72,7 +72,7 @@ export function Pagination({ page, pageSize, total, onPageChange, onPageSizeChan
         </button>
       </div>
 
-      <div className="hidden items-center justify-self-center gap-1 sm:flex">
+      <div className="hidden items-center gap-1 sm:mx-auto sm:flex">
         <button
           type="button"
           onClick={() => goTo(page - 1)}
@@ -92,7 +92,7 @@ export function Pagination({ page, pageSize, total, onPageChange, onPageSizeChan
               type="button"
               onClick={() => goTo(p)}
               className={cn(
-                'min-w-[32px] rounded-control px-2 py-1.5 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
+                'inline-flex min-w-[32px] items-center justify-center rounded-control px-2 py-1.5 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
                 p === page ? 'bg-primary text-primary-foreground' : 'text-foreground hover:bg-muted',
               )}
             >
@@ -110,7 +110,7 @@ export function Pagination({ page, pageSize, total, onPageChange, onPageSizeChan
         </button>
       </div>
 
-      <div className="hidden flex-wrap items-center justify-self-end gap-2 sm:flex">
+      <div className="hidden items-center gap-2 whitespace-nowrap sm:flex">
         <span className="text-muted-foreground">Số dòng/trang</span>
         <Select value={String(pageSize)} onValueChange={(v) => onPageSizeChange(Number(v))}>
           <SelectTrigger className="h-9 w-20">

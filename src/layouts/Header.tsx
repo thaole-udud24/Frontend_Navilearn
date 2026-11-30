@@ -44,7 +44,6 @@ interface HeaderProps {
   breadcrumb?: string[];
   userName: string;
   roleLabel: string;
-  notificationCount?: number;
   onMobileMenuClick: () => void;
   /** Compact single-row topbar (hamburger + inline breadcrumb + search + bell + avatar) with
    * no colored heading band — used by pages whose own content already carries the greeting
@@ -53,8 +52,7 @@ interface HeaderProps {
   onToggleSidebar?: () => void;
   onLogout?: () => void;
 }
-
-function NotificationBell({ notificationCountOverride }: { notificationCountOverride?: number }) {
+function NotificationBell() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const user = useAuthStore((state) => state.user);
@@ -75,10 +73,7 @@ function NotificationBell({ notificationCountOverride }: { notificationCountOver
   });
 
   const items = listRes?.data ?? [];
-  const unreadCount =
-    notificationCountOverride && notificationCountOverride > 0
-      ? notificationCountOverride
-      : (unreadRes?.meta?.total ?? items.filter((n) => !n.read).length);
+  const unreadCount = unreadRes?.meta?.total ?? items.filter((n) => !n.read).length;
 
   const markAllMutation = useMutation({
     mutationFn: markAllNotificationsRead,
@@ -356,19 +351,17 @@ function StreakBadge() {
 function HeaderActions({
   userName,
   roleLabel,
-  notificationCount,
   onLogout,
 }: {
   userName: string;
   roleLabel: string;
-  notificationCount: number;
   onLogout?: () => void;
 }) {
   const user = useAuthStore((state) => state.user);
   return (
     <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
       {user?.role === 'student' && <StreakBadge />}
-      <NotificationBell notificationCountOverride={notificationCount} />
+      <NotificationBell />
       <ThemeToggle />
       <AvatarMenu userName={userName} roleLabel={roleLabel} onLogout={onLogout} />
     </div>
@@ -412,19 +405,13 @@ export function Header({
   breadcrumb,
   userName,
   roleLabel,
-  notificationCount = 0,
   onMobileMenuClick,
   compact,
   onToggleSidebar,
   onLogout,
 }: HeaderProps) {
   const actions = (
-    <HeaderActions
-      userName={userName}
-      roleLabel={roleLabel}
-      notificationCount={notificationCount}
-      onLogout={onLogout}
-    />
+    <HeaderActions userName={userName} roleLabel={roleLabel} onLogout={onLogout} />
   );
 
   if (compact) {
