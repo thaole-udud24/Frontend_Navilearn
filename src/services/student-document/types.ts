@@ -43,6 +43,7 @@ export interface StudentDocumentFilters {
   documentRole?: DocumentRole;
   concept?: string;
   subjectId?: string;
+  contentSearch?: string;
 }
 
 export interface UploadStudentDocumentInput {

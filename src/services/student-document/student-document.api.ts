@@ -41,10 +41,11 @@ export async function removeStudentDocument(id: string): Promise<void> {
   await request.delete(ENDPOINTS.studentDocuments.detail(id));
 }
 
-export async function replaceStudentDocument(id: string, file: File): Promise<void> {
+export async function replaceStudentDocument(id: string, file: File): Promise<StudentDocument> {
   const form = new FormData();
   form.append('file', file);
-  await request.post(ENDPOINTS.studentDocuments.versions(id), form);
+  const { data } = await request.post<ApiSuccess<StudentDocument>>(ENDPOINTS.studentDocuments.versions(id), form);
+  return data.data;
 }
 
 export async function analyzeStudentDocument(id: string): Promise<StudentDocument> {

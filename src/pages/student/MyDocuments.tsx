@@ -234,6 +234,7 @@ export default function MyDocumentsPage() {
   const logout = useAuthStore((s) => s.logout);
   const user = useAuthStore((s) => s.user);
   const [tableKey, setTableKey] = useState(0);
+  const [searchContent, setSearchContent] = useState(false);
   const { selectedSubjectId } = useSelectedSubject();
   const [uploadOpen, setUploadOpen] = useState(false);
   const [editing, setEditing] = useState<StudentDocument | null>(null);
@@ -251,7 +252,8 @@ export default function MyDocumentsPage() {
       const updated = await analyzeStudentDocument(doc._id);
       setAnalyzedDoc(updated);
       reload();
-      toast.success('Đã phân tích tài liệu thành công');
+      if (updated.processingStatus === 'READY') toast.success('Đã phân tích và lập chỉ mục nội dung');
+      else toast.warning('Không trích xuất được văn bản từ tài liệu.');
     } catch (err) {
       toast.error((err as ApiError).message || 'Phân tích tài liệu thất bại');
     }
@@ -348,18 +350,31 @@ export default function MyDocumentsPage() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <SubjectFilterPill />
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={searchContent} onChange={(event) => setSearchContent(event.target.checked)} />
+            Tìm trong nội dung
+          </label>
           <Button type="button" onClick={() => setUploadOpen(true)}>
             <Upload className="h-4 w-4" /> Tải lên
           </Button>
         </div>
       </div>
       <DataTablePage<StudentDocument>
-        key={`${tableKey}:${selectedSubjectId ?? 'all'}`}
+        key={`${tableKey}:${selectedSubjectId ?? 'all'}:${searchContent}`}
         columns={columns}
         getRowId={(r) => r._id}
-        searchPlaceholder="Tìm theo tên tài liệu…"
+        searchPlaceholder={searchContent ? 'Tìm trong văn bản đã phân tích…' : 'Tìm theo tên tài liệu…'}
         emptyLabel="Bạn chưa tải lên tài liệu nào"
         fetcher={async ({ page, pageSize, search }) => {
+          if (searchContent) {
+            const result = await listStudentDocuments({
+              page,
+              limit: pageSize,
+              subjectId: selectedSubjectId ?? undefined,
+              contentSearch: search.trim().slice(0, 200) || undefined,
+            });
+            return { data: result.data, total: result.meta?.total ?? result.data.length };
+          }
           const res = await listStudentDocuments({
             page: search ? 1 : page,
             limit: search ? 100 : pageSize,
@@ -508,15 +523,22 @@ export default function MyDocumentsPage() {
               setReplacing(true);
               setVersionError('');
               try {
-                await replaceStudentDocument(versionDoc._id, replacement);
+                const updated = await replaceStudentDocument(versionDoc._id, replacement);
                 setVersionDoc(null);
                 reload();
+                if (updated.processingStatus === 'READY') {
+                  toast.success('Đã thay và phân tích phiên bản mới');
+                } else if (updated.processingStatus === 'FAILED_NO_TEXT') {
+                  toast.warning('Đã thay phiên bản. Không đọc được văn bản trong tệp mới.');
+                } else {
+                  toast.warning('Đã thay phiên bản. Bạn có thể thử phân tích lại từ danh sách.');
+                }
               } catch {
                 setVersionError('Không thể thay phiên bản. Vui lòng kiểm tra tệp và thử lại.');
               } finally {
                 setReplacing(false);
               }
-            }}>{replacing ? 'Đang tải lên…' : 'Thay phiên bản'}</Button>
+            }}>{replacing ? 'Đang tải lên và xử lý…' : 'Thay phiên bản'}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
