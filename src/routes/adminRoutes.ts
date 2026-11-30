@@ -25,6 +25,9 @@ import PlanTemplateAdmin from '@/pages/admin/PlanTemplateAdmin';
 import LessonAdmin from '@/pages/admin/LessonAdmin';
 import FlashcardAdmin from '@/pages/admin/FlashcardAdmin';
 import AssetAdmin from '@/pages/admin/AssetAdmin';
+import AiConfigAdmin from '@/pages/admin/AiConfigAdmin';
+import SystemMonitorAdmin from '@/pages/admin/SystemMonitorAdmin';
+import DataOpsAdmin from '@/pages/admin/DataOpsAdmin';
 
 // The dashboard and the new QBK/ACF screens bring their own full AppShell (dark-navy sidebar +
 // header), so they must render as AdminLayout siblings, not nested inside its antd Sider — same
@@ -51,6 +54,9 @@ export const adminNewRoutes = [
   { path: 'lesson-items', element: createElement(LessonAdmin) },
   { path: 'flashcard-items', element: createElement(FlashcardAdmin) },
   { path: 'asset-items', element: createElement(AssetAdmin) },
+  { path: 'ai-config', element: createElement(AiConfigAdmin) },
+  { path: 'system-monitor', element: createElement(SystemMonitorAdmin) },
+  { path: 'data-ops', element: createElement(DataOpsAdmin) },
 ];
 
 // template-items is kept as a live reference for scaffolding new modules the same way (see backend
