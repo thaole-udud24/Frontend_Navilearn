@@ -126,6 +126,8 @@ export function DataTablePage<T>({
   getRowId,
   rowActions,
   toolbarActions,
+  onExportCsv,
+  isExportingCsv,
   bulkActions,
   searchPlaceholder = 'Tìm theo: Mã, Tên…',
   emptyLabel = 'Không có dữ liệu',
@@ -407,6 +409,8 @@ export function DataTablePage<T>({
           isFetching={isFetching}
           onRefresh={reload}
           toolbarActions={toolbarActions}
+          onExportCsv={onExportCsv ? () => onExportCsv(globalFilter) : undefined}
+          isExportingCsv={isExportingCsv}
           selectedRows={selectedRows}
           bulkActions={bulkActions}
           onClearSelection={() => setRowSelection({})}

@@ -30,6 +30,8 @@ import {
 import { DOCUMENT_ROLES } from '@/services/student-document/types';
 import type { DocumentRole, StudentDocument, UpdateStudentDocumentInput } from '@/services/student-document/types';
 import { apiOrigin } from '@/utils/request';
+import { toCsv } from '@/utils/csv';
+import { saveBlob } from '@/utils/download';
 import type { ApiError } from '@/services/apiError';
 
 export const ROLE_LABEL: Record<DocumentRole, string> = {
@@ -51,6 +53,31 @@ const splitTags = (tags: string) => tags.split(',').map((t) => t.trim()).filter(
 
 const conceptId = (c: StudentDocument['concept']) => (typeof c === 'string' ? c : c?._id ?? '');
 const conceptName = (c: StudentDocument['concept']) => (typeof c === 'string' || !c ? null : c.name);
+
+async function loadMatchingDocuments(subjectId: string | undefined, search: string, searchContent = false) {
+  const params = {
+    limit: 100,
+    subjectId,
+    contentSearch: searchContent ? search.trim().slice(0, 200) || undefined : undefined,
+  };
+  const firstPage = await listStudentDocuments({ ...params, page: 1 });
+  const documents = [...firstPage.data];
+  const totalPages = firstPage.meta?.totalPages ?? 1;
+  for (let page = 2; page <= totalPages; page += 1) {
+    const result = await listStudentDocuments({ ...params, page });
+    documents.push(...result.data);
+  }
+
+  const query = search.trim().toLowerCase();
+  return !searchContent && query
+    ? documents.filter((doc) =>
+        [doc.title, doc.description ?? '', ...doc.tags].some((value) => value.toLowerCase().includes(query)),
+      )
+    : documents;
+}
+
+// Treat values entered by students as text when CSV is opened in a spreadsheet.
+const csvText = (value: string) => (/^\s*[=+@-]|^[\t\r\n]/.test(value) ? `'${value}` : value);
 
 function RoleSelect({ value, onChange }: { value: DocumentRole; onChange: (v: DocumentRole) => void }) {
   return (
@@ -244,8 +271,38 @@ export default function MyDocumentsPage() {
   const [replacing, setReplacing] = useState(false);
   const [deleting, setDeleting] = useState<StudentDocument | null>(null);
   const [analyzedDoc, setAnalyzedDoc] = useState<StudentDocument | null>(null);
+  const [exportingCsv, setExportingCsv] = useState(false);
 
   const reload = () => setTableKey((k) => k + 1);
+
+  const exportCsv = async (search: string) => {
+    setExportingCsv(true);
+    try {
+      const documents = await loadMatchingDocuments(selectedSubjectId ?? undefined, search, searchContent);
+      if (documents.length === 0) {
+        toast.info('Không có tài liệu phù hợp để xuất');
+        return;
+      }
+
+      const csv = toCsv(documents, [
+        { header: 'Tên tài liệu', value: (doc) => csvText(doc.title) },
+        { header: 'Tệp hiện tại', value: (doc) => csvText(doc.originalName) },
+        { header: 'Loại tài liệu', value: (doc) => ROLE_LABEL[doc.documentRole] },
+        { header: 'Môn', value: (doc) => csvText(conceptName(doc.concept) ?? '') },
+        { header: 'Mô tả', value: (doc) => csvText(doc.description ?? '') },
+        { header: 'Thẻ', value: (doc) => csvText(doc.tags.join(', ')) },
+        { header: 'Trạng thái xử lý', value: (doc) => doc.processingStatus ?? 'UPLOADED' },
+        { header: 'Dung lượng (byte)', value: (doc) => doc.sizeBytes },
+        { header: 'Ngày tải phiên bản hiện tại', value: (doc) => doc.uploadedAt ?? doc.createdAt },
+      ]);
+      saveBlob(new Blob([csv], { type: 'text/csv;charset=utf-8' }), 'tai-lieu-cua-toi.csv');
+      toast.success(`Đã xuất ${documents.length} tài liệu`);
+    } catch {
+      toast.error('Không thể xuất dữ liệu. Vui lòng thử lại.');
+    } finally {
+      setExportingCsv(false);
+    }
+  };
 
   const handleAnalyze = async (doc: StudentDocument) => {
     try {
@@ -365,32 +422,25 @@ export default function MyDocumentsPage() {
         getRowId={(r) => r._id}
         searchPlaceholder={searchContent ? 'Tìm trong văn bản đã phân tích…' : 'Tìm theo tên tài liệu…'}
         emptyLabel="Bạn chưa tải lên tài liệu nào"
+        onExportCsv={exportCsv}
+        isExportingCsv={exportingCsv}
         fetcher={async ({ page, pageSize, search }) => {
+          const subjectId = selectedSubjectId ?? undefined;
           if (searchContent) {
             const result = await listStudentDocuments({
               page,
               limit: pageSize,
-              subjectId: selectedSubjectId ?? undefined,
+              subjectId,
               contentSearch: search.trim().slice(0, 200) || undefined,
             });
             return { data: result.data, total: result.meta?.total ?? result.data.length };
           }
-          const res = await listStudentDocuments({
-            page: search ? 1 : page,
-            limit: search ? 100 : pageSize,
-            subjectId: selectedSubjectId ?? undefined,
-          });
-          if (search?.trim()) {
-            const q = search.trim().toLowerCase();
-            const filtered = res.data.filter(
-              (d) =>
-                d.title.toLowerCase().includes(q) ||
-                (d.description ?? '').toLowerCase().includes(q) ||
-                d.tags.some((t) => t.toLowerCase().includes(q)),
-            );
+          if (search.trim()) {
+            const filtered = await loadMatchingDocuments(subjectId, search);
             const start = (page - 1) * pageSize;
             return { data: filtered.slice(start, start + pageSize), total: filtered.length };
           }
+          const res = await listStudentDocuments({ page, limit: pageSize, subjectId });
           return { data: res.data, total: res.meta?.total ?? res.data.length };
         }}
         rowActions={[
