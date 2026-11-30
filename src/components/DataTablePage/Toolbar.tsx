@@ -26,6 +26,8 @@ interface ToolbarProps<T> {
   isFetching: boolean;
   onRefresh: () => void;
   toolbarActions?: ToolbarAction[];
+  onExportCsv?: () => void;
+  isExportingCsv?: boolean;
   selectedRows: T[];
   bulkActions?: BulkAction<T>[];
   onClearSelection: () => void;
@@ -47,6 +49,8 @@ export function Toolbar<T>({
   isFetching,
   onRefresh,
   toolbarActions,
+  onExportCsv,
+  isExportingCsv,
   selectedRows,
   bulkActions,
   onClearSelection,
@@ -119,21 +123,33 @@ export function Toolbar<T>({
           </DropdownMenu>
         )}
 
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="outline" className="shrink-0 whitespace-nowrap uppercase">
-              Xuất dữ liệu
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent className="tw-scope">
-            {/* shortcut: export actions are stubs for the demo, per spec */}
-            {EXPORT_FORMATS.map((format) => (
-              <DropdownMenuItem key={format} onSelect={() => console.log(`Xuất dữ liệu (${format})`)}>
-                Xuất {format}
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
+        {onExportCsv ? (
+          <Button
+            type="button"
+            variant="outline"
+            className="shrink-0 whitespace-nowrap"
+            disabled={isExportingCsv || isFetching || total === 0}
+            onClick={onExportCsv}
+          >
+            {isExportingCsv ? 'Đang xuất…' : 'Xuất dữ liệu (CSV)'}
+          </Button>
+        ) : (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" className="shrink-0 whitespace-nowrap uppercase">
+                Xuất dữ liệu
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent className="tw-scope">
+              {/* shortcut: export actions are stubs for the demo, per spec */}
+              {EXPORT_FORMATS.map((format) => (
+                <DropdownMenuItem key={format} onSelect={() => console.log(`Xuất dữ liệu (${format})`)}>
+                  Xuất {format}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
       </div>
 
       <AnimatePresence>
