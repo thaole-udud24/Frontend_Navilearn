@@ -61,8 +61,10 @@ export const adminMenu: MenuGroup[] = [
     label: 'Người học và vận hành',
     items: [
       { label: 'Giám sát', icon: Monitor, path: PATHS.admin.monitoringItems, roles: ['admin'] },
+      { label: 'Hệ thống và nhật ký', icon: Monitor, path: PATHS.admin.systemMonitor, roles: ['admin'] },
       { label: 'Báo cáo', icon: FileBarChart, path: PATHS.admin.reportItems, roles: ['admin'] },
       { label: 'Dữ liệu', icon: Database, path: PATHS.admin.dataRetentionItems, roles: ['admin'] },
+      { label: 'Sao lưu và lưu giữ', icon: Database, path: PATHS.admin.dataOps, roles: ['admin'] },
       { label: 'Thông báo', icon: Bell, path: PATHS.admin.notificationItems, roles: ['admin'] },
       {
         label: 'Hỗ trợ',
@@ -95,6 +97,7 @@ export const adminMenu: MenuGroup[] = [
         children: [
           { label: 'Quy tắc', path: PATHS.admin.businessRuleItems, roles: ['admin'] },
           { label: 'Ngưỡng cảnh báo', path: PATHS.admin.riskItems, roles: ['admin'] },
+          { label: 'Dịch vụ AI', path: PATHS.admin.aiConfig, roles: ['admin'] },
         ],
       },
     ],

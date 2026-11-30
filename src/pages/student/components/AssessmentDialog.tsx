@@ -49,11 +49,15 @@ export function AssessmentDialog({
   const [flags, setFlags] = useState<Record<string, boolean>>({});
   const [result, setResult] = useState<Assessment | null>(null);
   const [aiAnswers, setAiAnswers] = useState<Record<string, string>>({});
+  const [followUpId, setFollowUpId] = useState<string | null>(null);
+  const currentAssessmentId = followUpId ?? assessmentId;
+
+  useEffect(() => setFollowUpId(null), [assessmentId]);
 
   const { data: attempt, isLoading: loadingAttempt } = useQuery({
-    queryKey: ['assessment-detail', assessmentId],
-    queryFn: () => getAssessment(assessmentId as string),
-    enabled: open && !!assessmentId,
+    queryKey: ['assessment-detail', currentAssessmentId],
+    queryFn: () => getAssessment(currentAssessmentId as string),
+    enabled: open && !!currentAssessmentId,
   });
 
   const isTaking = attempt?.status === 'in_progress';
@@ -99,7 +103,7 @@ export function AssessmentDialog({
 
   const saveDraftMutation = useMutation({
     mutationFn: () =>
-      saveAssessmentDraft(assessmentId as string, {
+      saveAssessmentDraft(currentAssessmentId as string, {
         answers: Object.entries(drafts).map(([question, a]) => ({ question, ...a })),
       }),
     onSuccess: () => toast('Đã lưu nháp bài làm'),
@@ -107,12 +111,12 @@ export function AssessmentDialog({
 
   const flagMutation = useMutation({
     mutationFn: ({ question, flagged }: { question: string; flagged: boolean }) =>
-      setAssessmentFlag(assessmentId as string, question, flagged),
+      setAssessmentFlag(currentAssessmentId as string, question, flagged),
   });
 
   const submitMutation = useMutation({
     mutationFn: () =>
-      submitAssessment(assessmentId as string, {
+      submitAssessment(currentAssessmentId as string, {
         answers: Object.entries(drafts).map(([question, a]) => ({ question, ...a })),
       }),
     onSuccess: (graded) => {
@@ -132,11 +136,12 @@ export function AssessmentDialog({
   const view = result ?? (attempt?.status === 'submitted' ? attempt : null);
 
   const aiHelpMutation = useMutation({
-    mutationFn: ({ text }: { questionId: string; text: string }) =>
+    mutationFn: ({ questionId, text }: { questionId: string; text: string }) =>
       askAi({
         question: text,
         concept: attempt!.concept,
         assessmentItemId: attempt!._id,
+        questionId,
       }),
     onSuccess: ({ answer }, { questionId }) => {
       setAiAnswers((current) => ({ ...current, [questionId]: answer }));
@@ -144,7 +149,15 @@ export function AssessmentDialog({
     onError: () => toast.error('Không thể nhận hỗ trợ AI cho bài làm này'),
   });
   return (
-    <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
+    <Dialog
+      open={open}
+      onOpenChange={(v) => {
+        if (!v) {
+          setFollowUpId(null);
+          onClose();
+        }
+      }}
+    >
       <DialogContent expandable size="lg" className="tw-scope flex max-h-[85vh] flex-col">
         <DialogHeader>
           <DialogTitle>{view ? 'Kết quả bài làm' : 'Làm bài đánh giá'}</DialogTitle>
@@ -186,6 +199,29 @@ export function AssessmentDialog({
                 {' · '}
                 Số lượt hỗ trợ: {view.aiHelpCount ?? 0}
               </div>
+              {view.verificationRequired && (
+                <div
+                  role="alert"
+                  className="space-y-2 rounded-card border border-warning/40 bg-warning/10 p-4"
+                >
+                  <p className="font-semibold text-foreground">Cần làm bài kiểm chứng độc lập</p>
+                  <p className="text-sm text-muted-foreground">
+                    AI đã hỗ trợ {Math.round((view.aiHelpRatio ?? 0) * 100)}% số câu hỏi. Kết quả này chưa
+                    được dùng để cập nhật mức độ thành thạo.
+                  </p>
+                  {view.verificationAttempt && (
+                    <Button
+                      type="button"
+                      onClick={() => {
+                        setResult(null);
+                        setFollowUpId(view.verificationAttempt!);
+                      }}
+                    >
+                      Làm bài kiểm chứng
+                    </Button>
+                  )}
+                </div>
+              )}
               {view.answers.map((a) => (
                 <div key={a.question} className="rounded-card border border-border p-4">
                   <div className="mb-1 flex items-center justify-between gap-2">

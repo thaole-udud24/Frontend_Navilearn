@@ -23,12 +23,15 @@ import {
   analyzeStudentDocument,
   listStudentDocuments,
   removeStudentDocument,
+  replaceStudentDocument,
   updateStudentDocument,
   uploadStudentDocument,
 } from '@/services/student-document';
 import { DOCUMENT_ROLES } from '@/services/student-document/types';
 import type { DocumentRole, StudentDocument, UpdateStudentDocumentInput } from '@/services/student-document/types';
 import { apiOrigin } from '@/utils/request';
+import { toCsv } from '@/utils/csv';
+import { saveBlob } from '@/utils/download';
 import type { ApiError } from '@/services/apiError';
 
 export const ROLE_LABEL: Record<DocumentRole, string> = {
@@ -50,6 +53,31 @@ const splitTags = (tags: string) => tags.split(',').map((t) => t.trim()).filter(
 
 const conceptId = (c: StudentDocument['concept']) => (typeof c === 'string' ? c : c?._id ?? '');
 const conceptName = (c: StudentDocument['concept']) => (typeof c === 'string' || !c ? null : c.name);
+
+async function loadMatchingDocuments(subjectId: string | undefined, search: string, searchContent = false) {
+  const params = {
+    limit: 100,
+    subjectId,
+    contentSearch: searchContent ? search.trim().slice(0, 200) || undefined : undefined,
+  };
+  const firstPage = await listStudentDocuments({ ...params, page: 1 });
+  const documents = [...firstPage.data];
+  const totalPages = firstPage.meta?.totalPages ?? 1;
+  for (let page = 2; page <= totalPages; page += 1) {
+    const result = await listStudentDocuments({ ...params, page });
+    documents.push(...result.data);
+  }
+
+  const query = search.trim().toLowerCase();
+  return !searchContent && query
+    ? documents.filter((doc) =>
+        [doc.title, doc.description ?? '', ...doc.tags].some((value) => value.toLowerCase().includes(query)),
+      )
+    : documents;
+}
+
+// Treat values entered by students as text when CSV is opened in a spreadsheet.
+const csvText = (value: string) => (/^\s*[=+@-]|^[\t\r\n]/.test(value) ? `'${value}` : value);
 
 function RoleSelect({ value, onChange }: { value: DocumentRole; onChange: (v: DocumentRole) => void }) {
   return (
@@ -233,20 +261,56 @@ export default function MyDocumentsPage() {
   const logout = useAuthStore((s) => s.logout);
   const user = useAuthStore((s) => s.user);
   const [tableKey, setTableKey] = useState(0);
+  const [searchContent, setSearchContent] = useState(false);
   const { selectedSubjectId } = useSelectedSubject();
   const [uploadOpen, setUploadOpen] = useState(false);
   const [editing, setEditing] = useState<StudentDocument | null>(null);
+  const [versionDoc, setVersionDoc] = useState<StudentDocument | null>(null);
+  const [replacement, setReplacement] = useState<File | null>(null);
+  const [versionError, setVersionError] = useState('');
+  const [replacing, setReplacing] = useState(false);
   const [deleting, setDeleting] = useState<StudentDocument | null>(null);
   const [analyzedDoc, setAnalyzedDoc] = useState<StudentDocument | null>(null);
+  const [exportingCsv, setExportingCsv] = useState(false);
 
   const reload = () => setTableKey((k) => k + 1);
+
+  const exportCsv = async (search: string) => {
+    setExportingCsv(true);
+    try {
+      const documents = await loadMatchingDocuments(selectedSubjectId ?? undefined, search, searchContent);
+      if (documents.length === 0) {
+        toast.info('Không có tài liệu phù hợp để xuất');
+        return;
+      }
+
+      const csv = toCsv(documents, [
+        { header: 'Tên tài liệu', value: (doc) => csvText(doc.title) },
+        { header: 'Tệp hiện tại', value: (doc) => csvText(doc.originalName) },
+        { header: 'Loại tài liệu', value: (doc) => ROLE_LABEL[doc.documentRole] },
+        { header: 'Môn', value: (doc) => csvText(conceptName(doc.concept) ?? '') },
+        { header: 'Mô tả', value: (doc) => csvText(doc.description ?? '') },
+        { header: 'Thẻ', value: (doc) => csvText(doc.tags.join(', ')) },
+        { header: 'Trạng thái xử lý', value: (doc) => doc.processingStatus ?? 'UPLOADED' },
+        { header: 'Dung lượng (byte)', value: (doc) => doc.sizeBytes },
+        { header: 'Ngày tải phiên bản hiện tại', value: (doc) => doc.uploadedAt ?? doc.createdAt },
+      ]);
+      saveBlob(new Blob([csv], { type: 'text/csv;charset=utf-8' }), 'tai-lieu-cua-toi.csv');
+      toast.success(`Đã xuất ${documents.length} tài liệu`);
+    } catch {
+      toast.error('Không thể xuất dữ liệu. Vui lòng thử lại.');
+    } finally {
+      setExportingCsv(false);
+    }
+  };
 
   const handleAnalyze = async (doc: StudentDocument) => {
     try {
       const updated = await analyzeStudentDocument(doc._id);
       setAnalyzedDoc(updated);
       reload();
-      toast.success('Đã phân tích tài liệu thành công');
+      if (updated.processingStatus === 'READY') toast.success('Đã phân tích và lập chỉ mục nội dung');
+      else toast.warning('Không trích xuất được văn bản từ tài liệu.');
     } catch (err) {
       toast.error((err as ApiError).message || 'Phân tích tài liệu thất bại');
     }
@@ -343,34 +407,40 @@ export default function MyDocumentsPage() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <SubjectFilterPill />
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={searchContent} onChange={(event) => setSearchContent(event.target.checked)} />
+            Tìm trong nội dung
+          </label>
           <Button type="button" onClick={() => setUploadOpen(true)}>
             <Upload className="h-4 w-4" /> Tải lên
           </Button>
         </div>
       </div>
       <DataTablePage<StudentDocument>
-        key={`${tableKey}:${selectedSubjectId ?? 'all'}`}
+        key={`${tableKey}:${selectedSubjectId ?? 'all'}:${searchContent}`}
         columns={columns}
         getRowId={(r) => r._id}
-        searchPlaceholder="Tìm theo tên tài liệu…"
+        searchPlaceholder={searchContent ? 'Tìm trong văn bản đã phân tích…' : 'Tìm theo tên tài liệu…'}
         emptyLabel="Bạn chưa tải lên tài liệu nào"
+        onExportCsv={exportCsv}
+        isExportingCsv={exportingCsv}
         fetcher={async ({ page, pageSize, search }) => {
-          const res = await listStudentDocuments({
-            page: search ? 1 : page,
-            limit: search ? 100 : pageSize,
-            subjectId: selectedSubjectId ?? undefined,
-          });
-          if (search?.trim()) {
-            const q = search.trim().toLowerCase();
-            const filtered = res.data.filter(
-              (d) =>
-                d.title.toLowerCase().includes(q) ||
-                (d.description ?? '').toLowerCase().includes(q) ||
-                d.tags.some((t) => t.toLowerCase().includes(q)),
-            );
+          const subjectId = selectedSubjectId ?? undefined;
+          if (searchContent) {
+            const result = await listStudentDocuments({
+              page,
+              limit: pageSize,
+              subjectId,
+              contentSearch: search.trim().slice(0, 200) || undefined,
+            });
+            return { data: result.data, total: result.meta?.total ?? result.data.length };
+          }
+          if (search.trim()) {
+            const filtered = await loadMatchingDocuments(subjectId, search);
             const start = (page - 1) * pageSize;
             return { data: filtered.slice(start, start + pageSize), total: filtered.length };
           }
+          const res = await listStudentDocuments({ page, limit: pageSize, subjectId });
           return { data: res.data, total: res.meta?.total ?? res.data.length };
         }}
         rowActions={[
@@ -387,6 +457,16 @@ export default function MyDocumentsPage() {
             onSelect: (row) => window.open(`${apiOrigin}${row.fileUrl}`, '_blank'),
           },
           { key: 'edit', label: 'Chỉnh sửa', icon: <Pencil />, onSelect: (row) => setEditing(row) },
+          {
+            key: 'versions',
+            label: 'Lịch sử và thay phiên bản',
+            icon: <Pencil />,
+            onSelect: (row) => {
+              setReplacement(null);
+              setVersionError('');
+              setVersionDoc(row);
+            },
+          },
           { key: 'delete', label: 'Xoá', icon: <Trash2 />, danger: true, onSelect: (row) => setDeleting(row) },
         ]}
       />
@@ -452,6 +532,66 @@ export default function MyDocumentsPage() {
 
       <UploadDialog open={uploadOpen} onOpenChange={setUploadOpen} onUploaded={reload} />
       <EditDialog doc={editing} onOpenChange={(v) => !v && setEditing(null)} onSaved={reload} />
+      <Dialog open={!!versionDoc} onOpenChange={(open) => !open && !replacing && setVersionDoc(null)}>
+        <DialogContent size="md" className="tw-scope">
+          <DialogHeader>
+            <DialogTitle>Lịch sử phiên bản</DialogTitle>
+          </DialogHeader>
+          {versionDoc && (
+            <ul className="max-h-48 space-y-2 overflow-auto text-sm">
+              {[
+                {
+                  originalName: versionDoc.originalName,
+                  uploadedAt: versionDoc.uploadedAt ?? versionDoc.createdAt,
+                  processingStatus: versionDoc.processingStatus,
+                },
+                ...(versionDoc.versions ?? []).slice().reverse(),
+              ].map((version, index) => (
+                <li key={`${version.uploadedAt}-${index}`}>
+                  <p>{version.originalName}{index === 0 && ' (hiện tại)'}</p>
+                  <p>{new Date(version.uploadedAt).toLocaleString('vi-VN')} · {version.processingStatus ?? 'UPLOADED'}</p>
+                </li>
+              ))}
+            </ul>
+          )}
+          <label className="space-y-2 text-sm">
+            <span>Chọn phiên bản mới (PDF/DOCX, tối đa 20 MB)</span>
+            <input type="file" accept=".pdf,.docx" disabled={replacing}
+              onChange={(event) => {
+                setVersionError('');
+                setReplacement(event.target.files?.[0] ?? null);
+              }} />
+          </label>
+          {versionError && <p role="alert" className="text-sm text-danger">{versionError}</p>}
+          <DialogFooter>
+            <Button type="button" disabled={!replacement || replacing} onClick={async () => {
+              if (!versionDoc || !replacement) return;
+              if (replacement.size > 20 * 1024 * 1024) {
+                setVersionError('Tệp tối đa 20 MB.');
+                return;
+              }
+              setReplacing(true);
+              setVersionError('');
+              try {
+                const updated = await replaceStudentDocument(versionDoc._id, replacement);
+                setVersionDoc(null);
+                reload();
+                if (updated.processingStatus === 'READY') {
+                  toast.success('Đã thay và phân tích phiên bản mới');
+                } else if (updated.processingStatus === 'FAILED_NO_TEXT') {
+                  toast.warning('Đã thay phiên bản. Không đọc được văn bản trong tệp mới.');
+                } else {
+                  toast.warning('Đã thay phiên bản. Bạn có thể thử phân tích lại từ danh sách.');
+                }
+              } catch {
+                setVersionError('Không thể thay phiên bản. Vui lòng kiểm tra tệp và thử lại.');
+              } finally {
+                setReplacing(false);
+              }
+            }}>{replacing ? 'Đang tải lên và xử lý…' : 'Thay phiên bản'}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       <ConfirmDialog
         open={!!deleting}
         onOpenChange={(v) => !v && setDeleting(null)}

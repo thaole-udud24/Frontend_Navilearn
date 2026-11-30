@@ -46,6 +46,9 @@ export interface Assessment {
   independentCheck?: boolean;
   aiHelpLevel?: number;
   aiHelpCount?: number;
+  aiHelpRatio?: number;
+  verificationRequired?: boolean;
+  verificationAttempt?: string | null;
 }
 
 export interface AssessmentItemFilters {

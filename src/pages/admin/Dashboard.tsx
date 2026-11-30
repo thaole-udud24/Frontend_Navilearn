@@ -24,6 +24,7 @@ import { listUsers } from '@/services/account';
 import type { AdminUser } from '@/services/account/account.admin.types';
 import { listIssueReports } from '@/services/question-bank';
 import { getVolumeReport, getLearningEffectiveness, getTopMissedQuestions } from '@/services/admin-insights';
+import { ActiveUsersCard } from './ActiveUsersCard';
 import type { TopMissedQuestion, VolumeReport } from '@/services/admin-insights/types';
 import { getAiAssistAdminOverview } from '@/services/ai-assist';
 import type { AiAssistOverviewRecentItem } from '@/services/ai-assist/types';
@@ -206,6 +207,7 @@ export default function AdminDashboard() {
 
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <StatCard icon={Users} label="Tổng người dùng" value={totalUsers ?? 0} tone="blue" />
+          <ActiveUsersCard />
           <StatCard
             icon={FileWarning}
             label="Báo lỗi câu hỏi đang mở"
