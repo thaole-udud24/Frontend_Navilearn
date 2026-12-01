@@ -60,6 +60,13 @@ function Snapshot({ data }: { data: AnalyticsSnapshot }) {
       <p className="mb-3 text-sm text-muted-foreground">Số báo cáo trong kỳ trên toàn hệ thống; bộ lọc môn không áp dụng.</p>
       <div className="grid gap-3 sm:grid-cols-3"><Stat label="Phản hồi người dùng" count={data.support.feedbackReports} /><Stat label="Câu trả lời AI bị báo sai" count={data.support.aiAnswerReports} /><Stat label="Báo lỗi câu hỏi" count={data.support.questionIssueReports} /></div>
     </Card>
+    {data.risk && <Card><h2 className="mb-3 font-semibold">Rủi ro học tập theo nhóm</h2>
+      <p className="mb-3 text-sm text-muted-foreground">Tổng hợp cảnh báo đang hiện cho học viên ở mỗi lần quét hằng ngày. Chỉ có lịch sử từ {data.risk.firstRecordedDay || 'khi hệ thống bắt đầu ghi nhận'}; không áp dụng bộ lọc môn. “Học viên-ngày” tính một học viên một lần trong mỗi nhóm ở mỗi ngày.</p>
+      <div className="mb-3 grid gap-3 sm:grid-cols-3"><Stat label="Học viên có nguy cơ (ngày mới nhất)" count={data.risk.latest?.atRiskStudents || 0} /><Stat label="Học viên đã quét (ngày mới nhất)" count={data.risk.latest?.scannedStudents || 0} /><Stat label="Ngày quét chưa đầy đủ" count={data.risk.partialDays} /></div>
+      {data.risk.days.length ? <div className="h-48" role="img" aria-label="Biểu đồ học viên có nguy cơ theo ngày"><ResponsiveContainer width="100%" height="100%"><BarChart data={data.risk.days}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="day" tickFormatter={(text: string) => text.slice(5)} /><YAxis allowDecimals={false} /><Tooltip /><Bar dataKey="atRiskStudents" name="Học viên có nguy cơ" fill="#ef4444" /></BarChart></ResponsiveContainer></div> : <p className="text-sm text-muted-foreground">Chưa có bản ghi rủi ro trong khoảng ngày này.</p>}
+      <div className="mt-3 space-y-1 text-sm">{Object.entries(data.risk.byTypeStudentDays).map(([type, count]) => <p key={type}>{type}: {value(count)} học viên-ngày</p>)}</div>
+      {Object.keys(data.risk.byTypeStudentDays).length > 0 && <div className="mt-3 h-44" role="img" aria-label="Biểu đồ rủi ro theo nhóm"><ResponsiveContainer width="100%" height="100%"><BarChart data={Object.entries(data.risk.byTypeStudentDays).map(([type, count]) => ({ type, count }))}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="type" /><YAxis allowDecimals={false} /><Tooltip /><Bar dataKey="count" name="Học viên-ngày" fill="#f97316" /></BarChart></ResponsiveContainer></div>}
+    </Card>}
   </div>;
 }
 
