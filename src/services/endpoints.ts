@@ -88,6 +88,14 @@ export const ENDPOINTS = {
     serviceStatus: '/ai-config-items/service-status',
     reindex: '/ai-config-items/reindex',
   },
+  adminAnalytics: {
+    subjects: '/admin-analytics/subjects',
+    snapshot: '/admin-analytics/snapshot',
+    compare: '/admin-analytics/compare',
+    reports: '/admin-analytics/reports',
+    report: (id: string) => `/admin-analytics/reports/${id}`,
+    export: (id: string) => `/admin-analytics/reports/${id}/export`,
+  },
   systemMonitor: {
     health: '/system-monitor/health',
     logs: '/system-monitor/logs',

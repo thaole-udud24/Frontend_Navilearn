@@ -28,6 +28,7 @@ import AssetAdmin from '@/pages/admin/AssetAdmin';
 import AiConfigAdmin from '@/pages/admin/AiConfigAdmin';
 import AiAnalyticsAdmin from '@/pages/admin/AiAnalyticsAdmin';
 import AiOperationsAdmin from '@/pages/admin/AiOperationsAdmin';
+import AdminAnalytics from '@/pages/admin/AdminAnalytics';
 import SystemMonitorAdmin from '@/pages/admin/SystemMonitorAdmin';
 import DataOpsAdmin from '@/pages/admin/DataOpsAdmin';
 
@@ -59,6 +60,7 @@ export const adminNewRoutes = [
   { path: 'ai-config', element: createElement(AiConfigAdmin) },
   { path: 'ai-analytics', element: createElement(AiAnalyticsAdmin) },
   { path: 'ai-operations', element: createElement(AiOperationsAdmin) },
+  { path: 'admin-analytics', element: createElement(AdminAnalytics) },
   { path: 'system-monitor', element: createElement(SystemMonitorAdmin) },
   { path: 'data-ops', element: createElement(DataOpsAdmin) },
 ];

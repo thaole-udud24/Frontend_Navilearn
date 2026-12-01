@@ -63,6 +63,7 @@ export const adminMenu: MenuGroup[] = [
       { label: 'Giám sát', icon: Monitor, path: PATHS.admin.monitoringItems, roles: ['admin'] },
       { label: 'Hệ thống và nhật ký', icon: Monitor, path: PATHS.admin.systemMonitor, roles: ['admin'] },
       { label: 'Báo cáo', icon: FileBarChart, path: PATHS.admin.reportItems, roles: ['admin'] },
+      { label: 'Báo cáo quản trị', icon: FileBarChart, path: PATHS.admin.adminAnalytics, roles: ['admin'] },
       { label: 'Dữ liệu', icon: Database, path: PATHS.admin.dataRetentionItems, roles: ['admin'] },
       { label: 'Sao lưu và lưu giữ', icon: Database, path: PATHS.admin.dataOps, roles: ['admin'] },
       { label: 'Thông báo', icon: Bell, path: PATHS.admin.notificationItems, roles: ['admin'] },
