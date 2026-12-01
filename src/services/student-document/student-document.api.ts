@@ -21,6 +21,9 @@ export async function uploadStudentDocument(input: UploadStudentDocumentInput): 
   const form = new FormData();
   form.append('file', input.file);
   form.append('title', input.title);
+  if (input.studentSubject) form.append('studentSubject', input.studentSubject);
+  if (input.knowledgeNode) form.append('knowledgeNode', input.knowledgeNode);
+  if (input.important) form.append('important', 'true');
   if (input.documentRole) form.append('documentRole', input.documentRole);
   if (input.description) form.append('description', input.description);
   if (input.tags?.length) form.append('tags', input.tags.join(','));
@@ -38,7 +41,7 @@ export async function updateStudentDocument(
 }
 
 export async function removeStudentDocument(id: string): Promise<void> {
-  await request.delete(ENDPOINTS.studentDocuments.detail(id));
+  await request.post(`${ENDPOINTS.studentDocuments.detail(id)}/permanent-delete`, { confirm: true });
 }
 
 export async function replaceStudentDocument(id: string, file: File): Promise<StudentDocument> {
