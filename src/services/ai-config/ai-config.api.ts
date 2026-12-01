@@ -66,3 +66,44 @@ export async function getAiHelpDistribution(from: string, to: string): Promise<A
   const { data } = await request.get<ApiSuccess<AiHelpDistribution>>(ENDPOINTS.aiConfigItems.helpDistribution, { params: { from, to } });
   return data.data;
 }
+
+export interface AiAnswerReport {
+  _id: string;
+  owner: string;
+  kind: string;
+  prompt: string;
+  response: string;
+  reportReason: string;
+  reportedAt: string;
+  reportStatus: 'open' | 'resolved';
+  resolutionNote?: string;
+  resolvedAt?: string;
+}
+
+export interface AiServiceStatus {
+  provider: string;
+  model: string;
+  mode: 'live' | 'stub';
+  apiKeyConfigured: boolean;
+  documentAnalysisEnabled: boolean;
+  lastUsage: { success: boolean; createdAt: string; feature: string; model: string } | null;
+  index: { personal: AiIndexCounts; shared: AiIndexCounts };
+  checkedAt: string;
+}
+interface AiIndexCounts { total: number; indexed: number; pending: number; failed: number }
+
+export async function listAiAnswerReports(status: 'open' | 'resolved', page: number): Promise<ApiSuccess<AiAnswerReport[]>> {
+  const { data } = await request.get<ApiSuccess<AiAnswerReport[]>>(ENDPOINTS.aiConfigItems.reports, { params: { status, page, limit: 10 } });
+  return data;
+}
+export async function resolveAiAnswerReport(id: string, note: string): Promise<void> {
+  await request.patch(ENDPOINTS.aiConfigItems.resolveReport(id), { note });
+}
+export async function getAiServiceStatus(): Promise<AiServiceStatus> {
+  const { data } = await request.get<ApiSuccess<AiServiceStatus>>(ENDPOINTS.aiConfigItems.serviceStatus);
+  return data.data;
+}
+export async function requestAiReindex(scope: 'personal' | 'shared', documentId?: string, conceptId?: string): Promise<{ queued: number }> {
+  const { data } = await request.post<ApiSuccess<{ queued: number }>>(ENDPOINTS.aiConfigItems.reindex, { scope, documentId, conceptId });
+  return data.data;
+}

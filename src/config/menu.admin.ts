@@ -99,6 +99,7 @@ export const adminMenu: MenuGroup[] = [
           { label: 'Ngưỡng cảnh báo', path: PATHS.admin.riskItems, roles: ['admin'] },
           { label: 'Dịch vụ AI', path: PATHS.admin.aiConfig, roles: ['admin'] },
           { label: 'Thống kê AI', path: PATHS.admin.aiAnalytics, roles: ['admin'] },
+          { label: 'Báo cáo và chỉ mục AI', path: PATHS.admin.aiOperations, roles: ['admin'] },
         ],
       },
     ],

@@ -83,6 +83,10 @@ export const ENDPOINTS = {
     test: '/ai-config-items/current/test',
     usage: '/ai-config-items/usage',
     helpDistribution: '/ai-config-items/help-distribution',
+    reports: '/ai-config-items/reports',
+    resolveReport: (id: string) => `/ai-config-items/reports/${id}/resolve`,
+    serviceStatus: '/ai-config-items/service-status',
+    reindex: '/ai-config-items/reindex',
   },
   systemMonitor: {
     health: '/system-monitor/health',
