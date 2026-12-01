@@ -49,6 +49,7 @@ export const PATHS = {
     dataRetentionItems: '/admin/data-retention-items',
     dataOps: '/admin/data-ops',
     aiConfig: '/admin/ai-config',
+    aiAnalytics: '/admin/ai-analytics',
     knowledgeItems: '/admin/knowledge-items',
     monitoringItems: '/admin/monitoring-items',
     systemMonitor: '/admin/system-monitor',

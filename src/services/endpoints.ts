@@ -81,6 +81,8 @@ export const ENDPOINTS = {
     current: '/ai-config-items/current',
     feature: (feature: string) => `/ai-config-items/current/features/${feature}`,
     test: '/ai-config-items/current/test',
+    usage: '/ai-config-items/usage',
+    helpDistribution: '/ai-config-items/help-distribution',
   },
   systemMonitor: {
     health: '/system-monitor/health',
