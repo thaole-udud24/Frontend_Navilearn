@@ -295,10 +295,11 @@ export default function AiAssistPage() {
                         <Quote className="h-3 w-3 shrink-0 text-muted-foreground" />
                         {m.sources.map((s, i) => (
                           <span
-                            key={s.concept ?? i}
+                            key={s.documentId ? `${s.documentId}:${s.ordinal}` : s.concept ?? i}
                             className="rounded-full bg-primary-soft px-2.5 py-0.5 text-[11px] font-medium text-primary"
                           >
-                            {s.label}
+                            {s.citationIndex ? `[${s.citationIndex}] ` : ''}{s.label}
+                            {s.ordinal ? ` · đoạn ${s.ordinal}` : ''}
                           </span>
                         ))}
                       </div>

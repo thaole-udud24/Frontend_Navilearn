@@ -5,6 +5,7 @@ import type { ColumnDef } from '@tanstack/react-table';
 import { toast } from 'sonner';
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import {
+  Archive,
   ArrowDown,
   ArrowUp,
   BookOpen,
@@ -37,6 +38,7 @@ import { toConceptId } from '@/lib/subjectUtils';
 import { PATHS } from '@/routes/paths';
 import { studentMenu } from '@/config/menu.student';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { AddButton } from '@/components/ui/add-button';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import {
@@ -60,9 +62,9 @@ import { planningKeys } from '@/services/planning/queryKeys';
 import { exportMasteryReport } from '@/services/mastery';
 import {
   addStudentSubject,
+  deleteStudentSubjectPermanently,
   listStudentSubjects,
   listTrashedStudentSubjects,
-  removeStudentSubject,
   restoreStudentSubject,
   studentSubjectKeys,
   updateStudentSubject,
@@ -139,6 +141,7 @@ function CourseCard({
   onCta,
   onViewRoadmap,
   onRemove,
+  onArchive,
   onEdit,
   onTogglePin,
   onMoveUp,
@@ -151,6 +154,7 @@ function CourseCard({
   onCta: () => void;
   onViewRoadmap: () => void;
   onRemove: () => void;
+  onArchive: () => void;
   onEdit: () => void;
   onTogglePin: () => void;
   onMoveUp: () => void;
@@ -217,8 +221,11 @@ function CourseCard({
               <DropdownMenuItem disabled={!canMoveDown} onSelect={onMoveDown}>
                 <ArrowDown className="h-4 w-4" /> Chuyển xuống
               </DropdownMenuItem>
+              <DropdownMenuItem onSelect={onArchive}>
+                <Archive className="h-4 w-4" /> Lưu trữ
+              </DropdownMenuItem>
               <DropdownMenuItem className="text-danger" onSelect={onRemove}>
-                <Trash2 className="h-4 w-4" /> Bỏ môn này
+                <Trash2 className="h-4 w-4" /> Xóa vĩnh viễn
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -530,22 +537,26 @@ function EditSubjectDialog({
   );
 }
 
-// "Đã xóa gần đây": soft-deleted môn học (StudentSubjectItem.deletedAt), with a one-click restore —
-// the only recovery path, since the backend has no separate ACTIVE/ARCHIVED status for this model.
-function TrashDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) {
+function RecoverSubjectsDialog({ open, onOpenChange, archived, onRestored }: {
+  open: boolean;
+  onOpenChange: (v: boolean) => void;
+  archived: boolean;
+  onRestored: () => void;
+}) {
   const queryClient = useQueryClient();
   const { data, isLoading } = useQuery({
-    queryKey: [...studentSubjectKeys.all, 'trash'],
-    queryFn: () => listTrashedStudentSubjects({ limit: 50 }),
+    queryKey: [...studentSubjectKeys.all, archived ? 'archived' : 'trash'],
+    queryFn: () => archived ? listStudentSubjects({ limit: 100, status: 'archived' }) : listTrashedStudentSubjects({ limit: 100 }),
     enabled: open,
   });
   const items = data?.data ?? [];
 
   const restoreMutation = useMutation({
-    mutationFn: (id: string) => restoreStudentSubject(id),
+    mutationFn: (id: string) => archived ? updateStudentSubject(id, { archived: false }) : restoreStudentSubject(id),
     onSuccess: () => {
       toast.success('Đã khôi phục môn học');
       void queryClient.invalidateQueries({ queryKey: studentSubjectKeys.all });
+      onRestored();
     },
     onError: () => toast.error('Khôi phục thất bại'),
   });
@@ -554,12 +565,14 @@ function TrashDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (v: 
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent size="sm" className="tw-scope">
         <DialogHeader>
-          <DialogTitle>Đã xóa gần đây</DialogTitle>
+          <DialogTitle>{archived ? 'Môn học đã lưu trữ' : 'Đã xóa gần đây'}</DialogTitle>
         </DialogHeader>
         {isLoading ? (
           <p className="py-6 text-center text-sm text-muted-foreground">Đang tải…</p>
         ) : items.length === 0 ? (
-          <p className="py-6 text-center text-sm text-muted-foreground">Chưa có môn học nào đã xóa.</p>
+          <p className="py-6 text-center text-sm text-muted-foreground">
+            {archived ? 'Chưa có môn học nào được lưu trữ.' : 'Chưa có môn học nào đã xóa.'}
+          </p>
         ) : (
           <ul className="flex max-h-80 flex-col gap-2 overflow-y-auto">
             {items.map((s) => {
@@ -721,8 +734,11 @@ export default function CoursesPage() {
   const [catalogOpen, setCatalogOpen] = useState(false);
   const [customOpen, setCustomOpen] = useState(false);
   const [trashOpen, setTrashOpen] = useState(false);
+  const [archivedOpen, setArchivedOpen] = useState(false);
+  const [archiving, setArchiving] = useState<StudentSubject | null>(null);
   const [editing, setEditing] = useState<StudentSubject | null>(null);
   const [removing, setRemoving] = useState<StudentSubject | null>(null);
+  const [deleteConfirm, setDeleteConfirm] = useState('');
   const [search, setSearch] = useState('');
   const [tab, setTab] = useState<'all' | 'active' | 'done'>('all');
   const [sort, setSort] = useState<'newest' | 'name'>('newest');
@@ -764,14 +780,25 @@ export default function CoursesPage() {
   };
 
   const removeMutation = useMutation({
-    mutationFn: (id: string) => removeStudentSubject(id),
+    mutationFn: deleteStudentSubjectPermanently,
     onSuccess: () => {
-      toast.success('Đã bỏ môn học khỏi danh sách');
+      toast.success('Đã xóa vĩnh viễn môn học');
+      setRemoving(null);
       invalidate();
     },
-    onError: () => toast.error('Bỏ môn học thất bại'),
-    onSettled: () => setRemoving(null),
+    onError: () => toast.error('Xóa môn học thất bại'),
   });
+
+  const archiveMutation = useMutation({
+    mutationFn: (id: string) => updateStudentSubject(id, { archived: true }),
+    onSuccess: () => { toast.success('Đã lưu trữ môn học'); invalidate(); },
+    onError: () => toast.error('Lưu trữ môn học thất bại'),
+  });
+
+  const askDelete = (subject: StudentSubject) => {
+    setDeleteConfirm('');
+    setRemoving(subject);
+  };
 
   const pinMutation = useMutation({
     mutationFn: ({ id, pinned }: { id: string; pinned: boolean }) => updateStudentSubject(id, { pinned }),
@@ -979,6 +1006,9 @@ export default function CoursesPage() {
         <div className="flex flex-wrap items-center gap-2">
           <Button type="button" variant="ghost" size="sm" onClick={() => setTrashOpen(true)}>
             <History className="h-4 w-4" /> Đã xóa gần đây
+          </Button>
+          <Button type="button" variant="ghost" size="sm" onClick={() => setArchivedOpen(true)}>
+            <Archive className="h-4 w-4" /> Đã lưu trữ
           </Button>
           <Button type="button" variant="outline" size="sm" onClick={() => navigate(`${PATHS.student.planner}?openGoal=1`)}>
             <Target className="h-4 w-4" /> Thiết lập mục tiêu ôn thi
@@ -1188,11 +1218,17 @@ export default function CoursesPage() {
                   onSelect: (c) => setEditing(c.subject),
                 },
                 {
+                  key: 'archive',
+                  label: 'Lưu trữ môn học',
+                  icon: <Archive className="h-4 w-4" />,
+                  onSelect: (c) => setArchiving(c.subject),
+                },
+                {
                   key: 'remove',
-                  label: 'Bỏ môn học',
+                  label: 'Xóa vĩnh viễn',
                   icon: <Trash2 className="h-4 w-4" />,
                   danger: true,
-                  onSelect: (c) => setRemoving(c.subject),
+                  onSelect: (c) => askDelete(c.subject),
                 },
               ] satisfies RowAction<CourseCardData>[]}
             />
@@ -1212,7 +1248,8 @@ export default function CoursesPage() {
                         : navigate(PATHS.student.planner)
                   }
                   onViewRoadmap={() => navigate(PATHS.student.goalRoadmap)}
-                  onRemove={() => setRemoving(c.subject)}
+                  onRemove={() => askDelete(c.subject)}
+                  onArchive={() => setArchiving(c.subject)}
                   onEdit={() => setEditing(c.subject)}
                   onTogglePin={() => pinMutation.mutate({ id: c.subject._id, pinned: !c.subject.pinned })}
                   onMoveUp={() => moveSubject(c.subject, -1)}
@@ -1361,14 +1398,32 @@ export default function CoursesPage() {
         subject={editing}
         onSaved={invalidate}
       />
-      <TrashDialog open={trashOpen} onOpenChange={setTrashOpen} />
+      <RecoverSubjectsDialog open={trashOpen} onOpenChange={setTrashOpen} archived={false} onRestored={invalidate} />
+      <RecoverSubjectsDialog open={archivedOpen} onOpenChange={setArchivedOpen} archived onRestored={invalidate} />
       <ConfirmDialog
-        open={!!removing}
-        onOpenChange={(v) => !v && setRemoving(null)}
-        title="Bỏ môn học?"
-        description="Mục tiêu và lộ trình liên quan tới môn này sẽ vẫn được giữ nguyên, chỉ ẩn khỏi danh sách này."
-        onConfirm={() => removing && removeMutation.mutate(removing._id)}
+        open={!!archiving}
+        onOpenChange={(v) => !v && setArchiving(null)}
+        title="Lưu trữ môn học?"
+        description="Môn sẽ chuyển sang danh sách đã lưu trữ. Tiến độ, lộ trình và tài liệu vẫn được giữ để bạn có thể khôi phục."
+        confirmLabel="Lưu trữ"
+        destructive={false}
+        onConfirm={() => archiving && archiveMutation.mutate(archiving._id)}
       />
+      <Dialog open={!!removing} onOpenChange={(open) => !open && !removeMutation.isPending && setRemoving(null)}>
+        <DialogContent size="sm" className="tw-scope">
+          <DialogHeader><DialogTitle>Xóa vĩnh viễn môn học?</DialogTitle></DialogHeader>
+          <p className="text-sm">Tài liệu, mục tiêu và tiến độ liên quan sẽ bị xóa. Hãy xuất dữ liệu cần giữ trước khi tiếp tục.</p>
+          <label className="space-y-2 text-sm">
+            <span>Nhập <strong>XÓA</strong> để xác nhận</span>
+            <Input value={deleteConfirm} onChange={(event) => setDeleteConfirm(event.target.value)} />
+          </label>
+          <DialogFooter>
+            <Button variant="outline" disabled={removeMutation.isPending} onClick={() => setRemoving(null)}>Hủy</Button>
+            <Button variant="destructive" disabled={deleteConfirm.trim() !== 'XÓA' || removeMutation.isPending}
+              onClick={() => removing && removeMutation.mutate(removing._id)}>Xóa vĩnh viễn</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </AppShell>
   );
 }

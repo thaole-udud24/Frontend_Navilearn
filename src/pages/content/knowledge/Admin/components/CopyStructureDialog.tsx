@@ -3,7 +3,7 @@ import { Copy } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { Dialog, DialogContent, DialogHeader } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
+import { ConceptSelect } from '@/components/ConceptSelect';
 import { FormDialogFooter, FormDialogTitle, FormField } from '@/components/DialogForm';
 import { toApiError } from '@/services/apiError';
 import { copyStructure, type Concept } from '@/services/knowledge';
@@ -24,13 +24,13 @@ function CopyForm({
   onCopied: () => void;
   onCancel: () => void;
 }) {
-  const [name, setName] = useState(`${concept.name} (bản sao)`);
+  const [targetId, setTargetId] = useState('');
   const [saving, setSaving] = useState(false);
 
   const submit = async () => {
     setSaving(true);
     try {
-      const result = await copyStructure(concept._id, name.trim());
+      const result = await copyStructure(concept._id, undefined, targetId);
       const dropped = result.relationsDropped > 0 ? `, bỏ ${result.relationsDropped} quan hệ trỏ ra ngoài` : '';
       toast.success(`Đã sao chép ${result.nodeCount} nút, giữ ${result.relationsCopied} quan hệ${dropped}`);
       onCopied();
@@ -48,17 +48,16 @@ function CopyForm({
         <FormDialogTitle icon={Copy}>Sao chép cấu trúc mẫu</FormDialogTitle>
       </DialogHeader>
       <p className="text-sm text-muted-foreground">
-        Tạo môn học gốc mới có cùng chương, chủ đề, khái niệm với «<strong>{concept.name}</strong>». Chỉ các nút đang sử
-        dụng được sao chép; quan hệ tiên quyết chỉ được giữ giữa các nút trong cấu trúc này.
+        Sao chép cấu trúc đang sử dụng của <strong>{concept.name}</strong> sang một môn dùng chung chưa có cấu trúc mẫu.
       </p>
-      <FormField label="Tên môn học mới" required>
-        <Input value={name} maxLength={200} autoFocus onChange={(e) => setName(e.target.value)} />
+      <FormField label="Môn đích" required>
+        <ConceptSelect value={targetId} onChange={setTargetId} parentConcept={null} placeholder="Chọn môn dùng chung" />
       </FormField>
       <FormDialogFooter
         onCancel={onCancel}
         submitLabel="Sao chép"
         submitting={saving}
-        disabled={!name.trim()}
+        disabled={!targetId || targetId === concept._id}
         onSubmit={() => void submit()}
       />
     </>

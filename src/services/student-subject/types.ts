@@ -8,6 +8,7 @@ export interface StudentSubject {
   customDescription?: string;
   customColor?: string;
   pinned: boolean;
+  archivedAt?: string | null;
   displayOrder: number;
   createdAt: string;
   updatedAt: string;
@@ -16,6 +17,7 @@ export interface StudentSubject {
 export interface StudentSubjectFilters {
   page?: number;
   limit?: number;
+  status?: 'active' | 'archived';
 }
 
 export type CreateStudentSubjectInput =
@@ -24,6 +26,7 @@ export type CreateStudentSubjectInput =
 
 export interface UpdateStudentSubjectInput {
   pinned?: boolean;
+  archived?: boolean;
   displayOrder?: number;
   customTitle?: string;
   customDescription?: string;
