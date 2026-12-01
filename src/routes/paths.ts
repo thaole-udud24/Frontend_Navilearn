@@ -50,6 +50,7 @@ export const PATHS = {
     dataOps: '/admin/data-ops',
     aiConfig: '/admin/ai-config',
     aiAnalytics: '/admin/ai-analytics',
+    aiOperations: '/admin/ai-operations',
     knowledgeItems: '/admin/knowledge-items',
     monitoringItems: '/admin/monitoring-items',
     systemMonitor: '/admin/system-monitor',
