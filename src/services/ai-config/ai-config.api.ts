@@ -37,3 +37,32 @@ export async function testCurrentAiConfig(question: string): Promise<AiConfigTes
   const { data } = await request.post<ApiSuccess<AiConfigTestResult>>(ENDPOINTS.aiConfigItems.test, { question });
   return data.data;
 }
+
+export interface AiUsageReport {
+  range: { from: string; to: string };
+  timezone: string;
+  retentionDays: number;
+  totals: { requests: number; errors: number; inputTokens: number; outputTokens: number; pricedRequests: number; estimatedCostUsd: number | null };
+  days: { date: string; requests: number; errors: number }[];
+  features: { feature: string; requests: number; errors: number }[];
+}
+
+export interface AiHelpDistribution {
+  range: { from: string; to: string };
+  totalAttempts: number;
+  assistedAttempts: number;
+  helpCount: number;
+  averageHelpRatio: number;
+  verificationRequired: number;
+  levels: { level: number; attempts: number; percent: number }[];
+}
+
+export async function getAiUsageReport(from: string, to: string): Promise<AiUsageReport> {
+  const { data } = await request.get<ApiSuccess<AiUsageReport>>(ENDPOINTS.aiConfigItems.usage, { params: { from, to } });
+  return data.data;
+}
+
+export async function getAiHelpDistribution(from: string, to: string): Promise<AiHelpDistribution> {
+  const { data } = await request.get<ApiSuccess<AiHelpDistribution>>(ENDPOINTS.aiConfigItems.helpDistribution, { params: { from, to } });
+  return data.data;
+}
