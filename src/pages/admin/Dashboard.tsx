@@ -147,7 +147,6 @@ export default function AdminDashboard() {
       userName="Administrator"
       roleLabel="Quản trị viên"
       compactHeader
-      notificationCount={openIssueReports ?? 0}
       area="admin"
     >
       <div className="flex flex-col gap-6">

@@ -18,7 +18,6 @@ export function AdminAppShellLayout() {
       breadcrumb={['Trang chủ', 'Quản trị hệ thống']}
       userName={user?.fullName ?? 'Administrator'}
       roleLabel="Quản trị viên"
-      notificationCount={5}
       compactHeader
       area="admin"
       onLogout={() => {

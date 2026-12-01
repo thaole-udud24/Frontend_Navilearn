@@ -23,7 +23,6 @@ interface AppShellProps {
   breadcrumb?: string[];
   userName: string;
   roleLabel: string;
-  notificationCount?: number;
   /** Shown under the NaviLearn wordmark in the expanded sidebar — defaults per `area` so every
    * page's sidebar looks identical without each one having to pass it. Pass an explicit string to
    * override, or `''` to force none. */
@@ -44,7 +43,6 @@ export function AppShell({
   breadcrumb,
   userName,
   roleLabel,
-  notificationCount,
   tagline,
   compactHeader,
   onLogout,
@@ -78,7 +76,6 @@ export function AppShell({
           breadcrumb={breadcrumb}
           userName={userName}
           roleLabel={roleLabel}
-          notificationCount={notificationCount}
           onMobileMenuClick={() => setMobileOpen(true)}
           compact={compactHeader}
           onToggleSidebar={() => setCollapsed((c) => !c)}

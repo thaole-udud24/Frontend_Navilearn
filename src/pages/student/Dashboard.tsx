@@ -251,7 +251,6 @@ export default function StudentDashboard() {
       breadcrumb={['Trang chủ', 'Tổng quan']}
       userName={user?.fullName ?? ''}
       roleLabel="Sinh viên"
-      notificationCount={0}
       compactHeader
       onLogout={() => {
         logout();

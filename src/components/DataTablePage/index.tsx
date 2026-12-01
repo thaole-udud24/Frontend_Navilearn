@@ -36,6 +36,10 @@ import type { DataTablePageProps, FetchParams, RowAction } from './types';
 const SELECT_COL = '__select';
 const INDEX_COL = '__index';
 const ACTIONS_COL = '__actions';
+// Opaque (so scrolled cells never show through) and same transition as <TableRow>, so the pinned
+// cells fade in step with the rest of the row. The hover tint is muted/40 pre-blended onto card.
+const STICKY_CELL =
+  'sticky z-10 bg-card transition-colors group-hover:bg-[color-mix(in_srgb,var(--muted)_40%,var(--card))] group-data-[state=selected]:bg-muted';
 const SELECT_COL_WIDTH = 44;
 
 /** Reusable 2-line clamp + native title tooltip for long cell text (spec 2.2). */
@@ -50,6 +54,8 @@ export function ClampLine({ text, lines = 2 }: { text: string; lines?: number })
   );
 }
 
+/** Single compact trigger for the actions column — a wide icon row per action pushed every table
+ * too wide, so this collapses back to one handle; hovering (not clicking) reveals the full list. */
 /** Exported so a page with its own hand-rolled table (e.g. Account admin, which needs stats cards
  * driven by the same query and can't hand data-fetching over to DataTablePage) still gets the same
  * actions-menu look and behavior as every table that does use DataTablePage. */
@@ -63,40 +69,15 @@ export function ActionsMenu<T>({
   onDelete: (row: T) => void;
 }) {
   const [open, setOpen] = useState(false);
-  const pinned = useRef(false);
-  const closeTimer = useRef<number>();
-  useEffect(() => () => window.clearTimeout(closeTimer.current), []);
-
-  const updateOpen = (value: boolean) => {
-    window.clearTimeout(closeTimer.current);
-    pinned.current = value;
-    setOpen(value);
-  };
-
-  const scheduleClose = () => {
-    if (pinned.current) return;
-    window.clearTimeout(closeTimer.current);
-    closeTimer.current = window.setTimeout(() => setOpen(false), 200);
-  };
 
   return (
-    <Popover open={open} onOpenChange={updateOpen}>
+    <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <button
           type="button"
           aria-label="Thao tác"
-          onPointerEnter={(event) => {
-            if (event.pointerType !== 'mouse') return;
-            window.clearTimeout(closeTimer.current);
-            setOpen(true);
-          }}
-          onPointerLeave={scheduleClose}
-          onClick={(event) => {
-            if (open && !pinned.current && event.detail > 0) {
-              event.preventDefault();
-              updateOpen(true);
-            }
-          }}
+          onMouseEnter={() => setOpen(true)}
+          onMouseLeave={() => setOpen(false)}
           className="flex h-9 w-9 items-center justify-center rounded-control text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         >
           <Menu className="h-4 w-4" />
@@ -104,11 +85,8 @@ export function ActionsMenu<T>({
       </PopoverTrigger>
       <PopoverContent
         align="end"
-        onPointerEnter={() => window.clearTimeout(closeTimer.current)}
-        onPointerLeave={scheduleClose}
-        onOpenAutoFocus={(event) => {
-          if (!pinned.current) event.preventDefault();
-        }}
+        onMouseEnter={() => setOpen(true)}
+        onMouseLeave={() => setOpen(false)}
         className="tw-scope w-56 p-1"
       >
         {actions.map((action) => (
@@ -116,7 +94,7 @@ export function ActionsMenu<T>({
             key={action.key}
             type="button"
             onClick={() => {
-              updateOpen(false);
+              setOpen(false);
               action.key === 'delete' ? onDelete(row) : action.onSelect(row);
             }}
             className={cn(
@@ -557,11 +535,12 @@ export function DataTablePage<T>({
                       key={cell.id}
                       className={cn(
                         'whitespace-nowrap py-2 align-middle',
-                        cell.column.id === SELECT_COL && 'sticky left-0 z-10 bg-card group-hover:bg-muted/40 group-data-[state=selected]:bg-muted',
-                        cell.column.id === INDEX_COL && 'sticky z-10 bg-card group-hover:bg-muted/40 group-data-[state=selected]:bg-muted',
+                        cell.column.id === SELECT_COL && cn(STICKY_CELL, 'left-0'),
+                        cell.column.id === INDEX_COL && STICKY_CELL,
                         cell.column.id === ACTIONS_COL &&
                           cn(
-                            'sticky right-0 z-10 bg-card group-hover:bg-muted/40 group-data-[state=selected]:bg-muted',
+                            STICKY_CELL,
+                            'right-0',
                             scrolledRight && 'shadow-[-6px_0_8px_-4px_rgba(15,40,90,0.15)]',
                           ),
                       )}

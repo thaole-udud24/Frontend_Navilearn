@@ -220,7 +220,6 @@ export default function AdminAccountPage() {
       breadcrumb={['Trang chủ', 'Tài khoản & phân quyền', 'Tài khoản']}
       userName={currentUser?.fullName ?? 'Administrator'}
       roleLabel="Quản trị viên"
-      notificationCount={5}
       compactHeader
       area="admin"
       onLogout={signOut}
