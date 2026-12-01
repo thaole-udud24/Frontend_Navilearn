@@ -109,6 +109,7 @@ export const ENDPOINTS = {
     respond: (id: string) => `/admin-report-items/${id}/respond`,
   },
   adminInsights: {
+    overview: '/admin-insights/overview',
     subjects: '/admin-insights/subjects',
     learningEffectiveness: '/admin-insights/learning-effectiveness',
     volume: '/admin-insights/volume',
