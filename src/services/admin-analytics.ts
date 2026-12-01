@@ -12,6 +12,9 @@ export interface AnalyticsSnapshot {
   assessments: { totalAttempts: number; passed: number; averageScore: number; byKind: { kind: string; attempts: number; passRate: number; averageScore: number }[]; byDay: { date: string; attempts: number }[] };
   mastery: { asOfCurrent: boolean; total: number; averageScore: number; distribution: Record<string, number> };
   support: { feedbackReports: number; aiAnswerReports: number; questionIssueReports: number; scope: string };
+  risk?: { firstRecordedDay: string | null; latest: { day: string; atRiskStudents: number; scannedStudents: number; failedStudents: number } | null;
+    days: { day: string; atRiskStudents: number; scannedStudents: number; failedStudents: number }[];
+    byTypeStudentDays: Record<string, number>; partialDays: number; scope: string; source: string };
 }
 export type ComparisonMetric = 'registrations' | 'activeUsers' | 'subjectEnrollments' | 'documentUploads' | 'assessmentAttempts' | 'feedbackReports';
 export interface ComparisonQuery { from1: string; to1: string; from2: string; to2: string; metric: ComparisonMetric; subjectId?: string }
