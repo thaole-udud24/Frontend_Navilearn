@@ -42,6 +42,10 @@ export async function removeStudentSubject(id: string): Promise<void> {
   await request.delete(ENDPOINTS.studentSubjectItems.detail(id));
 }
 
+export async function deleteStudentSubjectPermanently(id: string): Promise<void> {
+  await request.post(`${ENDPOINTS.studentSubjectItems.detail(id)}/permanent-delete`, { confirm: true });
+}
+
 /** "Đã xóa gần đây": soft-deleted items, for the restore dialog. */
 export async function listTrashedStudentSubjects(
   filters: StudentSubjectFilters = {},

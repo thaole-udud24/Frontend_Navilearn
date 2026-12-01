@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { LayoutTemplate, Plus, Search, Sparkles, TreePine } from 'lucide-react';
+import { LayoutTemplate, Network, Plus, Search, Sparkles, TreePine } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { Button } from '@/components/ui/button';
@@ -9,8 +8,9 @@ import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useDebounce } from '@/hooks/useDebounce';
-import { PATHS } from '@/routes/paths';
-import type { KnowledgeNode } from '@/services/knowledge/types';
+import { useAuthStore } from '@/hooks/useAuth';
+import { KnowledgeTree, type NodeState } from '@/pages/student/components/KnowledgeTree';
+import type { Concept, KnowledgeNode } from '@/services/knowledge/types';
 import type { StudentSubject } from '@/services/student-subject';
 import { ApplyTemplateDialog } from './components/ApplyTemplateDialog';
 import { NodeDetailPanel } from './components/NodeDetailPanel';
@@ -35,7 +35,7 @@ export default function StudentKnowledgeStructurePage({
 }: {
   embeddedSubjectId?: string | null;
 } = {}) {
-  const navigate = useNavigate();
+  const userId = useAuthStore((state) => state.user?.id);
   const subjects = useMySubjects();
   const [subjectId, setSubjectId] = useState('');
   const [includeArchived, setIncludeArchived] = useState(false);
@@ -49,6 +49,7 @@ export default function StudentKnowledgeStructurePage({
   const [prereqNode, setPrereqNode] = useState<KnowledgeNode | null>(null);
   const [templateOpen, setTemplateOpen] = useState(false);
   const [proposalOpen, setProposalOpen] = useState(false);
+  const [showGraph, setShowGraph] = useState(false);
 
   const courses = useMemo(() => subjects.data?.data ?? [], [subjects.data]);
   // Sync with embeddedSubjectId (concept root ID) from KnowledgeMap's GlobalSubjectFilter when embedded.
@@ -59,15 +60,15 @@ export default function StudentKnowledgeStructurePage({
         const cid = typeof s.concept === 'string' ? s.concept : s.concept?._id;
         return cid === embeddedSubjectId;
       });
-      if (matched && matched._id !== subjectId) {
+      if (matched) {
         setSubjectId(matched._id);
         setSelectedId(null);
         setSearch('');
         return;
       }
     }
-    if (!subjectId) setSubjectId(courses[0]._id);
-  }, [courses, subjectId, embeddedSubjectId]);
+    setSubjectId((current) => courses.some((course) => course._id === current) ? current : courses[0]._id);
+  }, [courses, embeddedSubjectId]);
 
   const tree = useKnowledgeTree(subjectId, { includeArchived, examFocus: examFocusOnly || undefined });
   const results = useKnowledgeSearch(subjectId, q);
@@ -79,6 +80,26 @@ export default function StudentKnowledgeStructurePage({
   const nodes = useMemo(() => tree.data?.nodes ?? [], [tree.data]);
   const roots = useMemo(() => buildTree(nodes), [nodes]);
   const selected = allNodes.find((n) => n.id === selectedId) ?? null;
+  const graphNodes = useMemo<Concept[]>(() => {
+    const parents = new Map(allNodes.map((node) => [node.id, node]));
+    return allNodes.filter((node) => node.level === 'concept' && node.status === 'active').map((node) => {
+      const parent = node.parentNode ? parents.get(node.parentNode) : undefined;
+      return {
+        _id: node.id,
+        owner: userId ?? '',
+        name: node.name,
+        description: node.description,
+        status: node.status,
+        order: node.order,
+        examFocus: node.examFocus,
+        prerequisites: node.prerequisites,
+        parentConcept: parent ? { _id: parent.id, name: parent.name } : null,
+        createdAt: '',
+        updatedAt: '',
+      };
+    });
+  }, [allNodes, userId]);
+  const graphStates = useMemo(() => new Map<string, NodeState>(graphNodes.map(({ _id }) => [_id, 'available'])), [graphNodes]);
 
   const changeSubject = (id: string) => {
     setSubjectId(id);
@@ -160,6 +181,12 @@ export default function StudentKnowledgeStructurePage({
       {/* Toolbar card matching Ảnh 2 */}
       <div className="flex flex-col gap-3 rounded-card border border-border bg-card p-4 shadow-card">
         <div className="flex flex-wrap items-center gap-4">
+          {embedded && <Select value={subjectId} onValueChange={changeSubject}>
+            <SelectTrigger className="w-full sm:w-56" aria-label="Môn trong cấu trúc cá nhân"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              {courses.map((course) => <SelectItem key={course._id} value={course._id}>{subjectLabel(course)}</SelectItem>)}
+            </SelectContent>
+          </Select>}
           <label className="relative block w-full sm:w-72">
             <span className="sr-only">Tìm khái niệm</span>
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -175,6 +202,10 @@ export default function StudentKnowledgeStructurePage({
           </label>
         </div>
         <div className="flex flex-wrap gap-2">
+          <Button variant="outline" size="sm" aria-pressed={showGraph} onClick={() => setShowGraph((visible) => !visible)}>
+            <Network className="h-4 w-4" />
+            {showGraph ? 'Ẩn sơ đồ tiên quyết' : 'Sơ đồ tiên quyết của tôi'}
+          </Button>
           <Button variant="outline" size="sm" onClick={() => setTemplateOpen(true)}>
             <LayoutTemplate className="h-4 w-4" />
             Áp dụng cấu trúc mẫu
@@ -189,6 +220,19 @@ export default function StudentKnowledgeStructurePage({
           </Button>
         </div>
       </div>
+
+      {showGraph && <section aria-label="Sơ đồ quan hệ tiên quyết" className="rounded-card border border-border bg-card p-4">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-semibold">Quan hệ tiên quyết</h2>
+          <Button variant="outline" size="sm" disabled={!selected || selected.level !== 'concept' || selected.status !== 'active'}
+            onClick={() => setPrereqNode(selected)}>Sửa quan hệ cho khái niệm đang chọn</Button>
+        </div>
+        {graphNodes.length > 0 ? <div className="h-[440px]">
+          <KnowledgeTree nodes={graphNodes} states={graphStates} masteryByConcept={new Map()}
+            selectedId={selectedId} onSelect={(node) => setSelectedId(node._id)}
+            persistKey={`${userId}:personal:${subjectId}`} />
+        </div> : <p className="text-sm text-muted-foreground">Thêm khái niệm để xem quan hệ của môn học.</p>}
+      </section>}
 
       <div className="grid gap-4 lg:grid-cols-[340px_1fr]">
         <section aria-label="Cây kiến thức" className="rounded-card border border-border bg-card p-4 shadow-card">
@@ -252,10 +296,7 @@ export default function StudentKnowledgeStructurePage({
               onAddChild={setFormParent}
               onEdit={setEditing}
               onEditPrerequisites={setPrereqNode}
-              onShowGraph={() => {
-                const conceptId = tree.data?.subject.conceptId;
-                navigate(conceptId ? `${PATHS.student.knowledgeMap}?subject=${conceptId}` : PATHS.student.knowledgeMap);
-              }}
+              onShowGraph={() => setShowGraph(true)}
             />
           ) : (
             <p className="py-16 text-center text-sm text-muted-foreground">

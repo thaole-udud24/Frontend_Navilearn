@@ -23,6 +23,9 @@ export interface StudentDocument {
   sizeBytes: number;
   description?: string;
   tags: string[];
+  important?: boolean;
+  studentSubject?: string | null;
+  knowledgeNode?: { _id: string; name: string; level: 'chapter' | 'topic' | 'concept' } | string | null;
   status: 'active' | 'removed';
   /** Subject tag (BR-20) — nullable, populated to `{_id, name}` by the list/get endpoints. */
   concept?: { _id: string; name: string } | string | null;
@@ -43,12 +46,16 @@ export interface StudentDocumentFilters {
   documentRole?: DocumentRole;
   concept?: string;
   subjectId?: string;
+  studentSubject?: string;
   contentSearch?: string;
 }
 
 export interface UploadStudentDocumentInput {
   file: File;
   title: string;
+  studentSubject?: string;
+  knowledgeNode?: string;
+  important?: boolean;
   documentRole?: DocumentRole;
   description?: string;
   tags?: string[];
@@ -57,6 +64,9 @@ export interface UploadStudentDocumentInput {
 
 export interface UpdateStudentDocumentInput {
   title?: string;
+  studentSubject?: string;
+  knowledgeNode?: string | null;
+  important?: boolean;
   documentRole?: DocumentRole;
   description?: string;
   tags?: string[];

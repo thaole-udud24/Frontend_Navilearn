@@ -50,8 +50,6 @@ export function ClampLine({ text, lines = 2 }: { text: string; lines?: number })
   );
 }
 
-/** Single compact trigger for the actions column — a wide icon row per action pushed every table
- * too wide, so this collapses back to one handle; hovering (not clicking) reveals the full list. */
 /** Exported so a page with its own hand-rolled table (e.g. Account admin, which needs stats cards
  * driven by the same query and can't hand data-fetching over to DataTablePage) still gets the same
  * actions-menu look and behavior as every table that does use DataTablePage. */
@@ -65,15 +63,40 @@ export function ActionsMenu<T>({
   onDelete: (row: T) => void;
 }) {
   const [open, setOpen] = useState(false);
+  const pinned = useRef(false);
+  const closeTimer = useRef<number>();
+  useEffect(() => () => window.clearTimeout(closeTimer.current), []);
+
+  const updateOpen = (value: boolean) => {
+    window.clearTimeout(closeTimer.current);
+    pinned.current = value;
+    setOpen(value);
+  };
+
+  const scheduleClose = () => {
+    if (pinned.current) return;
+    window.clearTimeout(closeTimer.current);
+    closeTimer.current = window.setTimeout(() => setOpen(false), 200);
+  };
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover open={open} onOpenChange={updateOpen}>
       <PopoverTrigger asChild>
         <button
           type="button"
           aria-label="Thao tác"
-          onMouseEnter={() => setOpen(true)}
-          onMouseLeave={() => setOpen(false)}
+          onPointerEnter={(event) => {
+            if (event.pointerType !== 'mouse') return;
+            window.clearTimeout(closeTimer.current);
+            setOpen(true);
+          }}
+          onPointerLeave={scheduleClose}
+          onClick={(event) => {
+            if (open && !pinned.current && event.detail > 0) {
+              event.preventDefault();
+              updateOpen(true);
+            }
+          }}
           className="flex h-9 w-9 items-center justify-center rounded-control text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         >
           <Menu className="h-4 w-4" />
@@ -81,8 +104,11 @@ export function ActionsMenu<T>({
       </PopoverTrigger>
       <PopoverContent
         align="end"
-        onMouseEnter={() => setOpen(true)}
-        onMouseLeave={() => setOpen(false)}
+        onPointerEnter={() => window.clearTimeout(closeTimer.current)}
+        onPointerLeave={scheduleClose}
+        onOpenAutoFocus={(event) => {
+          if (!pinned.current) event.preventDefault();
+        }}
         className="tw-scope w-56 p-1"
       >
         {actions.map((action) => (
@@ -90,7 +116,7 @@ export function ActionsMenu<T>({
             key={action.key}
             type="button"
             onClick={() => {
-              setOpen(false);
+              updateOpen(false);
               action.key === 'delete' ? onDelete(row) : action.onSelect(row);
             }}
             className={cn(
@@ -531,11 +557,11 @@ export function DataTablePage<T>({
                       key={cell.id}
                       className={cn(
                         'whitespace-nowrap py-2 align-middle',
-                        cell.column.id === SELECT_COL && 'sticky left-0 z-10 bg-card group-hover:bg-muted/40',
-                        cell.column.id === INDEX_COL && 'sticky z-10 bg-card group-hover:bg-muted/40',
+                        cell.column.id === SELECT_COL && 'sticky left-0 z-10 bg-card group-hover:bg-muted/40 group-data-[state=selected]:bg-muted',
+                        cell.column.id === INDEX_COL && 'sticky z-10 bg-card group-hover:bg-muted/40 group-data-[state=selected]:bg-muted',
                         cell.column.id === ACTIONS_COL &&
                           cn(
-                            'sticky right-0 z-10 bg-card group-hover:bg-muted/40',
+                            'sticky right-0 z-10 bg-card group-hover:bg-muted/40 group-data-[state=selected]:bg-muted',
                             scrolledRight && 'shadow-[-6px_0_8px_-4px_rgba(15,40,90,0.15)]',
                           ),
                       )}

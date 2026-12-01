@@ -64,6 +64,10 @@ export type AiAssistKind =
 export interface AiAssistSource {
   concept?: string;
   label: string;
+  type?: 'personal' | 'shared';
+  documentId?: string;
+  ordinal?: number;
+  citationIndex?: number;
 }
 
 export interface AiAssistLog {
