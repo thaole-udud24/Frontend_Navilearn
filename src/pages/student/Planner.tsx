@@ -549,9 +549,6 @@ function GoalWizardDialog({
                   />
                 </div>
               )}
-              <p className="text-xs text-muted-foreground">
-                Lộ trình giúp bạn chuẩn bị; hệ thống không đảm bảo kết quả thi.
-              </p>
             </>
           )}
 
@@ -584,7 +581,7 @@ function GoalWizardDialog({
                     type="number"
                     min={10}
                     max={480}
-                    className="w-20"
+                    className="w-20 text-center"
                     value={minutesPerDay}
                     onChange={(e) => setMinutesPerDay(e.target.value)}
                   />
@@ -599,7 +596,7 @@ function GoalWizardDialog({
                       key={d}
                       type="button"
                       onClick={() => toggleRestDay(d)}
-                      className={`h-8 w-9 rounded-control border text-xs font-medium transition-colors ${
+                      className={`flex h-8 w-9 items-center justify-center rounded-control border text-xs font-medium transition-colors ${
                         restDays.includes(d)
                           ? 'border-primary bg-primary text-primary-foreground'
                           : 'border-border bg-card text-muted-foreground'
