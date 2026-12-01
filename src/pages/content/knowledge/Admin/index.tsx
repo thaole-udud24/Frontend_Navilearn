@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import type { ColumnDef } from '@tanstack/react-table';
@@ -34,6 +34,7 @@ import type { Concept, ConceptRef } from '@/services/knowledge/types';
 import { generateConceptDraft } from '@/services/ai-assist';
 import { CopyStructureDialog } from './components/CopyStructureDialog';
 import { ValidateStructureDialog } from './components/ValidateStructureDialog';
+import { StructureLibrary } from './components/StructureLibrary';
 import type { ConceptDraft } from '@/services/ai-assist/types';
 
 const refId = (r: ConceptRef | string | null | undefined) => (!r ? '' : typeof r === 'string' ? r : r._id);
@@ -75,14 +76,16 @@ function CreateConceptDialog({
   open,
   onClose,
   onSaved,
+  initialParent,
 }: {
   open: boolean;
   onClose: () => void;
   onSaved: () => void;
+  initialParent?: Concept;
 }) {
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
-  const [parentConcept, setParentConcept] = useState('');
+  const [parentConcept, setParentConcept] = useState(initialParent?._id ?? '');
   const [prerequisites, setPrerequisites] = useState<string[]>([]);
   const [related, setRelated] = useState<string[]>([]);
 
@@ -130,11 +133,11 @@ function CreateConceptDialog({
             />
           </FormField>
           <FormField label="Kiến thức cha" className="text-muted-foreground">
-            <ConceptSelect
+            {initialParent ? <div className="rounded-control border border-border px-3 py-2 text-sm">{initialParent.name}</div> : <ConceptSelect
               value={parentConcept}
               onChange={setParentConcept}
               placeholder="Không bắt buộc — để trống nếu đây là kiến thức gốc (môn học)"
-            />
+            />}
           </FormField>
           <FormField label="Kiến thức tiên quyết" className="text-muted-foreground">
             <ConceptListPicker ids={prerequisites} onChange={setPrerequisites} />
@@ -164,19 +167,23 @@ function EditConceptDialog({
   const [prerequisites, setPrerequisites] = useState<string[]>([]);
   const [related, setRelated] = useState<string[]>([]);
 
-  const load = async (c: Concept | null) => {
-    setName(c?.name ?? '');
-    setDescription(c?.description ?? '');
-    setParentConcept('');
-    setPrerequisites([]);
-    setRelated([]);
-    if (!c) return;
-    // The row from the table list doesn't carry prerequisites/related — fetch the full record.
-    const full = await getConcept(c._id);
-    setParentConcept(refId(full.parentConcept));
-    setPrerequisites((full.prerequisites ?? []).map(refId));
-    setRelated((full.related ?? []).map(refId));
-  };
+  const [loaded, setLoaded] = useState(false);
+  useEffect(() => {
+    if (!concept) return;
+    let cancelled = false;
+    void getConcept(concept._id).then((full) => {
+      if (cancelled) return;
+      setName(full.name);
+      setDescription(full.description ?? '');
+      setParentConcept(refId(full.parentConcept));
+      setPrerequisites((full.prerequisites ?? []).map(refId));
+      setRelated((full.related ?? []).map(refId));
+      setLoaded(true);
+    }).catch(() => {
+      if (!cancelled) toast.error('Không tải được dữ liệu hiện hành của kiến thức');
+    });
+    return () => { cancelled = true; };
+  }, [concept]);
 
   const submit = async () => {
     if (!concept) return;
@@ -203,10 +210,7 @@ function EditConceptDialog({
   return (
     <Dialog
       open={!!concept}
-      onOpenChange={(v) => {
-        if (v) void load(concept);
-        if (!v) onClose();
-      }}
+      onOpenChange={(v) => !v && onClose()}
     >
       <DialogContent size="md" className="tw-scope">
         <DialogHeader>
@@ -233,7 +237,7 @@ function EditConceptDialog({
             <ConceptListPicker ids={related} onChange={setRelated} />
           </FormField>
         </div>
-        <FormDialogFooter onCancel={onClose} submitLabel="Lưu lại" onSubmit={submit} />
+        <FormDialogFooter onCancel={onClose} submitLabel="Lưu lại" disabled={!loaded} onSubmit={submit} />
       </DialogContent>
     </Dialog>
   );
@@ -402,6 +406,8 @@ export default function AdminKnowledgeItemsPage() {
   const user = useAuthStore((s) => s.user);
   const [tableKey, setTableKey] = useState(0);
   const [createOpen, setCreateOpen] = useState(false);
+  const [libraryOpen, setLibraryOpen] = useState(false);
+  const [createParent, setCreateParent] = useState<Concept>();
   const [aiOpen, setAiOpen] = useState(false);
   const [editing, setEditing] = useState<Concept | null>(null);
   const [viewing, setViewing] = useState<Concept | null>(null);
@@ -487,11 +493,24 @@ export default function AdminKnowledgeItemsPage() {
         navigate(PATHS.login);
       }}
     >
-      <div className="mb-4 flex items-center justify-between">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-xl font-bold text-foreground">Kho tri thức</h1>
-        <AddButton onClick={() => setCreateOpen(true)}>Thêm mới</AddButton>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" onClick={() => setLibraryOpen((current) => !current)}>
+            {libraryOpen ? 'Danh sách kiến thức' : 'Thư viện cấu trúc mẫu'}
+          </Button>
+          {!libraryOpen && <AddButton onClick={() => setCreateOpen(true)}>Thêm mới</AddButton>}
+        </div>
       </div>
-      <DataTablePage<Concept>
+      {libraryOpen ? <StructureLibrary
+        revision={tableKey}
+        onCreate={(parent) => { setCreateParent(parent); setCreateOpen(true); }}
+        onEdit={setEditing}
+        onValidate={setValidating}
+        onCopy={setCopying}
+        onStatus={(root) => setTreeAction({ concept: root, mode: root.status === 'active' ? 'deactivate' : 'restore' })}
+        onReload={reload}
+      /> : <DataTablePage<Concept>
         key={tableKey}
         columns={columns}
         getRowId={(r) => r._id}
@@ -603,11 +622,12 @@ export default function AdminKnowledgeItemsPage() {
             onSelect: (row) => setDeleting(row),
           },
         ]}
-      />
+      />}
 
-      <CreateConceptDialog open={createOpen} onClose={() => setCreateOpen(false)} onSaved={reload} />
+      {createOpen && <CreateConceptDialog open initialParent={createParent}
+        onClose={() => { setCreateOpen(false); setCreateParent(undefined); }} onSaved={reload} />}
       <GenerateConceptAiDialog open={aiOpen} onClose={() => setAiOpen(false)} onSaved={reload} />
-      <EditConceptDialog concept={editing} onClose={() => setEditing(null)} onSaved={reload} />
+      {editing && <EditConceptDialog key={editing._id} concept={editing} onClose={() => setEditing(null)} onSaved={reload} />}
       <ViewConceptDialog concept={viewing} onClose={() => setViewing(null)} />
       <CopyStructureDialog concept={copying} onOpenChange={(open) => !open && setCopying(null)} onCopied={reload} />
       <ValidateStructureDialog concept={validating} onOpenChange={(open) => !open && setValidating(null)} />
