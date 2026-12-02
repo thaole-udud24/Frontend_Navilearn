@@ -7,6 +7,7 @@ import { Bot, Send } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { useSubjectStore } from '@/hooks/useSubjectStore';
 import { PATHS } from '@/routes/paths';
 import { askAi } from '@/services/ai-assist';
 
@@ -18,9 +19,10 @@ export function MascotWidget() {
   const [open, setOpen] = useState(false);
   const [question, setQuestion] = useState('');
   const [answer, setAnswer] = useState<string | null>(null);
+  const subjectId = useSubjectStore((state) => state.selectedSubjectId);
 
   const askMutation = useMutation({
-    mutationFn: () => askAi({ question }),
+    mutationFn: () => askAi({ question, subjectId: subjectId ?? undefined }),
     onSuccess: (res) => setAnswer(res.answer),
   });
 

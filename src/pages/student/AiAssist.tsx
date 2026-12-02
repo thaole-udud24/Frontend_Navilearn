@@ -36,7 +36,7 @@ import {
   removeAiAssistLog,
   reportAiAssistLog,
 } from '@/services/ai-assist';
-import type { AiAssistLog, AiAssistSource } from '@/services/ai-assist/types';
+import type { AiAssistLog, AiAssistSource, AskInput } from '@/services/ai-assist/types';
 
 type ChatMode = 'explain' | 'practice' | 'essay';
 
@@ -95,14 +95,14 @@ export default function AiAssistPage() {
   const pushMessage = (m: ChatMessage) => setMessages((prev) => [...prev, m]);
 
   const askMutation = useMutation({
-    mutationFn: (q: string) => askAi({ question: q, concept: effectiveConcept }),
-    onSuccess: (res) => {
+    mutationFn: ({ request }: { request: AskInput; subjectLabel: string }) => askAi(request),
+    onSuccess: (res, input) => {
       pushMessage({
         id: crypto.randomUUID(),
         role: 'ai',
         text: res.answer,
         sources: res.sources,
-        subjectLabel,
+        subjectLabel: input.subjectLabel,
       });
       refetchLogs();
     },
@@ -133,7 +133,14 @@ export default function AiAssistPage() {
     if (!q) return;
     setMode('explain');
     pushMessage({ id: crypto.randomUUID(), role: 'user', text: q });
-    askMutation.mutate(q);
+    askMutation.mutate({
+      request: {
+        question: q,
+        concept: concept.trim() || undefined,
+        subjectId: selectedSubjectId ?? undefined,
+      },
+      subjectLabel,
+    });
     if (!textOverride) setComposer('');
   };
 

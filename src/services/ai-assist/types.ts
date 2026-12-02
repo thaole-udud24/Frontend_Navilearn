@@ -94,6 +94,7 @@ export interface AiAssistFilters {
 export interface AskInput {
   question: string;
   concept?: string;
+  subjectId?: string;
   assessmentItemId?: string;
   questionId?: string;
 }
