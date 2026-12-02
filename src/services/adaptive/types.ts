@@ -33,7 +33,15 @@ export interface ReplanCheckResult {
   missedCount: number;
 }
 
+// Set when the unfinished sessions do not fit goal.minutesPerDay before the deadline (v2.1 6.3.4).
+// Nothing is dropped or pushed past the deadline; the student decides.
+export interface ReplanShortfall {
+  missingMinutes: number;
+  suggestedMinutesPerDay: number | null;
+}
+
 export interface ReplanResult {
   plan: Record<string, unknown>;
   reason: string;
+  shortfall: ReplanShortfall | null;
 }
