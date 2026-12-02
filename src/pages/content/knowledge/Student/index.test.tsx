@@ -44,6 +44,7 @@ const api = vi.hoisted(() => ({
   getKnowledgeTree: vi.fn(),
   searchKnowledgeNodes: vi.fn(),
   createKnowledgeNode: vi.fn(),
+  updateKnowledgeNode: vi.fn(),
   listConceptNotes: vi.fn(),
   listStudentSubjects: vi.fn(),
 }));
@@ -56,6 +57,7 @@ vi.mock('@/services/knowledge', async () => {
     getKnowledgeTree: api.getKnowledgeTree,
     searchKnowledgeNodes: api.searchKnowledgeNodes,
     createKnowledgeNode: api.createKnowledgeNode,
+    updateKnowledgeNode: api.updateKnowledgeNode,
     listConceptNotes: api.listConceptNotes,
   };
 });
@@ -119,6 +121,40 @@ describe('StudentKnowledgeStructurePage', () => {
     expect(within(tree).getByText('Giới hạn một phía')).toBeTruthy();
     fireEvent.click(within(tree).getAllByRole('button', { name: 'Thu gọn' })[0]);
     expect(within(tree).queryByText('Giới hạn một phía')).toBeNull();
+  });
+
+  it('sends the exam-focus and archived filters when searching for nodes', async () => {
+    renderPage();
+    await screen.findByRole('tree');
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Chỉ trọng tâm kỳ thi' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Hiện nút đã ngừng' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Tìm khái niệm' }), { target: { value: 'Giới hạn' } });
+
+    await waitFor(() => expect(api.searchKnowledgeNodes).toHaveBeenCalledWith('course-1', 'Giới hạn', {
+      examFocus: true,
+      includeArchived: true,
+    }));
+  });
+
+  it('lets the student remove archived prerequisites before saving a new one', async () => {
+    const archived = { ...NODES[2], status: 'archived' as const };
+    const candidate = node('k3', 'Đạo hàm', { parentNode: 't1' });
+    api.getKnowledgeTree.mockResolvedValue({
+      subject: { id: 'course-1', title: 'Giải tích 1', conceptId: null },
+      nodes: [...NODES.slice(0, 2), archived, NODES[3], candidate],
+    });
+    api.updateKnowledgeNode.mockResolvedValue({ ...NODES[3], prerequisites: ['k3'] });
+    renderPage();
+    fireEvent.click(within(await screen.findByRole('tree')).getByText('Liên tục'));
+    fireEvent.click(within(await screen.findByLabelText('Chi tiết')).getByRole('button', { name: 'Thiết lập' }));
+
+    const dialog = within(await screen.findByRole('dialog'));
+    expect((dialog.getByRole('button', { name: 'Lưu (1)' }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(dialog.getByRole('button', { name: 'Bỏ tiên quyết Giới hạn một phía' }));
+    fireEvent.click(dialog.getByRole('checkbox', { name: /Đạo hàm/ }));
+    fireEvent.click(dialog.getByRole('button', { name: 'Lưu (1)' }));
+
+    await waitFor(() => expect(api.updateKnowledgeNode).toHaveBeenCalledWith('k2', { prerequisites: ['k3'] }));
   });
 
   it('creates a new chapter from the "Thêm chương" dialog', async () => {

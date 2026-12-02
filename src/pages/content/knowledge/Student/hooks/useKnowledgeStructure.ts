@@ -39,10 +39,10 @@ export function useKnowledgeTree(subjectId: string, filters: TreeFilters) {
   });
 }
 
-export function useKnowledgeSearch(subjectId: string, q: string) {
+export function useKnowledgeSearch(subjectId: string, q: string, filters: TreeFilters) {
   return useQuery({
-    queryKey: myKnowledgeKeys.search(subjectId, q),
-    queryFn: () => searchKnowledgeNodes(subjectId, q),
+    queryKey: myKnowledgeKeys.search(subjectId, q, { ...filters }),
+    queryFn: () => searchKnowledgeNodes(subjectId, q, filters),
     enabled: !!subjectId && q.length > 0,
   });
 }

@@ -20,12 +20,14 @@ export function ConceptSelect({
   value,
   onChange,
   parentConcept,
+  includeArchived,
   placeholder = 'Chọn khái niệm…',
   disabled,
 }: {
   value: string;
   onChange: (id: string) => void;
   parentConcept?: string | null;
+  includeArchived?: boolean;
   placeholder?: string;
   disabled?: boolean;
 }) {
@@ -51,13 +53,13 @@ export function ConceptSelect({
     debounceRef.current = setTimeout(() => {
       listConcepts({
         limit: 50,
-        status: 'active',
+        status: includeArchived ? undefined : 'active',
         q: query.trim() || undefined,
         parentConcept: parentConcept === undefined ? undefined : parentConcept === null ? 'null' : parentConcept,
       }).then((res) => setResults(res.data));
     }, 200);
     return () => clearTimeout(debounceRef.current);
-  }, [open, query, parentConcept]);
+  }, [includeArchived, open, query, parentConcept]);
 
   return (
     <Popover
@@ -117,7 +119,7 @@ export function ConceptSelect({
               className="flex w-full items-center gap-2 rounded-control px-2 py-1.5 text-left text-sm hover:bg-muted"
             >
               <Check className={cn('h-4 w-4 shrink-0', value === c._id ? 'opacity-100' : 'opacity-0')} />
-              <span className="truncate">{c.name}</span>
+              <span className="truncate">{c.name}{c.status === 'archived' && ' (Đã ngừng)'}</span>
             </button>
           ))}
           {results.length === 0 && (

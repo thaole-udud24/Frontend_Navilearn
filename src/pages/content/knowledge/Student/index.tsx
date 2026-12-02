@@ -70,8 +70,9 @@ export default function StudentKnowledgeStructurePage({
     setSubjectId((current) => courses.some((course) => course._id === current) ? current : courses[0]._id);
   }, [courses, embeddedSubjectId]);
 
-  const tree = useKnowledgeTree(subjectId, { includeArchived, examFocus: examFocusOnly || undefined });
-  const results = useKnowledgeSearch(subjectId, q);
+  const filters = { includeArchived, examFocus: examFocusOnly || undefined };
+  const tree = useKnowledgeTree(subjectId, filters);
+  const results = useKnowledgeSearch(subjectId, q, filters);
   const actions = useStructureActions(subjectId);
 
   // The prerequisite picker needs every node, regardless of the tree filters.
@@ -190,7 +191,7 @@ export default function StudentKnowledgeStructurePage({
           <label className="relative block w-full sm:w-72">
             <span className="sr-only">Tìm khái niệm</span>
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input className="pl-9" value={search} placeholder="Tìm khái niệm.." onChange={(e) => setSearch(e.target.value)} />
+            <Input className="pl-9" value={search} placeholder="Tìm khái niệm.." maxLength={100} onChange={(e) => setSearch(e.target.value)} />
           </label>
           <label className="flex cursor-pointer items-center gap-2 text-sm text-foreground">
             <Checkbox checked={examFocusOnly} onCheckedChange={(c) => setExamFocusOnly(c === true)} />
@@ -264,6 +265,12 @@ export default function StudentKnowledgeStructurePage({
           {searching ? (
             <ul className="flex flex-col gap-1">
               {results.isLoading && <li className="text-sm text-muted-foreground">Đang tìm…</li>}
+              {results.isError && (
+                <li className="flex flex-wrap items-center gap-2 text-sm text-danger">
+                  Không tìm được khái niệm.
+                  <Button variant="outline" size="sm" onClick={() => void results.refetch()}>Thử lại</Button>
+                </li>
+              )}
               {results.isSuccess && results.data.length === 0 && (
                 <li className="py-6 text-center text-sm text-muted-foreground">Không tìm thấy khái niệm phù hợp.</li>
               )}

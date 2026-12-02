@@ -164,7 +164,7 @@ export function StructureLibrary({ revision, onCreate, onEdit, onValidate, onCop
 
   return <div className="space-y-4 rounded-card border border-border bg-card p-4">
     <div className="max-w-sm">
-      <ConceptSelect value={subject} onChange={setSubject} parentConcept={null} placeholder="Chọn môn dùng chung" />
+      <ConceptSelect value={subject} onChange={setSubject} parentConcept={null} includeArchived placeholder="Chọn môn dùng chung" />
     </div>
     {structure.isLoading && <p role="status">Đang tải cây kiến thức…</p>}
     {structure.isError && <p role="alert" className="text-danger">Không tải được cấu trúc đã chọn.</p>}
