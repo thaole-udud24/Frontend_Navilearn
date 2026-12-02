@@ -7,6 +7,7 @@ import {
   CheckCheck,
   ChevronDown,
   Flame,
+  Home,
   KeyRound,
   LogOut,
   Menu,
@@ -251,6 +252,9 @@ function AvatarMenu({
         )}
         <DropdownMenuItem onSelect={() => navigate(passwordPath)}>
           <KeyRound className="h-4 w-4" /> Đổi mật khẩu
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => navigate('/')}>
+          <Home className="h-4 w-4" /> Về trang chủ
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem className="text-danger focus:text-danger" onSelect={handleLogout}>
