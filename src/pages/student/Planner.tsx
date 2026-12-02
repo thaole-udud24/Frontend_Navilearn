@@ -39,7 +39,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { ConceptSelect } from '@/components/ConceptSelect';
 import { generateStudyPlan } from '@/services/ai-assist';
-import { checkReplan, replan } from '@/services/adaptive';
+import { checkReplan, replan, type ReplanShortfall } from '@/services/adaptive';
 import { applyPlanTemplate, listPlanTemplates } from '@/services/plan-template';
 import { planTemplateKeys } from '@/services/plan-template/queryKeys';
 import {
@@ -1396,6 +1396,7 @@ export default function PlannerPage() {
   const [quizSessionId, setQuizSessionId] = useState<string | null>(null);
   const [treePlan, setTreePlan] = useState<Plan | null>(null);
   const [selectedGoalId, setSelectedGoalId] = useState<string | null>(null);
+  const [shortfall, setShortfall] = useState<ReplanShortfall | null>(null);
   const [wizardTrigger, setWizardTrigger] = useState(false);
   // Arriving from "Khoá học của tôi" with ?concept=<id> opens the goal form pre-filled for that
   // subject instead of landing on a blank Lộ trình & kế hoạch page.
@@ -1440,8 +1441,13 @@ export default function PlannerPage() {
   });
 
   const replanMutation = useMutation({
-    mutationFn: () => replan(activePlan!._id),
-    onSuccess: ({ reason }) => {
+    // With `minutesPerDay`: the student chose "increase daily time", so raise the goal first, then re-plan.
+    mutationFn: async (minutesPerDay: number | void) => {
+      if (minutesPerDay && activePlan?.goal) await updateGoal(activePlan.goal, { minutesPerDay });
+      return replan(activePlan!._id);
+    },
+    onSuccess: ({ reason, shortfall: missing }) => {
+      setShortfall(missing);
       toast.success(`Đã đề xuất xếp lại lịch — ${reason}`);
       invalidatePlans();
     },
@@ -1452,6 +1458,7 @@ export default function PlannerPage() {
     mutationFn: (id: string) => confirmPlan(id),
     onSuccess: () => {
       toast.success('Đã xác nhận kế hoạch mới');
+      setShortfall(null);
       invalidatePlans();
     },
     onError: (err) => toast.error((err as ApiError).message || 'Xác nhận kế hoạch thất bại'),
@@ -1461,6 +1468,7 @@ export default function PlannerPage() {
     mutationFn: (id: string) => removePlan(id),
     onSuccess: () => {
       toast.success('Đã hủy đề xuất');
+      setShortfall(null);
       invalidatePlans();
     },
     onError: (err) => toast.error((err as ApiError).message || 'Hủy đề xuất thất bại'),
@@ -1667,6 +1675,29 @@ export default function PlannerPage() {
             {proposedPlans.length > 0 && (
               <div className="flex flex-col gap-3 rounded-card border border-warning/30 bg-warning/5 p-4">
                 <h3 className="font-semibold text-foreground">Đề xuất kế hoạch mới cần xác nhận</h3>
+                {/* Only "increase daily time" is offered: narrowing scope needs a priority tier per session and
+                    extending days needs an exam date separate from the deadline; neither exists yet. */}
+                {shortfall && (
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-control border border-warning/40 bg-card p-3">
+                    <p className="text-sm text-foreground">
+                      Quỹ thời gian chưa đủ: các buổi chưa học vượt {shortfall.missingMinutes} phút so với số phút ôn mỗi
+                      ngày của bạn. Đề xuất vẫn giữ đủ nội dung và hạn ôn — hệ thống không tự cắt nội dung hay kéo dài
+                      thời gian. Bạn có thể tăng thời gian học mỗi ngày rồi xếp lại, hoặc giữ đề xuất này.
+                    </p>
+                    {shortfall.suggestedMinutesPerDay && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="shrink-0"
+                        disabled={replanMutation.isPending}
+                        onClick={() => replanMutation.mutate(shortfall.suggestedMinutesPerDay!)}
+                      >
+                        Tăng lên {shortfall.suggestedMinutesPerDay} phút/ngày và xếp lại
+                      </Button>
+                    )}
+                  </div>
+                )}                
                 {proposedPlans.map((p) => {
                   // Plan↔Goal link (direct FK) — replaces the old heuristic of matching a session's
                   // concept against a goal's own concept, which broke whenever a student had 2+
