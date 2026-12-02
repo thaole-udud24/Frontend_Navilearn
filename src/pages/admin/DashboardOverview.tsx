@@ -132,7 +132,7 @@ export function DashboardOverview({ days, onDaysChange, onRefresh }: {
           {[7, 30, 90].map((period) => <option value={period} key={period}>{period} ngày</option>)}
         </select>
       </label>
-      <Button variant="outline" size="sm" onClick={() => { onRefresh(); void query.refetch(); }}
+      <Button variant="outline" size="sm" onClick={() => { onRefresh(); void client.invalidateQueries({ queryKey: ['admin-insights'] }); }}
         disabled={query.isFetching}>Làm mới</Button>
       <Button variant="outline" size="sm" onClick={exportOverview} disabled={!data}>Xuất tổng quan CSV</Button>
       <Button variant="ghost" size="sm" asChild><Link to={PATHS.admin.reportItems}>Xem báo cáo chi tiết</Link></Button>
