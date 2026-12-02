@@ -25,7 +25,7 @@ import { useAuthStore } from '@/hooks/useAuth';
 import { PATHS } from '@/routes/paths';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { FormDialogFooter, FormDialogTitle, FormField } from '@/components/DialogForm';
 import { DataTablePage } from '@/components/DataTablePage';
 import type { RowAction } from '@/components/DataTablePage/types';
@@ -331,13 +331,13 @@ export default function AdminAccountPage() {
       </div>
 
       <Dialog open={formOpen} onOpenChange={setFormOpen}>
-        <DialogContent>
+        <DialogContent className="flex max-h-[90dvh] flex-col">
           <DialogHeader>
             <FormDialogTitle icon={editing ? Pencil : Plus}>
               {editing ? 'Chỉnh sửa Tài khoản' : 'Thêm mới Tài khoản'}
             </FormDialogTitle>
           </DialogHeader>
-          <div className="grid gap-4">
+          <DialogBody className="space-y-4">
             <FormField label="Họ tên" required>
               <Input
                 value={form.fullName}
@@ -374,7 +374,7 @@ export default function AdminAccountPage() {
                 />
               </FormField>
             )}
-          </div>
+          </DialogBody>
           <FormDialogFooter
             onCancel={() => setFormOpen(false)}
             submitLabel={editing ? 'Lưu lại' : 'Thêm mới'}
