@@ -16,6 +16,7 @@ export class ApiError extends Error {
 
 /** Normalizes any thrown error (axios or otherwise) into an ApiError for uniform handling. */
 export function toApiError(error: unknown): ApiError {
+  if (error instanceof ApiError) return error;
   if (axios.isAxiosError(error)) {
     const body = error.response?.data as ApiErrorBody | undefined;
     return new ApiError(

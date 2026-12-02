@@ -6,6 +6,7 @@ export interface User {
   fullName: string;
   role: Role;
   avatarUrl?: string | null;
+  googleLinked?: boolean;
 }
 
 export interface AuthTokens {
@@ -16,6 +17,11 @@ export interface AuthTokens {
 export interface LoginPayload {
   email: string;
   password: string;
+}
+
+export interface GoogleAuthPayload {
+  credential: string;
+  nonceVerifier: string;
 }
 
 // No `role` field: the backend always defaults new accounts to student (account.auth.model.js).

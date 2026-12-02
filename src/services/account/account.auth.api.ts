@@ -2,6 +2,7 @@ import { request } from '@/utils/request';
 import { ENDPOINTS } from '@/services/endpoints';
 import type { ApiSuccess } from '@/types/api.d';
 import type {
+  GoogleAuthPayload,
   LoginPayload,
   LoginResponse,
   OtpPurpose,
@@ -15,6 +16,16 @@ import type {
 
 export async function login(payload: LoginPayload): Promise<LoginResponse> {
   const { data } = await request.post<ApiSuccess<LoginResponse>>(ENDPOINTS.auth.login, payload);
+  return data.data;
+}
+
+export async function loginWithGoogle(payload: GoogleAuthPayload, signal: AbortSignal): Promise<LoginResponse> {
+  const { data } = await request.post<ApiSuccess<LoginResponse>>(ENDPOINTS.auth.google, payload, { signal });
+  return data.data;
+}
+
+export async function linkGoogleAccount(payload: GoogleAuthPayload, signal: AbortSignal): Promise<User> {
+  const { data } = await request.post<ApiSuccess<User>>(ENDPOINTS.auth.linkGoogle, payload, { signal });
   return data.data;
 }
 

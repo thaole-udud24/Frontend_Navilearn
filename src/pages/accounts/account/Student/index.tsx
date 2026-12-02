@@ -1,20 +1,19 @@
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation } from '@tanstack/react-query';
 import { AppShell } from '@/layouts/AppShell';
 import { studentMenu } from '@/config/menu.student';
 import { useAuthStore } from '@/hooks/useAuth';
 import { PATHS } from '@/routes/paths';
 import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import {
-  deleteMyAccount,
-  listSessions,
-  revokeOtherSessions,
-  revokeSession,
-} from '@/services/account/account.profile.api';
-import { accountKeys } from '@/services/account/queryKeys';
+import { deleteMyAccount } from '@/services/account/account.profile.api';
+import { toApiError } from '@/services/apiError';
 import { PasswordSection } from '../components/PasswordSection';
 import { ProfileSection } from '../components/ProfileSection';
+import { SessionsSection } from '../components/SessionsSection';
 import { StudyReminderSection } from '../components/StudyReminderSection';
 
 const SECTION = 'rounded-card border border-border bg-card p-5 shadow-card';
@@ -24,12 +23,18 @@ export default function StudentAccountPage() {
   const navigate = useNavigate();
   const authUser = useAuthStore((s) => s.user);
   const logout = useAuthStore((s) => s.logout);
-  const sessionsQuery = useQuery({ queryKey: accountKeys.sessions, queryFn: listSessions });
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [password, setPassword] = useState('');
 
   const signOut = () => {
     logout();
     navigate(PATHS.login);
   };
+
+  const deleteAccount = useMutation({
+    mutationFn: deleteMyAccount,
+    onSuccess: signOut,
+  });
 
   return (
     <AppShell
@@ -63,71 +68,63 @@ export default function StudentAccountPage() {
           <h2 className="mb-4 text-lg font-semibold">Đổi mật khẩu</h2>
           <PasswordSection />
         </section>
-        <section className={SECTION}>
-          <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-lg font-semibold">Phiên đăng nhập</h2>
-            <Button
-              variant="outline"
-              onClick={async () => {
-                await revokeOtherSessions();
-                sessionsQuery.refetch();
-              }}
-            >
-              Đăng xuất phiên khác
-            </Button>
-          </div>
-          {!sessionsQuery.data?.length && !sessionsQuery.isLoading && (
-            <p className="text-sm text-muted-foreground">Không có phiên đăng nhập nào.</p>
-          )}
-          <div className="flex flex-col gap-2">
-            {sessionsQuery.data?.map((session) => (
-              <div
-                key={session.id}
-                className="flex items-center justify-between rounded-control border border-border p-3 text-sm"
-              >
-                <div>
-                  <p className="font-medium">
-                    {session.userAgent || 'Thiết bị không xác định'} {session.current && '(hiện tại)'}
-                  </p>
-                  <p className="text-muted-foreground">{session.ip}</p>
-                </div>
-                {!session.current && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={async () => {
-                      await revokeSession(session.id);
-                      sessionsQuery.refetch();
-                    }}
-                  >
-                    Thu hồi
-                  </Button>
-                )}
-              </div>
-            ))}
-          </div>
-        </section>
+        <div className={SECTION}>
+          <SessionsSection />
+        </div>
         <section className="rounded-card border border-danger/30 bg-card p-5">
           <h2 className="font-semibold text-danger">Xóa tài khoản vĩnh viễn</h2>
           <p className="my-3 text-sm text-muted-foreground">
             Toàn bộ dữ liệu liên quan sẽ bị xóa và không thể khôi phục. Hãy xuất dữ liệu cần giữ trước khi
             tiếp tục.
           </p>
-          <Button
-            variant="destructive"
-            onClick={async () => {
-              const password = window.prompt('Nhập lại mật khẩu để xác nhận xóa tài khoản');
-              if (!password || !window.confirm('Bạn chắc chắn muốn xóa vĩnh viễn tài khoản?')) return;
-              await deleteMyAccount(password);
-              signOut();
-            }}
-          >
+          <Button variant="destructive" onClick={() => setDeleteOpen(true)}>
             Xóa tài khoản
           </Button>
         </section>
         </TabsContent>
       </Tabs>
       </div>
+      <Dialog open={deleteOpen} onOpenChange={(open) => {
+        if (deleteAccount.isPending) return;
+        setDeleteOpen(open);
+        if (!open) {
+          setPassword('');
+          deleteAccount.reset();
+        }
+      }}>
+        <DialogContent size="sm" expandable={false} className="tw-scope overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Xóa tài khoản vĩnh viễn?</DialogTitle>
+            <DialogDescription>Nhập lại mật khẩu để xác nhận. Dữ liệu liên quan sẽ bị xóa vĩnh viễn.</DialogDescription>
+          </DialogHeader>
+          <form className="space-y-4" onSubmit={(event) => {
+            event.preventDefault();
+            if (password && !deleteAccount.isPending) deleteAccount.mutate(password);
+          }}>
+            <label className="block text-sm">
+              Mật khẩu hiện tại
+              <Input
+                className="mt-1"
+                type="password"
+                autoComplete="current-password"
+                onChange={(event) => setPassword(event.target.value)}
+                value={password}
+              />
+            </label>
+            {deleteAccount.isError && <p role="alert" className="text-sm text-danger">{toApiError(deleteAccount.error).message}</p>}
+            <DialogFooter>
+              <Button type="button" variant="outline" disabled={deleteAccount.isPending} onClick={() => {
+                setDeleteOpen(false);
+                setPassword('');
+                deleteAccount.reset();
+              }}>Hủy</Button>
+              <Button type="submit" variant="destructive" disabled={!password || deleteAccount.isPending}>
+                {deleteAccount.isPending ? 'Đang xóa…' : 'Xóa vĩnh viễn'}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </AppShell>
   );
 }

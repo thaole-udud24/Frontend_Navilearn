@@ -3,10 +3,14 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Camera, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 
+import { GoogleSignInButton } from '@/components/GoogleSignInButton';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useAuthStore } from '@/hooks/useAuth';
+import { googleClientId } from '@/lib/googleIdentity';
+import { linkGoogleAccount } from '@/services/account/account.auth.api';
+import type { GoogleAuthPayload } from '@/services/account/account.auth.types';
 import { getProfile, updateProfile, uploadAvatar } from '@/services/account/account.profile.api';
 import { accountKeys } from '@/services/account/queryKeys';
 import { toApiError } from '@/services/apiError';
@@ -35,6 +39,7 @@ interface ProfileSectionProps {
 export function ProfileSection({ variant }: ProfileSectionProps) {
   const queryClient = useQueryClient();
   const setUser = useAuthStore((s) => s.setUser);
+  const googleLinked = useAuthStore((s) => s.user?.googleLinked);
   const fileInput = useRef<HTMLInputElement>(null);
   const isStudent = variant === 'student';
 
@@ -48,35 +53,43 @@ export function ProfileSection({ variant }: ProfileSectionProps) {
 
   const profileQuery = useQuery({ queryKey: accountKeys.profile, queryFn: getProfile });
   const profile = profileQuery.data;
+  const {
+    id: profileId,
+    fullName: savedName = '',
+    learningGoal: savedGoal = '',
+    locale: savedLocale = 'vi',
+    timezone: savedTimezone = 'Asia/Ho_Chi_Minh',
+    availability: savedAvailability,
+    avatarUrl: savedAvatarUrl,
+    googleLinked: savedGoogleLinked,
+  } = profile ?? {};
 
   useEffect(() => {
-    if (!profile) return;
-    setFullName(profile.fullName);
-    setLearningGoal(profile.learningGoal);
-    setLocale(profile.locale);
-    setTimezone(profile.timezone);
-    setAvailability(profile.availability);
+    if (!profileId || !savedAvailability) return;
+    setFullName(savedName);
+    setLearningGoal(savedGoal);
+    setLocale(savedLocale);
+    setTimezone(savedTimezone);
+    setAvailability(savedAvailability);
+  }, [profileId, savedAvailability, savedGoal, savedLocale, savedName, savedTimezone]);
+
+  useEffect(() => {
+    if (!profileId) return;
     const current = useAuthStore.getState().user;
-    if (current && (current.avatarUrl !== profile.avatarUrl || current.fullName !== profile.fullName)) {
-      setUser({ ...current, fullName: profile.fullName, avatarUrl: profile.avatarUrl });
+    if (current?.id === profileId && (
+      current.avatarUrl !== savedAvatarUrl || current.fullName !== savedName
+      || current.googleLinked !== savedGoogleLinked
+    )) {
+      setUser({ ...current, fullName: savedName, avatarUrl: savedAvatarUrl, googleLinked: savedGoogleLinked });
     }
-  }, [profile, setUser]);
+  }, [profileId, savedAvatarUrl, savedGoogleLinked, savedName, setUser]);
 
   // Keep the header & sidebar (name + avatar) in step with what was just saved or loaded.
   const syncAuthUser = (next: Profile) => {
-    queryClient.setQueryData(accountKeys.profile, next);
     const current = useAuthStore.getState().user;
-    if (current) {
-      setUser({ ...current, fullName: next.fullName, avatarUrl: next.avatarUrl });
-    } else {
-      setUser({
-        id: next.id,
-        email: next.email,
-        fullName: next.fullName,
-        role: variant,
-        avatarUrl: next.avatarUrl,
-      });
-    }
+    if (current?.id !== next.id) return;
+    queryClient.setQueryData(accountKeys.profile, next);
+    setUser({ ...current, fullName: next.fullName, avatarUrl: next.avatarUrl, googleLinked: next.googleLinked });
   };
 
   const saveMutation = useMutation({
@@ -109,6 +122,17 @@ export function ProfileSection({ variant }: ProfileSectionProps) {
     avatarMutation.mutate(file);
   };
 
+  async function handleGoogleLink(payload: GoogleAuthPayload, signal: AbortSignal) {
+    const user = await linkGoogleAccount(payload, signal);
+    const current = useAuthStore.getState().user;
+    if (signal.aborted || current?.id !== user.id) return;
+    setUser({ ...current, googleLinked: user.googleLinked });
+    queryClient.setQueryData<Profile>(accountKeys.profile, (cached) =>
+      cached?.id === user.id ? { ...cached, googleLinked: user.googleLinked } : cached,
+    );
+    toast.success('Đã liên kết tài khoản Google');
+  }
+
   if (profileQuery.isLoading) return <p className="text-sm text-muted-foreground">Đang tải hồ sơ…</p>;
   if (profileQuery.isError || !profile) {
     return (
@@ -123,6 +147,7 @@ export function ProfileSection({ variant }: ProfileSectionProps) {
 
   const avatar = assetUrl(profile.avatarUrl);
   const canSave = fullName.trim().length > 0 && !saveMutation.isPending;
+  const isGoogleLinked = profile.googleLinked ?? googleLinked;
 
   return (
     <div className="flex flex-col gap-6">
@@ -253,6 +278,20 @@ export function ProfileSection({ variant }: ProfileSectionProps) {
           Lưu hồ sơ
         </Button>
       </div>
+
+      {(googleClientId || isGoogleLinked) && (
+        <section className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
+          <div className="space-y-1">
+            <h3 className="text-sm font-semibold">Liên kết tài khoản Google</h3>
+            <p className="text-sm text-muted-foreground">
+              {isGoogleLinked
+                ? 'Tài khoản Google đã được liên kết.'
+                : 'Chọn tài khoản Google có cùng email để bật đăng nhập bằng Google.'}
+            </p>
+          </div>
+          {!isGoogleLinked && <GoogleSignInButton intent="link" onCredential={handleGoogleLink} />}
+        </section>
+      )}
     </div>
   );
 }

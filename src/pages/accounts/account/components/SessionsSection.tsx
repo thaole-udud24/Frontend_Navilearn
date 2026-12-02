@@ -39,6 +39,7 @@ export function SessionsSection() {
                 {session.current ? 'Phiên hiện tại · ' : ''}
                 {new Date(session.lastUsedAt).toLocaleString('vi-VN')}
               </p>
+              {session.ip && <p className="text-sm text-muted-foreground">{session.ip}</p>}
             </div>
             {!session.current && (
               <Button type="button" variant="outline" disabled={revoke.isPending} onClick={() => setSelected(session)}>

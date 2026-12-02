@@ -5,6 +5,8 @@ export const ENDPOINTS = {
     verifyEmail: '/auth/verify-email',
     resendOtp: '/auth/resend-otp',
     login: '/auth/login',
+    google: '/auth/google',
+    linkGoogle: '/auth/google/link',
     refresh: '/auth/refresh',
     logout: '/auth/logout',
     forgotPassword: '/auth/forgot-password',
