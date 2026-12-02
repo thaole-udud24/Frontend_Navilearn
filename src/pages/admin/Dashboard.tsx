@@ -22,7 +22,6 @@ import { StatusBadge } from '@/components/StatusBadge';
 import { DataTablePage } from '@/components/DataTablePage';
 import { listUsers } from '@/services/account';
 import type { AdminUser } from '@/services/account/account.admin.types';
-import { listIssueReports } from '@/services/question-bank';
 import { getVolumeReport, getTopMissedQuestions } from '@/services/admin-insights';
 import { ActiveUsersCard } from './ActiveUsersCard';
 import { DashboardOverview } from './DashboardOverview';
@@ -74,7 +73,6 @@ export default function AdminDashboard() {
 
   // Real aggregates only, reusing the exact services other admin screens already use — no mock
   // data generator (see the removed src/mocks/dashboardMocks.ts).
-  const [openIssueReports, setOpenIssueReports] = useState<number | null>(null);
   const [volume, setVolume] = useState<VolumeReport | null>(null);
   const [topMissed, setTopMissed] = useState<TopMissedQuestion[]>([]);
   const [recentAi, setRecentAi] = useState<AiAssistOverviewRecentItem[]>([]);
@@ -82,13 +80,11 @@ export default function AdminDashboard() {
   useEffect(() => {
     let active = true;
     void Promise.allSettled([
-      listIssueReports({ status: 'open', page: 1, limit: 1 }),
       getVolumeReport(days),
       getTopMissedQuestions(5),
       getAiAssistAdminOverview(),
-    ]).then(([issues, volumeResult, missed, ai]) => {
+    ]).then(([volumeResult, missed, ai]) => {
       if (!active) return;
-      if (issues.status === 'fulfilled') setOpenIssueReports(issues.value.meta?.total ?? 0);
       setVolume(volumeResult.status === 'fulfilled' ? volumeResult.value : null);
       if (missed.status === 'fulfilled') setTopMissed(missed.value);
       if (ai.status === 'fulfilled') setRecentAi(ai.value.aiRequests.recent);
@@ -151,7 +147,6 @@ export default function AdminDashboard() {
       userName={username}
       roleLabel="Quản trị viên"
       compactHeader
-      notificationCount={openIssueReports ?? 0}
       area="admin"
     >
       <div className="flex flex-col gap-6">

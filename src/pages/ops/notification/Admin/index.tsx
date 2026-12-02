@@ -105,7 +105,7 @@ export default function AdminNotificationItemsPage() {
     >
       <h1 className="mb-4 text-xl font-bold text-foreground">Thông báo</h1>
 
-      <div className="mb-6 grid gap-4 rounded-card border border-border bg-card p-4 shadow-card lg:grid-cols-2">
+      <div className="mb-6 grid gap-4 rounded-card border border-border bg-card p-4 shadow-card grid-cols-1 lg:grid-cols-2">
         <div className="flex flex-col gap-3">
           <span className="text-sm font-bold text-foreground">Soạn thông báo</span>
           <label className="flex flex-col gap-1">
