@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   AnimatePresence,
   motion,
@@ -8,7 +8,7 @@ import {
   useSpring,
   useTransform,
 } from 'framer-motion';
-import { GraduationCap, Moon, Sun } from 'lucide-react';
+import { ArrowLeft, GraduationCap, Moon, Sun } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { cn } from '@/lib/utils';
@@ -71,7 +71,9 @@ export default function AuthPage() {
   const reduced = Boolean(useReducedMotion());
   const isMobile = useIsMobile();
 
-  const [view, setView] = useState<View>('login');
+  const [view, setView] = useState<View>(() =>
+    new URLSearchParams(window.location.search).get('mode') === 'register' ? 'register' : 'login',
+  );
   const [dark, setDark] = useState(false);
   const [revealing, setRevealing] = useState(false);
   const [resetEmail, setResetEmail] = useState('');
@@ -87,6 +89,10 @@ export default function AuthPage() {
     setResetEmail('');
     setView('reset');
     setSearchParams({}, { replace: true });
+  }, [searchParams, setSearchParams]);
+
+  useEffect(() => {
+    if (searchParams.get('mode')) setSearchParams({}, { replace: true });
   }, [searchParams, setSearchParams]);
 
   const mvX = useMotionValue(0);
@@ -161,6 +167,14 @@ export default function AuthPage() {
       )}
     >
       <Background reduced={reduced} springX={springX} springY={springY} />
+
+      <Link
+        to="/"
+        className="absolute left-4 top-4 z-20 inline-flex h-9 items-center gap-1.5 rounded-full border border-border/60 bg-card/85 px-3.5 text-xs font-semibold text-foreground shadow-card backdrop-blur transition-colors hover:bg-card"
+      >
+        <ArrowLeft className="h-3.5 w-3.5" />
+        <span>Về trang chủ</span>
+      </Link>
 
       <ThemeToggle dark={dark} onToggle={() => setDark((d) => !d)} />
 

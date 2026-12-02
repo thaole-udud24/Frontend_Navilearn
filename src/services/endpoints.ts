@@ -81,6 +81,20 @@ export const ENDPOINTS = {
     current: '/ai-config-items/current',
     feature: (feature: string) => `/ai-config-items/current/features/${feature}`,
     test: '/ai-config-items/current/test',
+    usage: '/ai-config-items/usage',
+    helpDistribution: '/ai-config-items/help-distribution',
+    reports: '/ai-config-items/reports',
+    resolveReport: (id: string) => `/ai-config-items/reports/${id}/resolve`,
+    serviceStatus: '/ai-config-items/service-status',
+    reindex: '/ai-config-items/reindex',
+  },
+  adminAnalytics: {
+    subjects: '/admin-analytics/subjects',
+    snapshot: '/admin-analytics/snapshot',
+    compare: '/admin-analytics/compare',
+    reports: '/admin-analytics/reports',
+    report: (id: string) => `/admin-analytics/reports/${id}`,
+    export: (id: string) => `/admin-analytics/reports/${id}/export`,
   },
   systemMonitor: {
     health: '/system-monitor/health',
@@ -109,6 +123,7 @@ export const ENDPOINTS = {
     respond: (id: string) => `/admin-report-items/${id}/respond`,
   },
   adminInsights: {
+    overview: '/admin-insights/overview',
     subjects: '/admin-insights/subjects',
     learningEffectiveness: '/admin-insights/learning-effectiveness',
     volume: '/admin-insights/volume',

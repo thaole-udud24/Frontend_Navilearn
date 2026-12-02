@@ -6,7 +6,7 @@ import { AdminAppShellLayout } from '@/layouts/AdminAppShellLayout';
 import { AuthLayout } from '@/layouts/AuthLayout';
 import { ProtectedRoute } from '@/routes/ProtectedRoute';
 import { GuestRoute } from '@/routes/GuestRoute';
-import { RootRedirect } from '@/routes/RootRedirect';
+import LandingPage from '@/pages/landing/LandingPage';
 import { PATHS } from '@/routes/paths';
 import { ROLES } from '@/constants/enums';
 import { exceptionRoutes, guestAuthRoutes } from '@/routes/authRoutes';
@@ -20,7 +20,7 @@ import { adminIndexRoute, adminLegacyRoutes, adminNewRoutes, adminShellRoutes } 
 
 // Every link in the app resolves through PATHS, never a raw string.
 export const router = createBrowserRouter([
-  { path: '/', element: <RootRedirect /> },
+  { path: '/', element: <LandingPage /> },
   {
     element: <AuthLayout />,
     children: [{ element: <GuestRoute />, children: guestAuthRoutes }, ...exceptionRoutes],

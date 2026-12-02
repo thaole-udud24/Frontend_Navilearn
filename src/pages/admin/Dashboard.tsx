@@ -12,19 +12,19 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { AlertTriangle, BrainCircuit, FileWarning, Sparkles, Users } from 'lucide-react';
+import { AlertTriangle } from 'lucide-react';
 
 import { AppShell } from '@/layouts/AppShell';
 import { adminMenu } from '@/config/menu.admin';
-import { StatCard } from '@/components/StatCard';
+import { useAuthStore } from '@/hooks/useAuth';
 import { Card, CardTitle } from '@/components/ui/card';
 import { StatusBadge } from '@/components/StatusBadge';
 import { DataTablePage } from '@/components/DataTablePage';
 import { listUsers } from '@/services/account';
 import type { AdminUser } from '@/services/account/account.admin.types';
-import { listIssueReports } from '@/services/question-bank';
-import { getVolumeReport, getLearningEffectiveness, getTopMissedQuestions } from '@/services/admin-insights';
+import { getVolumeReport, getTopMissedQuestions } from '@/services/admin-insights';
 import { ActiveUsersCard } from './ActiveUsersCard';
+import { DashboardOverview } from './DashboardOverview';
 import type { TopMissedQuestion, VolumeReport } from '@/services/admin-insights/types';
 import { getAiAssistAdminOverview } from '@/services/ai-assist';
 import type { AiAssistOverviewRecentItem } from '@/services/ai-assist/types';
@@ -58,6 +58,9 @@ function timeAgo(iso: string) {
 
 export default function AdminDashboard() {
   const reduced = useReducedMotion();
+  const username = useAuthStore((state) => state.user?.fullName) ?? 'Quản trị viên';
+  const [days, setDays] = useState<7 | 30 | 90>(30);
+  const [refresh, setRefresh] = useState(0);
 
   // Re-triggers the entrance animation every few seconds instead of once-on-mount, so the charts
   // visibly keep "running" rather than drawing once and sitting static.
@@ -70,27 +73,24 @@ export default function AdminDashboard() {
 
   // Real aggregates only, reusing the exact services other admin screens already use — no mock
   // data generator (see the removed src/mocks/dashboardMocks.ts).
-  const [totalUsers, setTotalUsers] = useState<number | null>(null);
-  const [openIssueReports, setOpenIssueReports] = useState<number | null>(null);
-  const [avgMastery, setAvgMastery] = useState<number | null>(null);
-  const [aiRequests24h, setAiRequests24h] = useState<number | null>(null);
   const [volume, setVolume] = useState<VolumeReport | null>(null);
   const [topMissed, setTopMissed] = useState<TopMissedQuestion[]>([]);
   const [recentAi, setRecentAi] = useState<AiAssistOverviewRecentItem[]>([]);
 
   useEffect(() => {
-    listUsers({ page: 1, limit: 1 }).then((res) => setTotalUsers(res.meta?.total ?? 0));
-    listIssueReports({ status: 'open', page: 1, limit: 1 }).then((res) =>
-      setOpenIssueReports(res.meta?.total ?? 0),
-    );
-    getLearningEffectiveness().then((r) => setAvgMastery(r.summary.avgMasteryScore));
-    getVolumeReport(30).then(setVolume);
-    getTopMissedQuestions(5).then(setTopMissed);
-    getAiAssistAdminOverview().then((o) => {
-      setAiRequests24h(o.aiRequests.totalLast24h);
-      setRecentAi(o.aiRequests.recent);
+    let active = true;
+    void Promise.allSettled([
+      getVolumeReport(days),
+      getTopMissedQuestions(5),
+      getAiAssistAdminOverview(),
+    ]).then(([volumeResult, missed, ai]) => {
+      if (!active) return;
+      setVolume(volumeResult.status === 'fulfilled' ? volumeResult.value : null);
+      if (missed.status === 'fulfilled') setTopMissed(missed.value);
+      if (ai.status === 'fulfilled') setRecentAi(ai.value.aiRequests.recent);
     });
-  }, []);
+    return () => { active = false; };
+  }, [days, refresh]);
 
   const volumeChartData = useMemo(
     () => (volume?.byDay ?? []).map((d) => ({ day: d.date.slice(5), value: d.attempts })),
@@ -144,21 +144,23 @@ export default function AdminDashboard() {
       menu={adminMenu}
       title="Trang chủ"
       breadcrumb={['Trang chủ']}
-      userName="Administrator"
+      userName={username}
       roleLabel="Quản trị viên"
       compactHeader
-      notificationCount={openIssueReports ?? 0}
       area="admin"
     >
       <div className="flex flex-col gap-6">
         <div>
-          <h2 className="text-xl font-bold text-foreground">Xin chào, Administrator</h2>
+          <h2 className="text-xl font-bold text-foreground">Xin chào, {username}</h2>
           <p className="text-sm text-muted-foreground">Tổng quan hệ thống NaviLearn</p>
         </div>
 
+        <DashboardOverview days={days} onDaysChange={setDays} onRefresh={() => setRefresh((current) => current + 1)} />
+        <ActiveUsersCard key={refresh} reportDays={days} />
+
         <div className="grid gap-4 lg:grid-cols-2">
           <Card>
-            <CardTitle className="mb-4">Lượt làm bài 30 ngày qua</CardTitle>
+            <CardTitle className="mb-4">Lượt làm bài {days} ngày qua</CardTitle>
             <ResponsiveContainer width="100%" height={220}>
               <AreaChart key={`activity-${replayTick}`} data={volumeChartData}>
                 <defs>
@@ -203,24 +205,6 @@ export default function AdminDashboard() {
               </BarChart>
             </ResponsiveContainer>
           </Card>
-        </div>
-
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <StatCard icon={Users} label="Tổng người dùng" value={totalUsers ?? 0} tone="blue" />
-          <ActiveUsersCard />
-          <StatCard
-            icon={FileWarning}
-            label="Báo lỗi câu hỏi đang mở"
-            value={openIssueReports ?? 0}
-            tone="peach"
-          />
-          <StatCard icon={BrainCircuit} label="Mastery trung bình" value={avgMastery ?? 0} suffix="%" tone="mint" />
-          <StatCard
-            icon={Sparkles}
-            label="Yêu cầu AI (24h qua)"
-            value={aiRequests24h ?? 0}
-            iconClassName="bg-gradient-to-br from-primary to-primary-hover"
-          />
         </div>
 
         <div>
