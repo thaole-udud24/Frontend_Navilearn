@@ -9,18 +9,21 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Button } from '@/components/ui/button';
 import { fieldSlideUp, formStagger } from '@/lib/motion';
 import { registerSchema, type RegisterFormValues } from '@/schemas/auth';
+import { GoogleSignInButton } from '@/components/GoogleSignInButton';
+import type { GoogleAuthPayload } from '@/services/account/account.auth.types';
 import { FloatingInput } from './FloatingInput';
 import { PasswordStrength } from './PasswordStrength';
 import { SubmitButton, type SubmitStatus } from './SubmitButton';
 
 interface RegisterFormProps {
   onSubmit: (values: RegisterFormValues) => Promise<void>;
+  onGoogleSignIn?: (payload: GoogleAuthPayload, signal: AbortSignal) => Promise<void>;
   /** 2-step wizard (name/email/code -> password/confirm/terms). Default: off (single step). */
   twoStep?: boolean;
   onSwitchToLogin: () => void;
 }
 
-export function RegisterForm({ onSubmit, twoStep = false, onSwitchToLogin }: RegisterFormProps) {
+export function RegisterForm({ onSubmit, onGoogleSignIn, twoStep = false, onSwitchToLogin }: RegisterFormProps) {
   const [status, setStatus] = useState<SubmitStatus>('idle');
   const [showPassword, setShowPassword] = useState(false);
   const [step, setStep] = useState<1 | 2>(1);
@@ -215,6 +218,18 @@ export function RegisterForm({ onSubmit, twoStep = false, onSwitchToLogin }: Reg
         <>
           {step1Fields}
           {step2Fields}
+        </>
+      )}
+
+      {onGoogleSignIn && (
+        <>
+          <div className="flex items-center gap-3 text-xs text-muted-foreground">
+            <span className="h-px flex-1 bg-border" />
+            Hoặc
+            <span className="h-px flex-1 bg-border" />
+          </div>
+
+          <GoogleSignInButton intent="login" onCredential={onGoogleSignIn} />
         </>
       )}
 

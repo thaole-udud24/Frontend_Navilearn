@@ -1,7 +1,6 @@
 import { createBrowserRouter } from 'react-router-dom';
 import NotFound from '@/pages/exception/404';
 import RouteError from '@/pages/exception/RouteError';
-import { StudentLayout } from '@/layouts/StudentLayout';
 import { StudentAppShellLayout } from '@/layouts/StudentAppShellLayout';
 import { AdminAppShellLayout } from '@/layouts/AdminAppShellLayout';
 import { AuthLayout } from '@/layouts/AuthLayout';
@@ -14,7 +13,6 @@ import { exceptionRoutes, guestAuthRoutes } from '@/routes/authRoutes';
 import {
   studentComingSoonRoutes,
   studentIndexRoute,
-  studentLegacyRoutes,
   studentShellRoutes,
 } from '@/routes/studentRoutes';
 import { adminIndexRoute, adminLegacyRoutes, adminNewRoutes, adminShellRoutes } from '@/routes/adminRoutes';
@@ -40,7 +38,6 @@ export const router = createBrowserRouter([
           studentIndexRoute,
           ...withErrorElement(studentComingSoonRoutes),
           { element: <StudentAppShellLayout />, children: withErrorElement(studentShellRoutes) },
-          { element: <StudentLayout />, children: studentLegacyRoutes },
         ],
       },
     ],

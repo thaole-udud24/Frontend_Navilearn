@@ -1,8 +1,7 @@
-import { useState } from 'react';
 import { Moon, Sun } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
-import { applyTheme, getStoredTheme, type ThemeMode } from '@/utils/theme';
+import { applyTheme, useTheme, type ThemeMode } from '@/utils/theme';
 
 /** N14 "Giao diện": a real light/dark toggle — the CSS already ships a full `.dark` variable set
  * (src/styles/tailwind.css), it just had no toggle wired to it. No i18n/language switcher here: this
@@ -11,10 +10,9 @@ import { applyTheme, getStoredTheme, type ThemeMode } from '@/utils/theme';
  * than half-built. (The `locale` field on the profile — see ProfileSection's "Ngôn ngữ" select —
  * is a stored preference only; it is not read anywhere to translate the UI.) */
 export function AppearanceSection() {
-  const [mode, setMode] = useState<ThemeMode>(getStoredTheme());
+  const mode = useTheme();
 
   const choose = (next: ThemeMode) => {
-    setMode(next);
     applyTheme(next);
   };
 

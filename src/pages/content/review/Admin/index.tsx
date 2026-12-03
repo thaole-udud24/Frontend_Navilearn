@@ -9,6 +9,7 @@ import { useAuthStore } from '@/hooks/useAuth';
 import { PATHS } from '@/routes/paths';
 import { adminMenu } from '@/config/menu.admin';
 import { ClampLine, DataTablePage } from '@/components/DataTablePage';
+import { toLabeledOptions } from '@/constants/enumLabels';
 import { getReviewStats, listReviewItems, updateReviewItemStatus } from '@/services/review';
 import type { ReviewCategory, ReviewItem, ReviewStats } from '@/services/review/types';
 
@@ -61,7 +62,7 @@ export default function ReviewItemsAdminPage() {
     {
       accessorKey: 'category',
       header: 'Về',
-      meta: { filterOptions: Object.keys(CATEGORY_LABEL) },
+      meta: { filterOptions: toLabeledOptions(Object.keys(CATEGORY_LABEL), CATEGORY_LABEL) },
       cell: ({ getValue }) => CATEGORY_LABEL[getValue<ReviewCategory>()],
     },
     {

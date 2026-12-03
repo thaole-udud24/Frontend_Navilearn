@@ -7,6 +7,7 @@ import { AppShell } from '@/layouts/AppShell';
 import { adminMenu } from '@/config/menu.admin';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { Input } from '@/components/ui/input';
 import { useAuthStore } from '@/hooks/useAuth';
 import { PATHS } from '@/routes/paths';
@@ -39,7 +40,7 @@ function Snapshot({ data }: { data: AnalyticsSnapshot }) {
     <Card><h2 className="mb-3 font-semibold">Người dùng và tài khoản</h2>
       <p className="mb-3 text-sm text-muted-foreground">Tổng tài khoản là trạng thái hiện tại; đăng ký và đăng nhập tính trong kỳ. Bộ lọc môn không áp dụng cho nhóm này.</p>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"><Stat label="Học sinh" count={data.users.byRole.student || 0} /><Stat label="Quản trị viên" count={data.users.byRole.admin || 0} /><Stat label="Đăng ký trong kỳ" count={data.users.registrations} /><Stat label="Đăng nhập trong kỳ" count={data.users.activeUsers} /></div>
-      <div className="mt-3 h-40" role="img" aria-label="Biểu đồ số tài khoản theo vai trò"><ResponsiveContainer width="100%" height="100%"><BarChart data={Object.entries(data.users.byRole).map(([role, count]) => ({ role: role === 'student' ? 'Học sinh' : role === 'admin' ? 'Quản trị' : role, count }))}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="role" /><YAxis allowDecimals={false} /><Tooltip /><Bar dataKey="count" name="Tài khoản" fill="#2563eb" /></BarChart></ResponsiveContainer></div>
+      <div className="mt-3 h-40" role="img" aria-label="Biểu đồ số tài khoản theo vai trò"><ResponsiveContainer width="100%" height="100%"><BarChart data={Object.entries(data.users.byRole).map(([role, count]) => ({ role: role === 'student' ? 'Học sinh' : role === 'admin' ? 'Quản trị' : role, count }))}><CartesianGrid strokeDasharray="3 3" stroke="var(--border)" /><XAxis dataKey="role" tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} /><YAxis allowDecimals={false} tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} /><Tooltip /><Bar dataKey="count" name="Tài khoản" fill="var(--brand-primary)" radius={[4, 4, 0, 0]} /></BarChart></ResponsiveContainer></div>
     </Card>
     <Card><h2 className="mb-3 font-semibold">Sử dụng môn học và tài liệu</h2>
       <div className="mb-4 grid gap-3 sm:grid-cols-3"><Stat label="Lượt đăng ký môn" count={data.subjects.enrollments} /><Stat label="Tài liệu cá nhân tải lên" count={data.subjects.personalDocuments} /><Stat label="Tài liệu chia sẻ tải lên" count={data.subjects.sharedDocuments} /></div>
@@ -47,14 +48,14 @@ function Snapshot({ data }: { data: AnalyticsSnapshot }) {
     </Card>
     <Card><h2 className="mb-3 font-semibold">Luyện tập và đánh giá</h2>
       <div className="mb-4 grid gap-3 sm:grid-cols-3"><Stat label="Lượt nộp bài" count={data.assessments.totalAttempts} /><Stat label="Lượt đạt" count={data.assessments.passed} /><Stat label="Điểm trung bình" count={data.assessments.averageScore} /></div>
-      <div className="h-52" role="img" aria-label="Lượt nộp bài theo ngày"><ResponsiveContainer width="100%" height="100%"><BarChart data={data.assessments.byDay}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="date" tickFormatter={(text: string) => text.slice(5)} /><YAxis allowDecimals={false} /><Tooltip /><Bar dataKey="attempts" name="Lượt nộp" fill="#2563eb" /></BarChart></ResponsiveContainer></div>
+      <div className="h-52" role="img" aria-label="Lượt nộp bài theo ngày"><ResponsiveContainer width="100%" height="100%"><BarChart data={data.assessments.byDay}><CartesianGrid strokeDasharray="3 3" stroke="var(--border)" /><XAxis dataKey="date" tickFormatter={(text: string) => text.slice(5)} tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} /><YAxis allowDecimals={false} tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} /><Tooltip /><Bar dataKey="attempts" name="Lượt nộp" fill="var(--brand-primary)" radius={[4, 4, 0, 0]} /></BarChart></ResponsiveContainer></div>
       <div className="mt-3 space-y-1 text-sm">{data.assessments.byKind.map((row) => <p key={row.kind}>{row.kind}: {value(row.attempts)} lượt · {row.passRate}% đạt · điểm trung bình {row.averageScore}</p>)}</div>
     </Card>
     <Card><h2 className="mb-3 font-semibold">Phân bố Mastery toàn hệ thống</h2>
       <p className="mb-3 text-sm text-muted-foreground">Mastery là trạng thái hiện tại; bộ lọc thời gian không áp dụng. Bộ lọc môn vẫn được áp dụng.</p>
       <div className="mb-3 grid gap-3 sm:grid-cols-2"><Stat label="Số bản ghi Mastery" count={data.mastery.total} /><Stat label="Điểm trung bình" count={data.mastery.averageScore} /></div>
       <div className="space-y-2 text-sm">{Object.entries(data.mastery.distribution).map(([bucket, count]) => <div key={bucket} className="flex justify-between border-b pb-1"><span>Mức {bucket}–{bucket === '80' ? '100' : bucket === '60' ? '79' : bucket === '30' ? '59' : '29'}</span><strong>{value(count)}</strong></div>)}</div>
-      <div className="mt-3 h-44" role="img" aria-label="Biểu đồ phân bố điểm Mastery"><ResponsiveContainer width="100%" height="100%"><BarChart data={Object.entries(data.mastery.distribution).map(([bucket, count]) => ({ bucket, count }))}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="bucket" /><YAxis allowDecimals={false} /><Tooltip /><Bar dataKey="count" name="Số bản ghi" fill="#16a34a" /></BarChart></ResponsiveContainer></div>
+      <div className="mt-3 h-44" role="img" aria-label="Biểu đồ phân bố điểm Mastery"><ResponsiveContainer width="100%" height="100%"><BarChart data={Object.entries(data.mastery.distribution).map(([bucket, count]) => ({ bucket, count }))}><CartesianGrid strokeDasharray="3 3" stroke="var(--border)" /><XAxis dataKey="bucket" tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} /><YAxis allowDecimals={false} tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} /><Tooltip /><Bar dataKey="count" name="Số bản ghi" fill="var(--status-success)" radius={[4, 4, 0, 0]} /></BarChart></ResponsiveContainer></div>
     </Card>
     <Card><h2 className="mb-3 font-semibold">Hỗ trợ và phản hồi</h2>
       <p className="mb-3 text-sm text-muted-foreground">Số báo cáo trong kỳ trên toàn hệ thống; bộ lọc môn không áp dụng.</p>
@@ -63,9 +64,9 @@ function Snapshot({ data }: { data: AnalyticsSnapshot }) {
     {data.risk && <Card><h2 className="mb-3 font-semibold">Rủi ro học tập theo nhóm</h2>
       <p className="mb-3 text-sm text-muted-foreground">Tổng hợp cảnh báo đang hiện cho học viên ở mỗi lần quét hằng ngày. Chỉ có lịch sử từ {data.risk.firstRecordedDay || 'khi hệ thống bắt đầu ghi nhận'}; không áp dụng bộ lọc môn. “Học viên-ngày” tính một học viên một lần trong mỗi nhóm ở mỗi ngày.</p>
       <div className="mb-3 grid gap-3 sm:grid-cols-3"><Stat label="Học viên có nguy cơ (ngày mới nhất)" count={data.risk.latest?.atRiskStudents || 0} /><Stat label="Học viên đã quét (ngày mới nhất)" count={data.risk.latest?.scannedStudents || 0} /><Stat label="Ngày quét chưa đầy đủ" count={data.risk.partialDays} /></div>
-      {data.risk.days.length ? <div className="h-48" role="img" aria-label="Biểu đồ học viên có nguy cơ theo ngày"><ResponsiveContainer width="100%" height="100%"><BarChart data={data.risk.days}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="day" tickFormatter={(text: string) => text.slice(5)} /><YAxis allowDecimals={false} /><Tooltip /><Bar dataKey="atRiskStudents" name="Học viên có nguy cơ" fill="#ef4444" /></BarChart></ResponsiveContainer></div> : <p className="text-sm text-muted-foreground">Chưa có bản ghi rủi ro trong khoảng ngày này.</p>}
+      {data.risk.days.length ? <div className="h-48" role="img" aria-label="Biểu đồ học viên có nguy cơ theo ngày"><ResponsiveContainer width="100%" height="100%"><BarChart data={data.risk.days}><CartesianGrid strokeDasharray="3 3" stroke="var(--border)" /><XAxis dataKey="day" tickFormatter={(text: string) => text.slice(5)} tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} /><YAxis allowDecimals={false} tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} /><Tooltip /><Bar dataKey="atRiskStudents" name="Học viên có nguy cơ" fill="var(--status-danger)" radius={[4, 4, 0, 0]} /></BarChart></ResponsiveContainer></div> : <p className="text-sm text-muted-foreground">Chưa có bản ghi rủi ro trong khoảng ngày này.</p>}
       <div className="mt-3 space-y-1 text-sm">{Object.entries(data.risk.byTypeStudentDays).map(([type, count]) => <p key={type}>{type}: {value(count)} học viên-ngày</p>)}</div>
-      {Object.keys(data.risk.byTypeStudentDays).length > 0 && <div className="mt-3 h-44" role="img" aria-label="Biểu đồ rủi ro theo nhóm"><ResponsiveContainer width="100%" height="100%"><BarChart data={Object.entries(data.risk.byTypeStudentDays).map(([type, count]) => ({ type, count }))}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="type" /><YAxis allowDecimals={false} /><Tooltip /><Bar dataKey="count" name="Học viên-ngày" fill="#f97316" /></BarChart></ResponsiveContainer></div>}
+      {Object.keys(data.risk.byTypeStudentDays).length > 0 && <div className="mt-3 h-44" role="img" aria-label="Biểu đồ rủi ro theo nhóm"><ResponsiveContainer width="100%" height="100%"><BarChart data={Object.entries(data.risk.byTypeStudentDays).map(([type, count]) => ({ type, count }))}><CartesianGrid strokeDasharray="3 3" stroke="var(--border)" /><XAxis dataKey="type" tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} /><YAxis allowDecimals={false} tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} /><Tooltip /><Bar dataKey="count" name="Học viên-ngày" fill="var(--status-warning)" radius={[4, 4, 0, 0]} /></BarChart></ResponsiveContainer></div>}
     </Card>}
   </div>;
 }
@@ -83,6 +84,7 @@ export default function AdminAnalytics() {
   const [title, setTitle] = useState('');
   const [page, setPage] = useState(1);
   const [selectedId, setSelectedId] = useState('');
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [metric, setMetric] = useState<ComparisonMetric>('assessmentAttempts');
   const [from1, setFrom1] = useState(priorMonthStart);
   const [to1, setTo1] = useState(priorMonthEnd);
@@ -146,7 +148,14 @@ export default function AdminAnalytics() {
     </Card>
       {selected.isPending && selectedId && <p>Đang tải báo cáo…</p>}
       {selected.isError && <Card className="text-destructive">Không tải được báo cáo đã lưu.</Card>}
-      {selected.data?.snapshot && <><Card className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-semibold">{selected.data.title}</h2><p className="text-sm text-muted-foreground">Số liệu lưu lúc {new Date(selected.data.createdAt).toLocaleString('vi-VN')}</p></div><div className="flex flex-wrap gap-2"><Button variant="outline" disabled={download.isPending} onClick={() => download.mutate({ id: selected.data._id, format: 'xlsx' })}>Xuất Excel</Button><Button variant="outline" disabled={download.isPending} onClick={() => download.mutate({ id: selected.data._id, format: 'pdf' })}>Xuất PDF</Button><Button variant="destructive" disabled={remove.isPending} onClick={() => { if (window.confirm('Xóa báo cáo đã lưu này?')) remove.mutate(selected.data._id); }}>Xóa</Button></div></Card><Snapshot data={selected.data.snapshot} /></>}
+      {selected.data?.snapshot && <><Card className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-semibold">{selected.data.title}</h2><p className="text-sm text-muted-foreground">Số liệu lưu lúc {new Date(selected.data.createdAt).toLocaleString('vi-VN')}</p></div><div className="flex flex-wrap gap-2"><Button variant="outline" disabled={download.isPending} onClick={() => download.mutate({ id: selected.data._id, format: 'xlsx' })}>Xuất Excel</Button><Button variant="outline" disabled={download.isPending} onClick={() => download.mutate({ id: selected.data._id, format: 'pdf' })}>Xuất PDF</Button><Button variant="destructive" disabled={remove.isPending} onClick={() => setConfirmDeleteId(selected.data._id)}>Xóa</Button></div></Card><Snapshot data={selected.data.snapshot} /></>}
     </div>}
+    <ConfirmDialog
+      open={Boolean(confirmDeleteId)}
+      onOpenChange={(open) => { if (!open) setConfirmDeleteId(null); }}
+      title="Xóa báo cáo đã lưu"
+      description="Bạn có chắc chắn muốn xóa báo cáo đã lưu này? Hành động này không thể hoàn tác."
+      onConfirm={() => { if (confirmDeleteId) remove.mutate(confirmDeleteId); }}
+    />
   </AppShell>;
 }

@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { DialogFooter, DialogTitle } from '@/components/ui/dialog';
 import type { StatTone } from '@/components/StatCard';
+import { EmptyValue } from '@/components/DetailView';
 import { cn } from '@/lib/utils';
 
 /** Icon + text, consistent across every Thêm mới/Chỉnh sửa/Chi tiết dialog in the admin area. */
@@ -56,11 +57,11 @@ export function DialogColorHeader({
       <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-card shadow-card">
         <Icon className="h-5 w-5" />
       </span>
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-1 pr-8">
         <DialogTitle className="text-lg text-foreground">{title}</DialogTitle>
         {description && <p className="text-sm text-muted-foreground">{description}</p>}
       </div>
-      {trailing && <div className="mr-8 shrink-0">{trailing}</div>}
+      {trailing && <div className="mr-12 shrink-0">{trailing}</div>}
     </div>
   );
 }
@@ -88,12 +89,22 @@ export function FormField({
   );
 }
 
-/** One label/value row inside a Chi tiết (view) dialog — consistent spacing/typography everywhere. */
-export function DetailRow({ label, children }: { label: string; children: ReactNode }) {
+/** One label/value row inside a Chi tiết (view) dialog — consistent spacing/typography everywhere.
+ * Auto-detects an empty value (null/undefined/''/NaN) and shows EmptyValue's "Chưa có" placeholder
+ * instead of a caller having to remember `|| '—'` at every call site — never treats `0`/`false` as
+ * empty. Pass `empty` explicitly when the emptiness check needs the caller's own context (e.g. an
+ * array already joined into a string, or a badge-wrapped value). */
+export function DetailRow({ label, children, empty }: { label: string; children?: ReactNode; empty?: boolean }) {
+  const isEmpty =
+    empty ??
+    (children === null ||
+      children === undefined ||
+      children === '' ||
+      (typeof children === 'number' && Number.isNaN(children)));
   return (
     <div className="flex flex-col gap-0.5 border-b border-border/60 py-2 last:border-b-0">
       <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{label}</span>
-      <span className="text-sm text-foreground">{children}</span>
+      <span className="text-sm text-foreground">{isEmpty ? <EmptyValue /> : children}</span>
     </div>
   );
 }

@@ -10,6 +10,7 @@ import { useAuthStore } from '@/hooks/useAuth';
 import { PATHS } from '@/routes/paths';
 import { adminMenu } from '@/config/menu.admin';
 import { DataTablePage } from '@/components/DataTablePage';
+import { EmptyValue } from '@/components/DetailView';
 import { Card, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -217,7 +218,7 @@ export default function AdminDataRetentionItemsPage() {
             {
               id: 'owner',
               header: 'Học viên',
-              accessorFn: (r) => `${r.owner?.fullName ?? '—'} (${r.owner?.email ?? '—'})`,
+              accessorFn: (r) => `${r.owner?.fullName ?? 'Chưa có tên'} (${r.owner?.email ?? 'Chưa có email'})`,
               size: 240,
             },
             {
@@ -349,11 +350,14 @@ export default function AdminDataRetentionItemsPage() {
           {
             id: 'actor',
             header: 'Người thực hiện',
-            accessorFn: (r) => r.actor?.fullName ?? '—',
+            accessorFn: (r) => r.actor?.fullName ?? 'Chưa có tên',
             size: 160,
-            cell: ({ row }) => (
-              <span className="text-muted-foreground">{row.original.actor?.fullName ?? '—'}</span>
-            ),
+            cell: ({ row }) =>
+              row.original.actor?.fullName ? (
+                <span className="text-muted-foreground">{row.original.actor.fullName}</span>
+              ) : (
+                <EmptyValue />
+              ),
           },
         ] satisfies ColumnDef<DataActivityLogEntry>[]}
         data={activityQuery.data ?? []}

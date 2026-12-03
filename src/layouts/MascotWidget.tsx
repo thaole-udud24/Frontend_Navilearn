@@ -1,80 +1,156 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { motion } from 'framer-motion';
+import { AnimatePresence, motion } from 'framer-motion';
 import { useMutation } from '@tanstack/react-query';
-import { Bot, Send } from 'lucide-react';
+import { Maximize2, Send, X } from 'lucide-react';
 
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useSubjectStore } from '@/hooks/useSubjectStore';
 import { PATHS } from '@/routes/paths';
 import { askAi } from '@/services/ai-assist';
+import { Mascot } from '@/components/mascot/Mascot';
 
-/** Floating mascot (bounces in place) on every student page except the AI page itself — one click
- * jumps to the full AI Trợ lý page, or ask a quick question right here without leaving the page. */
+interface ChatMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  text: string;
+}
+
+/** Cloudy, linh vật NaviLearn (bồng bềnh tại chỗ) trên mọi trang Student trừ trang AI đầy đủ —
+ * bấm vào mở một khung chat nổi kiểu Messenger desktop (không rời trang), hoặc bấm "Mở trang đầy
+ * đủ" để sang trang Trợ lý AI. Cloudy đổi sang biểu cảm "đang nghĩ" trong lúc chờ AI trả lời. */
 export function MascotWidget() {
   const navigate = useNavigate();
   const location = useLocation();
   const [open, setOpen] = useState(false);
   const [question, setQuestion] = useState('');
-  const [answer, setAnswer] = useState<string | null>(null);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const scrollRef = useRef<HTMLDivElement>(null);
   const subjectId = useSubjectStore((state) => state.selectedSubjectId);
 
   const askMutation = useMutation({
-    mutationFn: () => askAi({ question, subjectId: subjectId ?? undefined }),
-    onSuccess: (res) => setAnswer(res.answer),
+    mutationFn: (q: string) => askAi({ question: q, subjectId: subjectId ?? undefined }),
+    onSuccess: (res) => {
+      setMessages((prev) => [...prev, { id: crypto.randomUUID(), role: 'assistant', text: res.answer }]);
+    },
   });
+
+  useEffect(() => {
+    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' });
+  }, [messages, askMutation.isPending]);
+
+  function send() {
+    const q = question.trim();
+    if (!q || askMutation.isPending) return;
+    setMessages((prev) => [...prev, { id: crypto.randomUUID(), role: 'user', text: q }]);
+    setQuestion('');
+    askMutation.mutate(q);
+  }
 
   if (location.pathname === PATHS.student.aiAssist) return null;
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <motion.button
-          type="button"
-          aria-label="Trợ lý AI"
-          animate={{ y: [0, -10, 0] }}
-          transition={{ duration: 2.2, repeat: Infinity, ease: 'easeInOut' }}
-          whileHover={{ scale: 1.08 }}
-          whileTap={{ scale: 0.95 }}
-          className="fixed bottom-24 right-6 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-primary to-indigo-500 text-primary-foreground shadow-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-        >
-          <Bot className="h-7 w-7" />
-        </motion.button>
-      </PopoverTrigger>
-      <PopoverContent side="top" align="end" className="tw-scope w-80">
-        <p className="mb-2 text-sm font-semibold text-foreground">Hỏi nhanh AI Trợ lý</p>
-        <div className="flex gap-2">
-          <Input
-            value={question}
-            onChange={(e) => setQuestion(e.target.value)}
-            placeholder="Nhập câu hỏi…"
-            onKeyDown={(e) => e.key === 'Enter' && question && askMutation.mutate()}
-          />
-          <Button
-            type="button"
-            size="icon"
-            disabled={!question || askMutation.isPending}
-            onClick={() => askMutation.mutate()}
+    <>
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            initial={{ opacity: 0, y: 24, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 24, scale: 0.96 }}
+            transition={{ duration: 0.18, ease: 'easeOut' }}
+            // Kích thước & bố cục mô phỏng khung chat Messenger bản desktop: panel đứng, góc phải
+            // dưới, header đậm + avatar + trạng thái, vùng tin nhắn cuộn, thanh nhập cố định đáy.
+            className="fixed bottom-6 right-6 z-40 flex h-[520px] w-[360px] max-h-[75vh] flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-2xl"
           >
-            <Send className="h-4 w-4" />
-          </Button>
-        </div>
-        {answer && <p className="mt-2 rounded-control bg-muted p-2 text-xs text-foreground">{answer}</p>}
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className="mt-3 w-full"
-          onClick={() => {
-            setOpen(false);
-            navigate(PATHS.student.aiAssist);
-          }}
-        >
-          Mở Trợ lý AI đầy đủ
-        </Button>
-      </PopoverContent>
-    </Popover>
+            {/* Header */}
+            <div className="flex items-center gap-2.5 bg-primary px-4 py-3 text-primary-foreground">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/90">
+                <Mascot expression={askMutation.isPending ? 'thinking' : 'happy'} anim="none" size={30} />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-bold">Cloudy</p>
+                <p className="truncate text-[11px] opacity-90">Trợ lý AI · Luôn sẵn sàng</p>
+              </div>
+              <button
+                type="button"
+                aria-label="Mở trang Trợ lý AI đầy đủ"
+                className="rounded-full p-1.5 hover:bg-white/15"
+                onClick={() => {
+                  setOpen(false);
+                  navigate(PATHS.student.aiAssist);
+                }}
+              >
+                <Maximize2 className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                aria-label="Đóng khung chat"
+                className="rounded-full p-1.5 hover:bg-white/15"
+                onClick={() => setOpen(false)}
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {/* Vùng tin nhắn */}
+            <div ref={scrollRef} className="flex-1 space-y-2.5 overflow-y-auto bg-muted/30 px-3 py-3">
+              {messages.length === 0 && (
+                <div className="flex h-full flex-col items-center justify-center gap-2 text-center text-muted-foreground">
+                  <Mascot expression="happy" anim="floating" size={56} />
+                  <p className="text-sm">Hỏi Cloudy bất cứ điều gì về bài học nhé!</p>
+                </div>
+              )}
+              {messages.map((m) => (
+                <div key={m.id} className={m.role === 'user' ? 'flex justify-end' : 'flex justify-start'}>
+                  <p
+                    className={
+                      m.role === 'user'
+                        ? 'max-w-[80%] rounded-2xl rounded-br-sm bg-primary px-3 py-2 text-sm text-primary-foreground'
+                        : 'max-w-[80%] rounded-2xl rounded-bl-sm bg-card px-3 py-2 text-sm text-foreground shadow-sm'
+                    }
+                  >
+                    {m.text}
+                  </p>
+                </div>
+              ))}
+              {askMutation.isPending && (
+                <div className="flex justify-start">
+                  <p className="rounded-2xl rounded-bl-sm bg-card px-3 py-2 text-sm text-muted-foreground shadow-sm">
+                    Cloudy đang nghĩ…
+                  </p>
+                </div>
+              )}
+            </div>
+
+            {/* Thanh nhập */}
+            <div className="flex items-center gap-2 border-t border-border bg-card p-2.5">
+              <Input
+                value={question}
+                onChange={(e) => setQuestion(e.target.value)}
+                placeholder="Nhập câu hỏi…"
+                onKeyDown={(e) => e.key === 'Enter' && send()}
+                className="h-9"
+              />
+              <Button type="button" size="icon" className="h-9 w-9 shrink-0" disabled={!question.trim() || askMutation.isPending} onClick={send}>
+                <Send className="h-4 w-4" />
+              </Button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <motion.button
+        type="button"
+        aria-label="Cloudy — Trợ lý AI"
+        whileHover={{ scale: 1.08 }}
+        whileTap={{ scale: 0.9, rotate: -6 }}
+        onClick={() => setOpen((v) => !v)}
+        className="fixed bottom-6 right-6 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-white/90 shadow-card ring-1 ring-primary/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        style={{ display: open ? 'none' : 'flex' }}
+      >
+        <Mascot expression={askMutation.isPending ? 'thinking' : 'happy'} anim="floating" size={44} />
+      </motion.button>
+    </>
   );
 }

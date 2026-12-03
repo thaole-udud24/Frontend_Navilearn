@@ -14,6 +14,7 @@ import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogHeader } from '@/components/ui/dialog';
 import { DetailRow, FormDialogFooter, FormDialogTitle, FormField } from '@/components/DialogForm';
 import { DataTablePage } from '@/components/DataTablePage';
+import { PromptDialog } from '@/components/PromptDialog';
 import { StatusBadge } from '@/components/StatusBadge';
 import { SourceBadge } from '@/components/SourceBadge';
 import {
@@ -208,6 +209,7 @@ export default function RubricAdmin() {
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Rubric | null>(null);
   const [viewing, setViewing] = useState<Rubric | null>(null);
+  const [importOpen, setImportOpen] = useState(false);
 
   const reload = () => setTableKey((k) => k + 1);
 
@@ -296,20 +298,7 @@ export default function RubricAdmin() {
           {
             key: 'import',
             label: 'Nhập rubric (dán JSON)',
-            onSelect: async () => {
-              const raw = window.prompt(
-                'Dán danh sách rubric dạng JSON (mảng object title/concept/criteria...)',
-              );
-              if (!raw) return;
-              try {
-                const items = JSON.parse(raw);
-                const res = await importRubrics(items);
-                toast(`Đã nhập ${res.createdCount} rubric, ${res.errorCount} lỗi`);
-                reload();
-              } catch (err) {
-                toast.error((err as ApiError)?.message || 'JSON không hợp lệ hoặc nhập rubric thất bại');
-              }
-            },
+            onSelect: () => setImportOpen(true),
           },
         ]}
         rowActions={[
@@ -356,6 +345,28 @@ export default function RubricAdmin() {
         onSaved={reload}
       />
       <ViewRubricDialog rubric={viewing} onClose={() => setViewing(null)} />
+      <PromptDialog
+        open={importOpen}
+        onOpenChange={setImportOpen}
+        title="Nhập rubric (JSON)"
+        description="Dán danh sách rubric dạng JSON (mảng object title, concept, criteria...)."
+        label="Dữ liệu JSON"
+        placeholder='[{"title": "...", "criteria": []}]'
+        multiline
+        rows={6}
+        required
+        confirmLabel="Nhập rubric"
+        onConfirm={async (raw) => {
+          try {
+            const items = JSON.parse(raw);
+            const res = await importRubrics(items);
+            toast.success(`Đã nhập ${res.createdCount} rubric, ${res.errorCount} lỗi`);
+            reload();
+          } catch (err) {
+            throw new Error((err as ApiError)?.message || 'JSON không hợp lệ hoặc nhập rubric thất bại');
+          }
+        }}
+      />
     </AppShell>
   );
 }

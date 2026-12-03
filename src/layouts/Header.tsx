@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -15,10 +15,14 @@ import {
   Settings,
   Trophy,
   User,
+  X,
 } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/hooks/useAuth';
+import { studentMenu } from '@/config/menu.student';
+import { adminMenu } from '@/config/menu.admin';
+import { MascotTransitionOverlay } from '@/components/mascot/MascotTransitionOverlay';
 import { PATHS } from '@/routes/paths';
 import { assetUrl } from '@/utils/assetUrl';
 import { ThemeToggle } from '@/components/ThemeToggle';
@@ -206,16 +210,24 @@ function AvatarMenu({
   const isAdmin = user?.role === 'admin';
   const profilePath = isAdmin ? PATHS.admin.profile : PATHS.student.profile;
   const passwordPath = isAdmin ? PATHS.admin.changePassword : PATHS.student.changePassword;
+  const [farewell, setFarewell] = useState(false);
   // Pages may pass their own handler; otherwise the menu signs out by itself so it works everywhere.
+  // Cloudy's farewell overlay plays first (same 650ms beat as the login welcome), then the actual
+  // logout + redirect happens — same reasoning as AuthPage's `completeAuth`.
   const handleLogout = () => {
     if (onLogout) {
       onLogout();
       return;
     }
-    logout();
-    navigate(PATHS.login);
+    setFarewell(true);
+    window.setTimeout(() => {
+      logout();
+      navigate(PATHS.login);
+    }, 650);
   };
   return (
+    <>
+      <MascotTransitionOverlay visible={farewell} mode="farewell" />
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <button
@@ -262,6 +274,7 @@ function AvatarMenu({
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
+    </>
   );
 }
 
@@ -405,6 +418,109 @@ function SidebarToggles({
   );
 }
 
+function HeaderQuickSearch() {
+  const navigate = useNavigate();
+  const user = useAuthStore((state) => state.user);
+  const [query, setQuery] = useState('');
+  const [open, setOpen] = useState(false);
+
+  const items = useMemo(() => {
+    const groups = user?.role === 'admin' ? adminMenu : studentMenu;
+    const flat: { label: string; group: string; path: string }[] = [];
+    groups.forEach((g) => {
+      const groupName = g.label ?? 'Chung';
+      g.items.forEach((item) => {
+        if (item.path) flat.push({ label: item.label, group: groupName, path: item.path });
+        item.children?.forEach((child) => {
+          if (child.path) flat.push({ label: child.label, group: item.label, path: child.path });
+        });
+      });
+    });
+    return flat;
+  }, [user?.role]);
+
+  const matches = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return [];
+    return items
+      .filter((item) => item.label.toLowerCase().includes(q) || item.group.toLowerCase().includes(q))
+      .slice(0, 8);
+  }, [items, query]);
+
+  const goTo = (path: string) => {
+    setOpen(false);
+    setQuery('');
+    navigate(path);
+  };
+
+  return (
+    <div className="relative hidden w-full max-w-md md:block">
+      <label className="relative block w-full">
+        <span className="sr-only">Tìm kiếm trang hoặc tính năng</span>
+        <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+        <input
+          type="search"
+          value={query}
+          onFocus={() => setOpen(true)}
+          onBlur={() => window.setTimeout(() => setOpen(false), 150)}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setOpen(true);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') {
+              setQuery('');
+              setOpen(false);
+            } else if (e.key === 'Enter' && matches.length > 0) {
+              e.preventDefault();
+              goTo(matches[0].path);
+            }
+          }}
+          placeholder="Tìm nhanh trang, tính năng..."
+          className="h-10 w-full rounded-control border border-input bg-background pl-10 pr-9 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        />
+        {query && (
+          <button
+            type="button"
+            aria-label="Xoá tìm kiếm"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => setQuery('')}
+            className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:text-foreground"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        )}
+      </label>
+
+      {open && query.trim().length > 0 && (
+        <div className="absolute left-0 right-0 top-full z-50 mt-1.5 overflow-hidden rounded-card border border-border bg-card shadow-card">
+          {matches.length === 0 ? (
+            <p className="px-3.5 py-3 text-xs text-muted-foreground">Không tìm thấy trang phù hợp.</p>
+          ) : (
+            <ul className="max-h-64 overflow-y-auto py-1">
+              {matches.map((item) => (
+                <li key={item.path}>
+                  <button
+                    type="button"
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      goTo(item.path);
+                    }}
+                    className="flex w-full items-center justify-between gap-2 px-3.5 py-2 text-left text-sm text-foreground hover:bg-muted"
+                  >
+                    <span className="truncate font-medium">{item.label}</span>
+                    <span className="shrink-0 text-xs text-muted-foreground">{item.group}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function Header({
   title,
   breadcrumb,
@@ -426,15 +542,7 @@ export function Header({
           <SidebarToggles onToggleSidebar={onToggleSidebar} onMobileMenuClick={onMobileMenuClick} />
 
           <div className="flex min-w-0 flex-1 justify-center">
-            <label className="relative hidden w-full max-w-md md:block">
-              <span className="sr-only">Tìm kiếm</span>
-              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <input
-                type="search"
-                placeholder="Tìm kiếm..."
-                className="h-10 w-full rounded-control border border-input bg-background pl-10 pr-4 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              />
-            </label>
+            <HeaderQuickSearch />
           </div>
 
           {actions}

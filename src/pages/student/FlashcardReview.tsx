@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { Brain, Eye, EyeOff, LogOut } from 'lucide-react';
+import { Brain, Eye, EyeOff, LogOut, ShieldAlert } from 'lucide-react';
 
 import { AppShell } from '@/layouts/AppShell';
 import { useAuthStore } from '@/hooks/useAuth';
@@ -11,9 +11,11 @@ import { SubjectFilterPill } from '@/components/GlobalSubjectFilter';
 import { PATHS } from '@/routes/paths';
 import { studentMenu } from '@/config/menu.student';
 import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { CARD_TONE_STYLE, CardArtwork } from '@/components/CardArtwork';
 import { ListSkeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
-import { cardStateKeys, listDueCards, reviewCard } from '@/services/card-state';
+import { cardStateKeys, listDueCards, listSuspendedCards, reviewCard, unsuspendCard } from '@/services/card-state';
 import type { DueCardState, ReviewGrade } from '@/services/card-state/types';
 import type { ApiError } from '@/services/apiError';
 
@@ -73,6 +75,20 @@ export function FlashcardReviewContent() {
     onError: (err) => toast.error((err as ApiError).message || 'Không ghi nhận được kết quả ôn thẻ'),
   });
 
+  // WP-16 (BR-N11.2) — "Thẻ khó": thẻ bị treo (leech), hành động Gỡ treo đưa thẻ trở lại hạn ôn.
+  const { data: suspendedCards } = useQuery({
+    queryKey: [...cardStateKeys.all, 'suspended', selectedSubjectId],
+    queryFn: () => listSuspendedCards(selectedSubjectId ?? undefined),
+  });
+  const unsuspendMutation = useMutation({
+    mutationFn: (cardId: string) => unsuspendCard(cardId),
+    onSuccess: () => {
+      toast.success('Đã gỡ treo thẻ, sẽ xuất hiện lại trong lượt ôn tiếp theo');
+      queryClient.invalidateQueries({ queryKey: cardStateKeys.all });
+    },
+    onError: (err) => toast.error((err as ApiError).message || 'Không gỡ treo được thẻ này'),
+  });
+
   return (
     <div className="flex flex-col gap-4">
       {/* Header row — matches Ảnh 4 */}
@@ -96,28 +112,56 @@ export function FlashcardReviewContent() {
         </div>
       </div>
 
-      {isLoading && <ListSkeleton rows={3} />}
-
-      {!isLoading && totalDue === 0 && (
-        <div className="flex flex-col items-center gap-3 rounded-card border border-dashed border-border bg-card py-16 text-center">
-          <Brain className="h-10 w-10 text-muted-foreground" />
-          <p className="text-sm text-muted-foreground">Không có thẻ nào đến hạn ôn hôm nay.</p>
-          <Button type="button" variant="outline" size="sm" onClick={() => navigate(PATHS.student.practiceHub)}>
-            Quay lại Luyện tập
-          </Button>
+      {/* WP-16: "Thẻ khó" — chỉ hiện khi có thẻ bị treo, không chiếm chỗ lúc bình thường. */}
+      {!!suspendedCards?.length && (
+        <div className="rounded-card border border-warning/30 bg-warning/5 p-3">
+          <p className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-foreground">
+            <ShieldAlert className="h-4 w-4 text-warning" /> Thẻ khó ({suspendedCards.length})
+          </p>
+          <ul className="flex flex-col gap-1.5">
+            {suspendedCards.map((s) => (
+              <li
+                key={s._id}
+                className="flex items-center justify-between gap-2 rounded-control bg-card px-3 py-2 text-sm"
+              >
+                <span className="truncate text-foreground">{s.card.front}</span>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={unsuspendMutation.isPending}
+                  onClick={() => unsuspendMutation.mutate(s.card._id)}
+                >
+                  Gỡ treo
+                </Button>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
 
-      {!isLoading && totalDue > 0 && !current && (
-        <div className="flex flex-col items-center gap-3 rounded-card border border-border bg-card py-16 text-center shadow-card">
-          <Brain className="h-10 w-10 text-success" />
-          <p className="text-base font-semibold text-foreground">
-            Đã ôn xong {totalDue}/{totalDue} thẻ. Hẹn gặp lại hôm sau!
-          </p>
-          <Button type="button" variant="outline" size="sm" onClick={() => navigate(PATHS.student.practiceHub)}>
+      {isLoading && <ListSkeleton rows={3} />}
+
+      {!isLoading && totalDue === 0 && (
+        <Card tone="learning" artwork="flashcards" className="flex flex-col items-center gap-3 py-16 text-center">
+          <Brain className="relative z-10 h-10 w-10 text-[var(--brand-primary)]" />
+          <p className="relative z-10 text-sm text-muted-foreground">Không có thẻ nào đến hạn ôn hôm nay.</p>
+          <Button type="button" variant="outline" size="sm" className="relative z-10" onClick={() => navigate(PATHS.student.practiceHub)}>
             Quay lại Luyện tập
           </Button>
-        </div>
+        </Card>
+      )}
+
+      {!isLoading && totalDue > 0 && !current && (
+        <Card tone="achievement" artwork="medal" className="flex flex-col items-center gap-3 py-16 text-center">
+          <Brain className="relative z-10 h-10 w-10 text-success" />
+          <p className="relative z-10 text-base font-semibold text-foreground">
+            Đã ôn xong {totalDue}/{totalDue} thẻ. Hẹn gặp lại hôm sau!
+          </p>
+          <Button type="button" variant="outline" size="sm" className="relative z-10" onClick={() => navigate(PATHS.student.practiceHub)}>
+            Quay lại Luyện tập
+          </Button>
+        </Card>
       )}
 
       {current && (
@@ -134,6 +178,7 @@ export function FlashcardReviewContent() {
           <div
             role="button"
             tabIndex={0}
+            style={CARD_TONE_STYLE[flipped ? 'achievement' : 'knowledge']}
             onClick={() => setFlipped((f) => !f)}
             onKeyDown={(e) => {
               if (e.key === ' ' || e.key === 'Enter') {
@@ -141,15 +186,16 @@ export function FlashcardReviewContent() {
                 setFlipped((f) => !f);
               }
             }}
-            className="flex min-h-[280px] w-full cursor-pointer flex-col items-center justify-center gap-4 rounded-card border border-border bg-card p-8 text-center shadow-card transition-colors hover:bg-muted/20"
+            className="group relative flex min-h-[280px] w-full cursor-pointer flex-col items-center justify-center gap-4 overflow-hidden rounded-card border p-8 text-center shadow-card transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg"
           >
-            <span className="rounded-full bg-muted px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+            <CardArtwork variant="flashcards" tone={flipped ? 'achievement' : 'knowledge'} />
+            <span className="relative z-10 rounded-full border border-border/70 bg-card/85 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-muted-foreground backdrop-blur-sm">
               {flipped ? 'Mặt sau · Đáp án' : 'Mặt trước'}
             </span>
-            <p className="max-w-2xl text-2xl font-bold leading-snug text-foreground">
+            <p className="relative z-10 max-w-2xl text-2xl font-bold leading-snug text-foreground">
               {flipped ? current.card.back : current.card.front}
             </p>
-            <span className="text-xs text-muted-foreground">
+            <span className="relative z-10 text-xs text-muted-foreground">
               Chạm hoặc bấm nút bên dưới để {flipped ? 'quay lại câu hỏi' : 'xem đáp án và đánh giá mức độ ghi nhớ'}.
             </span>
             <Button

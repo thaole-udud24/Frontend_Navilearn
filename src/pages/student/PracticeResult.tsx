@@ -117,26 +117,28 @@ export default function PracticeResultPage() {
               {byTopic.length === 0 ? (
                 <p className="text-sm text-muted-foreground">Không có dữ liệu câu hỏi.</p>
               ) : (
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="border-b border-border text-left text-muted-foreground">
-                      <th className="py-1.5 font-medium">Chủ đề</th>
-                      <th className="py-1.5 font-medium">Đúng</th>
-                      <th className="py-1.5 font-medium">Tỷ lệ</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {byTopic.map((row) => (
-                      <tr key={row.name} className="border-b border-border/60 last:border-0">
-                        <td className="py-1.5 text-foreground">{row.name}</td>
-                        <td className="py-1.5 text-foreground">
-                          {row.correct}/{row.total}
-                        </td>
-                        <td className="py-1.5 text-foreground">{Math.round((row.correct / row.total) * 100)}%</td>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="border-b border-border text-left text-muted-foreground">
+                        <th className="py-1.5 font-medium">Chủ đề</th>
+                        <th className="py-1.5 font-medium">Đúng</th>
+                        <th className="py-1.5 font-medium">Tỷ lệ</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody>
+                      {byTopic.map((row) => (
+                        <tr key={row.name} className="border-b border-border/60 last:border-0">
+                          <td className="py-1.5 text-foreground">{row.name}</td>
+                          <td className="py-1.5 text-foreground">
+                            {row.correct}/{row.total}
+                          </td>
+                          <td className="py-1.5 text-foreground">{Math.round((row.correct / row.total) * 100)}%</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               )}
             </Card>
 

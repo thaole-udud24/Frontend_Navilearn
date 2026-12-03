@@ -17,6 +17,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { StatusBadge } from '@/components/StatusBadge';
 import { DataTablePage } from '@/components/DataTablePage';
+import { EmptyValue } from '@/components/DetailView';
 import { listWrongItems, markWrongItemMastered, wrongItemKeys } from '@/services/wrong-item';
 import type { WrongItem, WrongItemStatus } from '@/services/wrong-item/types';
 import { startRetryWrongItems } from '@/services/assessment';
@@ -27,7 +28,7 @@ type StatusFilter = 'open' | 'mastered' | 'all';
 
 function formatShortDate(iso: string) {
   const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '—';
+  if (Number.isNaN(d.getTime())) return null;
   const day = String(d.getDate()).padStart(2, '0');
   const month = String(d.getMonth() + 1).padStart(2, '0');
   return `${day}/${month}`;
@@ -120,7 +121,7 @@ export function WrongItemsContent() {
         header: 'Chủ đề',
         cell: ({ row }) => {
           const c = typeof row.original.concept === 'string' ? null : row.original.concept;
-          return c?.name ?? '—';
+          return c?.name ?? <EmptyValue />;
         },
       },
       {
@@ -131,7 +132,7 @@ export function WrongItemsContent() {
       {
         accessorKey: 'lastWrongAt',
         header: 'Lần cuối',
-        cell: ({ getValue }) => formatShortDate(getValue<string>()),
+        cell: ({ getValue }) => formatShortDate(getValue<string>()) ?? <EmptyValue />,
       },
       {
         accessorKey: 'status',
@@ -280,7 +281,7 @@ export function WrongItemsContent() {
               return (
                 <div key={item._id} className="rounded-control border border-border bg-muted/30 p-3">
                   <p className="text-sm font-semibold text-foreground">{q?.text ?? 'Câu hỏi'}</p>
-                  <p className="mt-0.5 text-xs text-muted-foreground">Chủ đề: {c?.name ?? '—'}</p>
+                  <p className="mt-0.5 text-xs text-muted-foreground">Chủ đề: {c?.name ?? <EmptyValue />}</p>
                   <p className="mt-2 text-sm text-foreground">
                     {q?.explanation || 'Câu hỏi này chưa có lời giải chi tiết.'}
                   </p>

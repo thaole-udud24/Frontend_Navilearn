@@ -10,11 +10,9 @@ import {
   ChevronRight,
   Clock,
   Flag,
-  LayoutTemplate,
   Network,
   PauseCircle,
   PenLine,
-  Sparkles,
   Star,
   Trash2,
 } from 'lucide-react';
@@ -28,6 +26,7 @@ import { useSelectedSubject } from '@/hooks/useSubjectStore';
 import { PATHS } from '@/routes/paths';
 import { studentMenu } from '@/config/menu.student';
 import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
 import { AddButton } from '@/components/ui/add-button';
 import { Input } from '@/components/ui/input';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -38,12 +37,12 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { ConceptSelect } from '@/components/ConceptSelect';
+import { EmptyValue } from '@/components/DetailView';
 import { generateStudyPlan } from '@/services/ai-assist';
 import { checkReplan, replan, type ReplanShortfall } from '@/services/adaptive';
-import { applyPlanTemplate, listPlanTemplates } from '@/services/plan-template';
-import { planTemplateKeys } from '@/services/plan-template/queryKeys';
 import {
   activateGoal,
+  createProposal,
   addSession,
   closeGoal,
   confirmPlan,
@@ -52,11 +51,12 @@ import {
   listGoals,
   listPlans,
   pauseGoal,
+  rejectPlan,
   removeGoal,
-  removePlan,
   removeSession,
   resumeGoal,
   saveDraftGoal,
+  undoReschedule,
   updateGoal,
   updateSession,
 } from '@/services/planning';
@@ -87,8 +87,6 @@ const WEEKDAYS = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
 const WIZARD_STEPS = ['Mục tiêu', 'Thời gian', 'Tài liệu', 'Lộ trình'];
 
 const EXAM_FORMATS = ['Trắc nghiệm', 'Tự luận', 'Trắc nghiệm + Tự luận', 'Vấn đáp', 'Khác'];
-
-type PathChoice = 'ai' | 'template' | 'manual';
 type DocSource = 'shared' | 'mine' | 'upload';
 
 function formatDocSize(bytes: number) {
@@ -125,9 +123,9 @@ function GoalWizardDialog({
   onForceOpenHandled,
 }: {
   onCreated: () => void;
-  /** Fired once the goal is activated, with whichever path-creation card the student picked — the
-   * parent runs the actual AI/template/manual action (it already owns those mutations/dialogs). */
-  onActivated: (goal: Goal, choice: PathChoice) => void;
+  /** Fired once the goal is activated AND its lộ trình đề xuất đã được tạo (the wizard itself calls
+   * `createProposal` now — LUONG_E2E_DON_GIAN việc 1) — parent just needs to select/refresh. */
+  onActivated: (goal: Goal) => void;
   /** Pre-fills and locks the concept — used when arriving from "Khoá học của tôi" with a subject
    * already chosen (so the student doesn't have to pick it again). */
   initialConcept?: string;
@@ -140,6 +138,9 @@ function GoalWizardDialog({
 
   const [concept, setConcept] = useState('');
   const [examName, setExamName] = useState('');
+  // WP-06 (BR-N09) / LUONG_E2E_DON_GIAN việc 1: ô chọn loại kỳ thi — trước đây server luôn tự gán
+  // 'other' vì FE chưa có ô này.
+  const [examType, setExamType] = useState<'midterm' | 'final' | 'retake' | 'other'>('other');
   const [title, setTitle] = useState('');
   const [titleTouched, setTitleTouched] = useState(false);
   const [targetScore, setTargetScore] = useState('5');
@@ -161,7 +162,6 @@ function GoalWizardDialog({
 
   const [placementAttemptId, setPlacementAttemptId] = useState<string | null>(null);
   const [skipBaseline, setSkipBaseline] = useState(false);
-  const [pathChoice, setPathChoice] = useState<PathChoice | null>('ai');
   const [draftId, setDraftId] = useState<string | null>(null);
 
   // B2: the student's single open draft (if any) — used both for the "Tiếp tục thiết lập" resume
@@ -175,6 +175,7 @@ function GoalWizardDialog({
     setDraftId(draft._id);
     setConcept(typeof draft.concept === 'string' ? draft.concept : draft.concept?._id ?? '');
     setExamName(draft.examName ?? '');
+    setExamType(draft.examType ?? 'other');
     setTitle(draft.title ?? '');
     setTitleTouched(!!draft.title);
     setTargetScore(draft.targetScore != null ? String(draft.targetScore) : '5');
@@ -257,6 +258,7 @@ function GoalWizardDialog({
     setStep(0);
     setConcept('');
     setExamName('');
+    setExamType('other');
     setTitle('');
     setTitleTouched(false);
     setTargetScore('5');
@@ -274,7 +276,6 @@ function GoalWizardDialog({
     setDocSource('shared');
     setDocSearch('');
     setPlacementAttemptId(null);
-    setPathChoice(null);
     setDraftId(null);
   };
 
@@ -330,6 +331,7 @@ function GoalWizardDialog({
     concept: concept || undefined,
     title: title || undefined,
     examName: examName || undefined,
+    examType,
     targetScore: targetScore ? Number(targetScore) : undefined,
     startDate: startDate ? new Date(startDate).toISOString() : undefined,
     deadline: deadline ? new Date(deadline).toISOString() : undefined,
@@ -366,6 +368,8 @@ function GoalWizardDialog({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step, startDate, deadline, minutesPerDay, restDays.join(',')]);
 
+  // LUONG_E2E_DON_GIAN việc 1 (BR-N04 "một đường"): sinh viên không chọn cách tạo lộ trình nữa —
+  // kích hoạt mục tiêu xong, gọi thẳng `createProposal` (BE tự quyết mẫu khớp hay AI).
   const mutation = useMutation({
     mutationFn: async () => {
       const payload = {
@@ -375,6 +379,7 @@ function GoalWizardDialog({
         startDate: startDate ? new Date(startDate).toISOString() : undefined,
         targetScore: targetScore ? Number(targetScore) : undefined,
         examName: examName || undefined,
+        examType,
         minutesPerDay: minutesPerDay ? Number(minutesPerDay) : undefined,
         restDays: restDays.length ? restDays : undefined,
         examScope: examScope || undefined,
@@ -386,19 +391,29 @@ function GoalWizardDialog({
       // The wizard always has a draft by the final step (created on the first "Tiếp tục"); this
       // guards only the edge case of landing on step 4 without ever advancing.
       const id = draftId ?? (await saveDraftGoal(draftPayload(step + 1)))._id;
-      return activateGoal(id, payload);
+      const goal = await activateGoal(id, payload);
+      try {
+        await createProposal(goal._id);
+      } catch (err) {
+        // Mục tiêu đã kích hoạt thành công; đề xuất lộ trình lỗi (vd. AI lỗi + không có mẫu) không
+        // nên làm mất mục tiêu vừa tạo — báo riêng, sinh viên có thể thử lại từ màn Lộ trình.
+        toast.error(
+          (err as ApiError).message || 'Đã tạo mục tiêu nhưng chưa tạo được lộ trình — thử lại ở màn Lộ trình',
+        );
+      }
+      return goal;
     },
     onSuccess: (goal) => {
-      toast.success('Đã tạo mục tiêu học tập — đang khởi tạo lộ trình…');
+      toast.success('Đã tạo mục tiêu học tập — đang chuẩn bị lộ trình…');
       setOpen(false);
       onCreated();
-      if (pathChoice) onActivated(goal, pathChoice);
+      onActivated(goal);
       reset();
     },
     onError: (err) => toast.error((err as ApiError).message || 'Tạo mục tiêu thất bại'),
   });
 
-  const canNext = [!!concept, !!startDate && !!deadline && !!minutesPerDay, true, !!pathChoice][step];
+  const canNext = [!!concept, !!startDate && !!deadline && !!minutesPerDay, true, true][step];
 
   const steps: StepperStep[] = WIZARD_STEPS.map((label, i) => ({
     key: String(i),
@@ -416,27 +431,6 @@ function GoalWizardDialog({
     ...sharedAssets.filter((a) => assetIds.includes(a._id)).map((a) => a.title),
   ];
 
-  const PATH_OPTIONS: Array<{ key: PathChoice; title: string; desc: string; icon: typeof Sparkles; badge?: string }> = [
-    {
-      key: 'ai',
-      title: 'A · AI cá nhân hóa',
-      desc: 'Hệ thống dựng lộ trình theo năng lực + quỹ thời gian (AI gọi qua API).',
-      icon: Sparkles,
-      badge: 'Khuyến nghị',
-    },
-    {
-      key: 'template',
-      title: 'B · Lộ trình mẫu của Admin',
-      desc: 'Chọn lộ trình đã xuất bản cho môn này, hệ thống tự co giãn theo quỹ thời gian.',
-      icon: LayoutTemplate,
-    },
-    {
-      key: 'manual',
-      title: 'C · Tự thiết kế',
-      desc: 'Tự sắp chặng và mục học; hệ thống kiểm tra phủ phạm vi.',
-      icon: PenLine,
-    },
-  ];
 
   return (
     <Dialog
@@ -449,12 +443,12 @@ function GoalWizardDialog({
       <AddButton size="sm" onClick={openFresh}>
         Mục tiêu mới
       </AddButton>
-      <DialogContent size="lg" className="tw-scope flex max-h-[88vh] flex-col">
+      <DialogContent expandable size="lg" className="tw-scope flex max-h-[88dvh] flex-col">
         <DialogHeader>
           <DialogTitle>Thiết lập mục tiêu ôn thi</DialogTitle>
         </DialogHeader>
-        <Stepper steps={steps} className="mb-2 flex-wrap" />
-        <div className="flex min-h-[220px] flex-col gap-3 overflow-y-auto">
+        <Stepper steps={steps} className="mb-2 shrink-0 flex-wrap" />
+        <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pr-1">
           {step === 0 && (
             <>
               <ConceptSelect
@@ -464,7 +458,20 @@ function GoalWizardDialog({
                 placeholder="Ôn môn gì?"
                 disabled={!!initialConcept}
               />
-              <Input placeholder="Kỳ thi (ví dụ: Giữa kỳ, Cuối kỳ…)" value={examName} onChange={(e) => setExamName(e.target.value)} />
+              {/* WP-06 (BR-N09) / LUONG_E2E_DON_GIAN việc 1: ô chọn loại kỳ thi, trước đây không có
+                  nên server luôn tự gán 'other'. */}
+              <Select value={examType} onValueChange={(v) => setExamType(v as typeof examType)}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Loại kỳ thi" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="midterm">Giữa kỳ</SelectItem>
+                  <SelectItem value="final">Cuối kỳ</SelectItem>
+                  <SelectItem value="retake">Thi lại</SelectItem>
+                  <SelectItem value="other">Khác</SelectItem>
+                </SelectContent>
+              </Select>
+              <Input placeholder="Tên kỳ thi (tuỳ chọn, ví dụ: Giữa kỳ HK1)" value={examName} onChange={(e) => setExamName(e.target.value)} />
 
               <div>
                 <p className="mb-1 text-xs text-muted-foreground">Điểm mong muốn (thang điểm 10)</p>
@@ -721,7 +728,9 @@ function GoalWizardDialog({
                                 />
                               </TableCell>
                               <TableCell className="max-w-[220px] truncate">{doc.title}</TableCell>
-                              <TableCell>{isShared ? '—' : ROLE_LABEL[(doc as StudentDocument).documentRole]}</TableCell>
+                              <TableCell>
+                                {isShared ? <EmptyValue label="Không áp dụng" /> : ROLE_LABEL[(doc as StudentDocument).documentRole]}
+                              </TableCell>
                               <TableCell>{isShared ? 'Kho chung' : 'Của tôi'}</TableCell>
                               <TableCell>{formatDocSize(doc.sizeBytes)}</TableCell>
                             </TableRow>
@@ -818,43 +827,11 @@ function GoalWizardDialog({
                 )}
               </div>
 
-              {/* Wireframe S5 middle section: Chọn cách tạo lộ trình (A / B / C) */}
-              <div>
-                <p className="mb-2.5 text-sm font-semibold text-foreground">Chọn cách tạo lộ trình</p>
-                <div className="grid gap-3 sm:grid-cols-3">
-                  {PATH_OPTIONS.map((opt) => {
-                    const selected = pathChoice === opt.key;
-                    return (
-                      <button
-                        key={opt.key}
-                        type="button"
-                        onClick={() => setPathChoice(opt.key)}
-                        className={`flex flex-col gap-2 rounded-card border p-3.5 text-left transition-colors ${
-                          selected ? 'border-primary bg-primary-soft/60 ring-1 ring-primary' : 'border-border bg-card hover:bg-muted/40'
-                        }`}
-                      >
-                        <div className="flex items-start justify-between gap-2">
-                          <span className="flex items-center gap-2 text-sm font-semibold text-foreground">
-                            <span
-                              className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
-                                selected ? 'border-primary bg-primary' : 'border-muted-foreground/50 bg-card'
-                              }`}
-                            >
-                              {selected && <span className="h-1.5 w-1.5 rounded-full bg-primary-foreground" />}
-                            </span>
-                            {opt.title}
-                          </span>
-                          {opt.badge && (
-                            <span className="shrink-0 rounded-full bg-foreground px-2 py-0.5 text-[10px] font-semibold text-background">
-                              {opt.badge}
-                            </span>
-                          )}
-                        </div>
-                        <span className="text-xs leading-relaxed text-muted-foreground">{opt.desc}</span>
-                      </button>
-                    );
-                  })}
-                </div>
+              {/* LUONG_E2E_DON_GIAN việc 1 (BR-N04): không còn chọn cách tạo — hệ thống tự quyết
+                  khi bấm "Tạo lộ trình" (dùng mẫu khớp môn/phạm vi nếu có, không thì AI). */}
+              <div className="rounded-card border border-primary/20 bg-primary-soft/40 p-3.5 text-sm text-foreground">
+                Bấm <span className="font-semibold">&quot;Tạo lộ trình&quot;</span> bên dưới — hệ thống tự chọn lộ
+                trình mẫu phù hợp nếu có, không thì dùng AI để dựng lộ trình riêng cho bạn.
               </div>
             </div>
           )}
@@ -996,86 +973,6 @@ function SessionForm({ planId, onCreated }: { planId: string; onCreated: () => v
             Thêm
           </Button>
         </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function TemplatePickerDialog({
-  goalId,
-  conceptId,
-  onOpenChange,
-  onApplied,
-}: {
-  goalId: string | null;
-  /** The goal's own subject — without this, every published template across every subject showed
-   * up mixed together regardless of the goal being picked for (e.g. a "Giải tích 1" goal listing
-   * Triết học templates too), which only became an obvious real bug once more than one subject had
-   * published templates. */
-  conceptId?: string;
-  onOpenChange: (open: boolean) => void;
-  onApplied: () => void;
-}) {
-  const { data } = useQuery({
-    queryKey: planTemplateKeys.list({ limit: 50, concept: conceptId }),
-    queryFn: () => listPlanTemplates({ limit: 50, concept: conceptId }),
-    enabled: !!goalId,
-  });
-  const templates = data?.data ?? [];
-
-  const mutation = useMutation({
-    mutationFn: (templateId: string) => applyPlanTemplate(templateId, goalId ?? undefined),
-    onSuccess: () => {
-      toast.success('Đã áp dụng lộ trình mẫu — xác nhận ở trên để kích hoạt');
-      onOpenChange(false);
-      onApplied();
-    },
-    onError: (err) => toast.error((err as ApiError).message || 'Áp dụng lộ trình mẫu thất bại'),
-  });
-
-  return (
-    <Dialog open={!!goalId} onOpenChange={onOpenChange}>
-      <DialogContent size="md" className="tw-scope">
-        <DialogHeader>
-          <DialogTitle>Chọn lộ trình mẫu</DialogTitle>
-        </DialogHeader>
-        <div className="flex max-h-[420px] flex-col gap-2 overflow-y-auto">
-          {templates.length === 0 && (
-            <p className="py-6 text-center text-sm text-muted-foreground">
-              Chưa có lộ trình mẫu nào cho môn học của mục tiêu này.
-            </p>
-          )}
-          {templates.map((t) => {
-            const totalMinutes = t.steps.reduce((sum, s) => sum + s.durationMin, 0);
-            const hours = Math.round((totalMinutes / 60) * 10) / 10;
-            return (
-              <div
-                key={t._id}
-                className="flex items-center justify-between gap-3 rounded-control border border-border bg-card p-3"
-              >
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold text-foreground">{t.title}</p>
-                  {t.description && (
-                    <p className="line-clamp-2 text-xs text-muted-foreground">{t.description}</p>
-                  )}
-                  <p className="text-xs text-muted-foreground">
-                    {t.steps.length} chặng • ~{hours}h
-                    {t.concept && typeof t.concept !== 'string' ? ` • ${t.concept.name}` : ''}
-                  </p>
-                </div>
-                <Button
-                  type="button"
-                  size="sm"
-                  className="shrink-0"
-                  disabled={mutation.isPending}
-                  onClick={() => mutation.mutate(t._id)}
-                >
-                  Áp dụng
-                </Button>
-              </div>
-            );
-          })}
-        </div>
       </DialogContent>
     </Dialog>
   );
@@ -1392,7 +1289,6 @@ export default function PlannerPage() {
   const [examResultScore, setExamResultScore] = useState('');
   const [closingNote, setClosingNote] = useState('');
   const [newPlanTitle, setNewPlanTitle] = useState('');
-  const [templateGoalId, setTemplateGoalId] = useState<string | null>(null);
   const [quizSessionId, setQuizSessionId] = useState<string | null>(null);
   const [treePlan, setTreePlan] = useState<Plan | null>(null);
   const [selectedGoalId, setSelectedGoalId] = useState<string | null>(null);
@@ -1446,12 +1342,24 @@ export default function PlannerPage() {
       if (minutesPerDay && activePlan?.goal) await updateGoal(activePlan.goal, { minutesPerDay });
       return replan(activePlan!._id);
     },
-    onSuccess: ({ reason, shortfall: missing }) => {
+    onSuccess: ({ reason, shortfall: missing, tier }) => {
       setShortfall(missing);
-      toast.success(`Đã đề xuất xếp lại lịch — ${reason}`);
+      // WP-14: cấp 'reschedule' đã tự áp dụng thẳng (không cần xác nhận); 'repath' vẫn là đề xuất
+      // chờ xác nhận như trước.
+      toast.success(tier === 'reschedule' ? `Đã tự động dời lịch — ${reason}` : `Đã đề xuất xếp lại lịch — ${reason}`);
       invalidatePlans();
     },
     onError: (err) => toast.error((err as ApiError).message || 'Xếp lại lịch thất bại'),
+  });
+
+  // WP-14 (BR-N06.3).
+  const undoRescheduleMutation = useMutation({
+    mutationFn: (id: string) => undoReschedule(id),
+    onSuccess: () => {
+      toast.success('Đã hoàn tác, lịch trở về trước khi tự dời');
+      invalidatePlans();
+    },
+    onError: (err) => toast.error((err as ApiError).message || 'Hoàn tác thất bại'),
   });
 
   const confirmMutation = useMutation({
@@ -1464,8 +1372,11 @@ export default function PlannerPage() {
     onError: (err) => toast.error((err as ApiError).message || 'Xác nhận kế hoạch thất bại'),
   });
 
+  // WP-12 (BR-N05.2): từ chối có lý do thay vì xóa cứng — giữ lịch sử, không gọi lại AI. Nút giữ
+  // nguyên hành vi một-cú-bấm "Chỉnh sửa lại" như trước; lý do mặc định 'other' (chưa có màn chọn
+  // lý do riêng — xem đặc tả 5.1 bước 3 nếu cần làm đủ 4 lý do sau này).
   const cancelProposedMutation = useMutation({
-    mutationFn: (id: string) => removePlan(id),
+    mutationFn: (id: string) => rejectPlan(id, 'other'),
     onSuccess: () => {
       toast.success('Đã hủy đề xuất');
       setShortfall(null);
@@ -1628,11 +1539,11 @@ export default function PlannerPage() {
           <SubjectFilterPill />
           <GoalWizardDialog
             onCreated={refetchGoals}
-            onActivated={(goal, choice) => {
+            onActivated={(goal) => {
+              // Wizard đã tự gọi createProposal (BR-N04) — ở đây chỉ cần chọn mục tiêu vừa tạo và
+              // để invalidatePlans (đã chạy trong onCreated/các mutation khác) hiển thị đề xuất mới.
               setSelectedGoalId(goal._id);
-              if (choice === 'ai') generatePlanMutation.mutate(goal._id);
-              else if (choice === 'template') setTemplateGoalId(goal._id);
-              else handleManualDesign(goal);
+              invalidatePlans();
             }}
             initialConcept={conceptFromCourses ?? undefined}
             forceOpen={!!conceptFromCourses || openGoalFromCourses || wizardTrigger}
@@ -1647,6 +1558,27 @@ export default function PlannerPage() {
       </div>
 
       <div className="flex flex-col gap-6">
+            {/* WP-14 (BR-N06.2/3): cấp reschedule đã tự áp dụng — chỉ cho hoàn tác trong hạn undoUntil. */}
+            {activePlan?.autoApplied && activePlan.undoUntil && new Date(activePlan.undoUntil) > new Date() && (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-primary/30 bg-primary/5 p-4">
+                <div>
+                  <p className="font-semibold text-foreground">Đã tự động dời lịch các buổi bị bỏ lỡ</p>
+                  <p className="text-sm text-muted-foreground">
+                    Có thể hoàn tác tới {new Date(activePlan.undoUntil).toLocaleString('vi-VN')}.
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={undoRescheduleMutation.isPending}
+                  onClick={() => undoRescheduleMutation.mutate(activePlan._id)}
+                >
+                  Hoàn tác
+                </Button>
+              </div>
+            )}
+
             {proposedPlans.length === 0 && replanCheck?.needed && (
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-warning/30 bg-warning/5 p-4">
                 <div className="flex items-start gap-2.5">
@@ -1778,8 +1710,8 @@ export default function PlannerPage() {
               ).toFixed(1);
 
               return (
-                <div className="rounded-card border border-border bg-card p-5 shadow-card">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
+                <Card tone="learning" artwork="target" className="p-5">
+                  <div className="relative z-10 flex flex-wrap items-center justify-between gap-3">
                     <div className="flex flex-wrap items-center gap-2 text-xs">
                       <span className={`rounded-full px-2.5 py-0.5 font-semibold ${statusBadge.cls}`}>
                         {statusBadge.label}
@@ -1866,6 +1798,32 @@ export default function PlannerPage() {
 
                   <h2 className="mt-2.5 text-base font-bold text-foreground">{g.title}</h2>
 
+                  {/* WP-13 (BR-N10.4): bản tổng kết — chỉ hiện khi mục tiêu đã kết thúc. */}
+                  {(status === 'completed' || status === 'expired') && g.summary && (
+                    <div className="mt-3 rounded-card border border-border bg-muted/20 p-3">
+                      <p className="text-xs font-semibold text-foreground">Tổng kết</p>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        Điểm trung bình các kiến thức đã đánh giá:{' '}
+                        <span className="font-semibold text-foreground">
+                          {g.summary.averageScore != null ? `${g.summary.averageScore}%` : 'chưa có dữ liệu'}
+                        </span>
+                        {g.examResultScore != null && (
+                          <>
+                            {' '}
+                            · Điểm thi thực tế:{' '}
+                            <span className="font-semibold text-foreground">{g.examResultScore}/10</span> (mục tiêu{' '}
+                            {g.targetScore}/10)
+                          </>
+                        )}
+                      </p>
+                      {g.summary.weakConcepts.length > 0 && (
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          Chủ đề còn yếu: {g.summary.weakConcepts.map((w) => w.name).join(', ')}
+                        </p>
+                      )}
+                    </div>
+                  )}
+
                   <div className="mt-4 grid items-center gap-4 lg:grid-cols-[1fr_auto]">
                     <div className="flex flex-col gap-1.5">
                       <div className="flex items-center justify-between text-xs">
@@ -1916,7 +1874,7 @@ export default function PlannerPage() {
                       </div>
                     </div>
                   </div>
-                </div>
+                </Card>
               );
             })()}
 
@@ -1972,11 +1930,11 @@ export default function PlannerPage() {
           </div>
 
       <Dialog open={!!treePlan} onOpenChange={(v) => !v && setTreePlan(null)}>
-        <DialogContent size="lg" className="tw-scope flex max-h-[88vh] flex-col">
+        <DialogContent expandable size="lg" className="tw-scope flex max-h-[88dvh] flex-col">
           <DialogHeader>
             <DialogTitle>Sơ đồ cây lộ trình — {treePlan?.title ?? ''}</DialogTitle>
           </DialogHeader>
-          <div className="overflow-y-auto pr-1">
+          <div className="min-h-0 flex-1 overflow-y-auto pr-1">
             {treePlan && (
               <RoadmapTree
                 sessions={treePlan.sessions}
@@ -2090,17 +2048,6 @@ export default function PlannerPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-
-      <TemplatePickerDialog
-        goalId={templateGoalId}
-        conceptId={(() => {
-          const g = goals.find((goal) => goal._id === templateGoalId);
-          if (!g) return undefined;
-          return typeof g.concept === 'string' ? g.concept : g.concept._id;
-        })()}
-        onOpenChange={(v) => !v && setTemplateGoalId(null)}
-        onApplied={invalidatePlans}
-      />
 
       {activePlan && (
         <SessionQuizDialog

@@ -41,22 +41,22 @@ export function LearningExperienceSection() {
   return (
     <section
       id="experience"
-      className="nl-swiss-grid bg-[#f7f9fc] py-14 sm:py-18 lg:py-20"
+      className="nl-swiss-grid bg-[var(--bg-secondary)] py-14 sm:py-18 lg:py-20"
     >
       <div className="mx-auto max-w-[1180px] px-5 sm:px-8 lg:px-12">
         {/* Compact Top Header + 3 Interactive Pillar Chips */}
         <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
           <div className="max-w-xl">
             <FadeUp>
-              <div className="flex items-center gap-2.5 text-xs font-bold uppercase tracking-[0.18em] text-[#4e88d9]">
+              <div className="flex items-center gap-2.5 text-xs font-bold uppercase tracking-[0.18em] text-[var(--accent-primary)]">
                 <span className="h-px w-8 bg-[#4e88d9]" />
                 <span>05 // TRẢI NGHIỆM HỌC TẬP</span>
               </div>
             </FadeUp>
-            <h2 className="nl-heading mt-3 text-[clamp(24px,3.2vw,36px)] font-bold leading-[1.12] text-[#172b4d]">
+            <h2 className="nl-heading mt-3 text-[clamp(24px,3.2vw,36px)] font-bold leading-[1.12] text-[var(--text-primary)]">
               <LineReveal delay={0.04}>Học vượt ra ngoài bài giảng.</LineReveal>
             </h2>
-            <p className="mt-2.5 text-sm text-[#172b4d]/75 sm:text-base">{currentPillar.summary}</p>
+            <p className="mt-2.5 text-sm text-[var(--text-secondary)] sm:text-base">{currentPillar.summary}</p>
           </div>
 
           <div className="flex flex-wrap gap-2">
@@ -69,11 +69,11 @@ export function LearningExperienceSection() {
                   onClick={() => setActivePillar(p.id)}
                   className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-semibold transition sm:text-sm ${
                     active
-                      ? 'border-[#172b4d] bg-[#172b4d] text-white shadow-sm'
-                      : 'border-[#172b4d]/10 bg-white text-[#172b4d]/75 hover:border-[#4e88d9]/40 hover:text-[#172b4d]'
+                      ? 'border-[#172b4d] bg-[#172b4d] text-white shadow-sm dark:border-[#4e88d9] dark:bg-[#4e88d9]'
+                      : 'border-[var(--border-primary)] bg-[var(--surface-card)] text-[var(--text-secondary)] hover:border-[#4e88d9]/40 hover:text-[var(--text-primary)]'
                   }`}
                 >
-                  <span className={active ? 'text-[#8fb8f5]' : 'text-[#4e88d9]'}>{p.num}</span>
+                  <span className={active ? 'text-[#8fb8f5]' : 'text-[var(--accent-primary)]'}>{p.num}</span>
                   <span>{p.title}</span>
                 </button>
               );
@@ -84,28 +84,28 @@ export function LearningExperienceSection() {
         {/* Visual Bento Grid: Lesson Player (7 cols) + Flashcard & Continuity (5 cols) */}
         <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-12">
           {/* LEFT: DESKTOP MOCKUP — LESSON PLAYER */}
-          <div className="flex flex-col overflow-hidden rounded-2xl border border-[#172b4d]/8 bg-white shadow-md shadow-[#172b4d]/5 lg:col-span-7">
-            <div className="flex items-center justify-between border-b border-[#172b4d]/8 bg-[#f7f9fc] px-4 py-2.5">
+          <div className="flex flex-col overflow-hidden rounded-2xl border border-[var(--border-primary)] bg-[var(--surface-card)] shadow-md shadow-[var(--shadow-color)] lg:col-span-7">
+            <div className="flex items-center justify-between border-b border-[var(--border-primary)] bg-[var(--bg-secondary)] px-4 py-2.5">
               <div className="flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-full bg-[#172b4d]/20" />
-                <span className="h-2.5 w-2.5 rounded-full bg-[#172b4d]/20" />
+                <span className="h-2.5 w-2.5 rounded-full bg-[var(--border-primary)]" />
+                <span className="h-2.5 w-2.5 rounded-full bg-[var(--border-primary)]" />
                 <span className="h-2.5 w-2.5 rounded-full bg-[#4e88d9]" />
               </div>
-              <span className="hidden text-[11px] font-medium text-[#172b4d]/55 sm:inline">
+              <span className="hidden text-[11px] font-medium text-[var(--text-secondary)] sm:inline">
                 navilearn.edu.vn / bai-hoc / dao-ham-ham-hop
               </span>
-              <span className="rounded-full bg-[#eaf2ff] px-2 py-0.5 text-[10px] font-bold text-[#4e88d9]">
+              <span className="rounded-full bg-[var(--bg-tertiary)] px-2 py-0.5 text-[10px] font-bold text-[var(--accent-primary)]">
                 TRÌNH PHÁT BÀI HỌC
               </span>
             </div>
 
             <div className="grid flex-1 grid-cols-1 sm:grid-cols-12">
-              <div className="flex flex-col justify-between border-b border-[#172b4d]/8 bg-[#f7f9fc]/60 p-4 sm:col-span-5 sm:border-b-0 sm:border-r">
+              <div className="flex flex-col justify-between border-b border-[var(--border-primary)] bg-[var(--bg-secondary)]/80 p-4 sm:col-span-5 sm:border-b-0 sm:border-r">
                 <div>
-                  <div className="text-[10px] font-bold uppercase tracking-widest text-[#172b4d]/50">
+                  <div className="text-[10px] font-bold uppercase tracking-widest text-[var(--text-secondary)]">
                     CHẶNG 2 • BÀI 2.1
                   </div>
-                  <div className="nl-heading mt-1 text-sm font-bold text-[#172b4d]">Đạo hàm hàm hợp</div>
+                  <div className="nl-heading mt-1 text-sm font-bold text-[var(--text-primary)]">Đạo hàm hàm hợp</div>
 
                   <div className="mt-4 space-y-1.5">
                     {[
@@ -119,27 +119,27 @@ export function LearningExperienceSection() {
                         onClick={() => setActiveBlock(blk.id)}
                         className={`flex w-full items-center justify-between rounded-lg border px-3 py-2 text-left text-xs transition-colors duration-200 ${
                           activeBlock === blk.id
-                            ? 'border-[#4e88d9]/40 bg-white font-semibold text-[#172b4d] shadow-sm'
-                            : 'border-transparent text-[#172b4d]/70 hover:bg-white/80'
+                            ? 'border-[#4e88d9]/40 bg-[var(--surface-card)] font-semibold text-[var(--text-primary)] shadow-sm'
+                            : 'border-transparent text-[var(--text-secondary)] hover:bg-[var(--surface-card)]/85'
                         }`}
                       >
                         <span className="truncate pr-2">{blk.label}</span>
                         {blk.done ? (
-                          <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#4e88d9]" />
+                          <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)]" />
                         ) : (
-                          <Circle className="h-3.5 w-3.5 shrink-0 text-[#172b4d]/30" />
+                          <Circle className="h-3.5 w-3.5 shrink-0 text-[var(--text-secondary)]" />
                         )}
                       </button>
                     ))}
                   </div>
                 </div>
 
-                <div className="mt-5 border-t border-[#172b4d]/8 pt-4">
-                  <div className="flex justify-between text-[11px] font-semibold text-[#172b4d]/70">
+                <div className="mt-5 border-t border-[var(--border-primary)] pt-4">
+                  <div className="flex justify-between text-[11px] font-semibold text-[var(--text-secondary)]">
                     <span>Tiến độ bài học</span>
                     <span>67%</span>
                   </div>
-                  <div className="mt-1.5 h-1.5 w-full rounded-full bg-[#172b4d]/10">
+                  <div className="mt-1.5 h-1.5 w-full rounded-full bg-[var(--border-primary)]">
                     <div className="h-full w-2/3 rounded-full bg-[#4e88d9]" />
                   </div>
                 </div>
@@ -156,28 +156,28 @@ export function LearningExperienceSection() {
                   >
                     {activeBlock === 'theory' && (
                   <div>
-                    <span className="rounded-full bg-[#eaf2ff] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#4e88d9]">
+                    <span className="rounded-full bg-[var(--bg-tertiary)] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[var(--accent-primary)]">
                       PHẦN 01 • LÝ THUYẾT
                     </span>
-                    <h4 className="nl-heading mt-2.5 text-lg font-bold text-[#172b4d]">
+                    <h4 className="nl-heading mt-2.5 text-lg font-bold text-[var(--text-primary)]">
                       Quy tắc đạo hàm hàm số hợp
                     </h4>
-                    <div className="mt-3 rounded-lg border border-[#4e88d9]/25 bg-[#f7f9fc] px-4 py-3 font-mono text-sm font-semibold text-[#172b4d]">
+                    <div className="mt-3 rounded-lg border border-[#4e88d9]/25 bg-[var(--bg-secondary)] px-4 py-3 font-mono text-sm font-semibold text-[var(--text-primary)]">
                       y&apos;(x) = f&apos;(u) · u&apos;(x)
                     </div>
-                    <div className="mt-4 flex items-center justify-between text-xs text-[#172b4d]/60">
+                    <div className="mt-4 flex items-center justify-between text-xs text-[var(--text-secondary)]">
                       <span>Khái niệm: Đạo hàm hàm hợp</span>
-                      <span className="font-semibold text-[#4e88d9]">Đã hoàn thành</span>
+                      <span className="font-semibold text-[var(--accent-primary)]">Đã hoàn thành</span>
                     </div>
                   </div>
                 )}
 
                 {activeBlock === 'video' && (
                   <div>
-                    <span className="rounded-full bg-[#eaf2ff] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#4e88d9]">
+                    <span className="rounded-full bg-[var(--bg-tertiary)] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[var(--accent-primary)]">
                       PHẦN 02 • VIDEO BÀI GIẢNG
                     </span>
-                    <div className="mt-3 flex h-32 flex-col items-center justify-center rounded-xl bg-[#172b4d] px-4 text-center text-white">
+                    <div className="mt-3 flex h-32 flex-col items-center justify-center rounded-xl bg-[#172b4d] px-4 text-center text-white dark:bg-[#202f49]">
                       <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#4e88d9]">
                         <Play className="h-4 w-4 fill-white" />
                       </div>
@@ -191,17 +191,17 @@ export function LearningExperienceSection() {
 
                 {activeBlock === 'exercise' && (
                   <div>
-                    <span className="rounded-full bg-[#eaf2ff] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#4e88d9]">
+                    <span className="rounded-full bg-[var(--bg-tertiary)] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[var(--accent-primary)]">
                       PHẦN 03 • BÀI TẬP
                     </span>
-                    <p className="mt-2.5 text-xs font-semibold text-[#172b4d]">
+                    <p className="mt-2.5 text-xs font-semibold text-[var(--text-primary)]">
                       Câu 1/5: Đạo hàm của y = sin(3x² + 1)
                     </p>
                     <div className="mt-3 space-y-2 text-xs">
-                      <div className="rounded-lg border border-[#4e88d9]/50 bg-[#eaf2ff]/60 px-3 py-2 font-semibold text-[#172b4d]">
+                      <div className="rounded-lg border border-[#4e88d9]/50 bg-[var(--bg-tertiary)] px-3 py-2 font-semibold text-[var(--text-primary)]">
                         A. 6x · cos(3x² + 1)
                       </div>
-                      <div className="rounded-lg border border-[#172b4d]/8 px-3 py-2 text-[#172b4d]/75">
+                      <div className="rounded-lg border border-[var(--border-primary)] px-3 py-2 text-[var(--text-secondary)]">
                         B. cos(3x² + 1)
                       </div>
                     </div>
@@ -215,12 +215,12 @@ export function LearningExperienceSection() {
 
           {/* RIGHT: FLASHCARD SRS + CONTINUITY */}
           <div className="flex flex-col gap-5 lg:col-span-5">
-            <div className="rounded-2xl border border-[#172b4d]/8 bg-white p-5 shadow-sm">
-              <div className="flex items-center justify-between border-b border-[#172b4d]/8 pb-2.5">
-                <span className="text-[10px] font-bold uppercase tracking-widest text-[#4e88d9]">
+            <div className="rounded-2xl border border-[var(--border-primary)] bg-[var(--surface-card)] p-5 shadow-sm">
+              <div className="flex items-center justify-between border-b border-[var(--border-primary)] pb-2.5">
+                <span className="text-[10px] font-bold uppercase tracking-widest text-[var(--accent-primary)]">
                   ÔN THẺ GHI NHỚ (SRS)
                 </span>
-                <span className="text-[10px] font-semibold text-[#172b4d]/55">12 thẻ đến hạn</span>
+                <span className="text-[10px] font-semibold text-[var(--text-secondary)]">12 thẻ đến hạn</span>
               </div>
 
               <div
@@ -233,12 +233,12 @@ export function LearningExperienceSection() {
                     setFlashFlipped((v) => !v);
                   }
                 }}
-                className="mt-3.5 cursor-pointer rounded-xl border border-[#4e88d9]/25 bg-[#f7f9fc] p-4 transition-colors duration-200 hover:bg-[#eaf2ff]/50"
+                className="mt-3.5 cursor-pointer rounded-xl border border-[#4e88d9]/25 bg-[var(--bg-secondary)] p-4 transition-colors duration-200 hover:bg-[var(--bg-tertiary)]"
               >
-                <div className="text-[10px] font-bold uppercase tracking-wider text-[#4e88d9]">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--accent-primary)]">
                   {flashFlipped ? 'MẶT SAU (ĐÁP ÁN)' : 'MẶT TRƯỚC (CÂU HỎI)'}
                 </div>
-                <p className="mt-1.5 text-sm font-semibold text-[#172b4d]">
+                <p className="mt-1.5 text-sm font-semibold text-[var(--text-primary)]">
                   {flashFlipped
                     ? "(ln u)' = u' / u (với u > 0)"
                     : 'Đạo hàm của y = ln(u(x)) là gì?'}
@@ -259,17 +259,17 @@ export function LearningExperienceSection() {
                       setFlashStatus(btn.msg);
                       setFlashFlipped(false);
                     }}
-                    className="rounded-lg border border-[#172b4d]/10 bg-white py-1.5 text-center text-[#172b4d] transition-colors duration-200 hover:border-[#4e88d9]/40 hover:bg-[#eaf2ff]"
+                    className="rounded-lg border border-[var(--border-primary)] bg-[var(--surface-card)] py-1.5 text-center text-[var(--text-primary)] transition-colors duration-200 hover:border-[#4e88d9]/40 hover:bg-[var(--bg-tertiary)]"
                   >
                     <div>{btn.label}</div>
-                    <div className="text-[9px] font-medium text-[#4e88d9]">{btn.next}</div>
+                    <div className="text-[9px] font-medium text-[var(--accent-primary)]">{btn.next}</div>
                   </button>
                 ))}
               </div>
-              <div className="mt-2 text-[11px] text-[#172b4d]/60">{flashStatus}</div>
+              <div className="mt-2 text-[11px] text-[var(--text-secondary)]">{flashStatus}</div>
             </div>
 
-            <div className="flex items-center justify-between gap-4 rounded-2xl border border-[#172b4d]/8 bg-[#172b4d] px-5 py-4 text-white shadow-md">
+            <div className="flex items-center justify-between gap-4 rounded-2xl border border-[var(--border-primary)] bg-[#172b4d] px-5 py-4 text-white shadow-md">
               <div>
                 <div className="text-[10px] font-bold uppercase tracking-widest text-[#8fb8f5]">
                   TIẾP TỤC ĐÚNG ĐIỂM DỪNG

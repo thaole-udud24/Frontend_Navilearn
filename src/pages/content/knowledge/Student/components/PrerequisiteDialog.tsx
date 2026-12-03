@@ -5,6 +5,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogHeader } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { FormDialogFooter, FormDialogTitle } from '@/components/DialogForm';
+import { EmptyValue } from '@/components/DetailView';
 import type { KnowledgeNode } from '@/services/knowledge/types';
 import { pathOf, transitiveDependents } from '../treeUtils';
 
@@ -94,7 +95,7 @@ function PrerequisiteForm({
                 <span className="min-w-0">
                   <span className="block font-medium">{candidate.name}</span>
                   <span className="block truncate text-xs text-muted-foreground">
-                    {pathOf(candidate, nodes).join(' › ') || '—'}
+                    {pathOf(candidate, nodes).join(' › ') || <EmptyValue label="Kiến thức gốc" />}
                     {disabled && ' · đang phụ thuộc vào khái niệm này'}
                   </span>
                 </span>

@@ -44,106 +44,302 @@
 /* Dark mode is driven by a `.dark` class (not OS prefers-color-scheme),
    matching the standard shadcn/ui v4 convention. Not wired to a toggle yet
    (no feature pages in this step) but ready for later steps. */
-@custom-variant dark (&:is(.dark *));
+@custom-variant dark (&:is(.dark *, [data-theme='dark'] *));
 
-:root {
-  /* NaviLearn brand palette: soft blue + peach (see docs/BRAND.md). */
-  --background: #f7f8fc;
-  --foreground: #203b70;
-  --card: #fffefc;
-  --card-foreground: #203b70;
-  --popover: #fffefc;
-  --popover-foreground: #203b70;
-  --border: #e3ecfb;
-  --input: #e3ecfb;
-  --ring: #4e88d9;
+:root,
+:root[data-theme='light'] {
+  /* ==========================================================================
+   * NAVILEARN UNIFIED COLOR DESIGN SYSTEM — Brand #4E88D9 (Light Mode)
+   * ========================================================================== */
+  --brand-50: #eaf2fd;
+  --brand-100: #d7e7fb;
+  --brand-200: #a9d4f5;
+  --brand-300: #73b4ea;
+  --brand-400: #5e9be2;
+  --brand-500: #4e88d9;
+  --brand-600: #3d78c8;
+  --brand-700: #326ab8;
+  --brand-800: #244f8c;
+  --brand-900: #203b63;
 
-  --primary: #4e88d9;
-  --primary-hover: #8fb8f5;
+  --brand-primary: #4e88d9;
+  --brand-hover: #3d78c8;
+  --brand-active: #326ab8;
+  --brand-light: #eaf2fd;
+  --brand-soft: #d7e7fb;
+  --brand-deep: #244f8c;
+
+  /* Analogous + Controlled Complementary */
+  --sky-blue: #73b4ea;
+  --ice-blue: #a9d4f5;
+  --deep-navy: #203b63;
+  --cyan: #48bbd0;
+  --cyan-soft: #ddf4f8;
+  --indigo-brand: #777fce;
+  --indigo-soft: #e9eafe;
+
+  /* Semantic Status Tokens */
+  --status-success: #299b75;
+  --status-success-soft: #ddf3e9;
+  --status-warning: #d99536;
+  --status-warning-soft: #fff0d5;
+  --status-danger: #d96c72;
+  --status-danger-soft: #fce5e6;
+  --status-info: #4e88d9;
+  --status-info-soft: #eaf2fd;
+
+  /* Core Surfaces & Typography (Light) */
+  --app-background: #f4f7fc;
+  --surface-primary: #ffffff;
+  --surface-secondary: #edf3fa;
+  --surface-elevated: #ffffff;
+  --text-primary: #1d3557;
+  --text-body: #334b6b;
+  --text-secondary: #657995;
+  --text-muted: #8999ae;
+  --border-default: #dce6f2;
+
+  /* Legacy / Landing Aliases Mapped to Unified Tokens */
+  --bg-primary: var(--app-background);
+  --bg-secondary: var(--surface-secondary);
+  --bg-elevated: var(--brand-50);
+  --bg-tertiary: var(--brand-100);
+  --bg-hero: #f4f8fe;
+  --bg-deep: #ffffff;
+  --bg-footer: #eef3fa;
+  --bg-header: rgba(255, 255, 255, 0.92);
+  --surface-card: var(--surface-primary);
+  --surface-card-hover: #f7fafe;
+  --border-primary: rgba(78, 136, 217, 0.14);
+  --border-hover: rgba(78, 136, 217, 0.34);
+  --section-divider: rgba(78, 136, 217, 0.18);
+  --accent-primary: var(--brand-primary);
+  --accent-secondary: var(--sky-blue);
+  --accent-highlight: var(--brand-light);
+  --accent-hover: var(--brand-hover);
+  --shadow-color: rgba(29, 53, 87, 0.08);
+  --grid-line-hero: rgba(184, 213, 245, 0.24);
+  --grid-line-major: rgba(143, 184, 245, 0.20);
+  --grid-line-soft: rgba(184, 213, 245, 0.14);
+  --grid-node: rgba(78, 136, 217, 0.28);
+
+  /* Dashboard & Feature Card Gradients (Light — Rich Light-to-Tinted Depth so cards stand out clearly) */
+  --card-surface-bg: #ffffff;
+  --card-surface-border: #dce6f2;
+  --card-overview-bg: linear-gradient(135deg, #dcebff 0%, #edf5ff 50%, #d4eef9 100%);
+  --card-overview-border: rgba(78, 136, 217, 0.36);
+  --card-learning-bg: linear-gradient(135deg, #d7f1f7 0%, #ebf9fc 50%, #cfefe9 100%);
+  --card-learning-border: rgba(56, 178, 200, 0.38);
+  --card-achievement-bg: linear-gradient(135deg, #d6f3e6 0%, #ebfaf3 50%, #d5efe0 100%);
+  --card-achievement-border: rgba(41, 155, 117, 0.36);
+  --card-progress-bg: linear-gradient(135deg, #ddeaff 0%, #eef4ff 50%, #dce4fd 100%);
+  --card-progress-border: rgba(78, 136, 217, 0.36);
+  --card-knowledge-bg: linear-gradient(135deg, #e2e5fd 0%, #eff1fe 50%, #dcdDFb 100%);
+  --card-knowledge-border: rgba(119, 127, 206, 0.38);
+  --card-document-bg: linear-gradient(135deg, #dfeaf8 0%, #eff5fc 50%, #d8e8f8 100%);
+  --card-document-border: rgba(90, 125, 168, 0.34);
+  --card-warning-bg: linear-gradient(135deg, #fdebc8 0%, #fff6e4 50%, #fbe1b2 100%);
+  --card-warning-border: rgba(217, 149, 54, 0.40);
+  --card-danger-bg: linear-gradient(135deg, #fbdbe0 0%, #ffeff1 50%, #f8cfd6 100%);
+  --card-danger-border: rgba(217, 108, 114, 0.40);
+  --card-archive-bg: linear-gradient(135deg, #e5ecf5 0%, #f3f6fb 100%);
+  --card-archive-border: rgba(101, 121, 149, 0.34);
+
+  --dash-stat-blue-bg: var(--card-overview-bg);
+  --dash-stat-blue-border: var(--card-overview-border);
+  --dash-stat-mint-bg: var(--card-achievement-bg);
+  --dash-stat-mint-border: var(--card-achievement-border);
+  --dash-stat-peach-bg: var(--card-danger-bg);
+  --dash-stat-peach-border: var(--card-danger-border);
+  --dash-stat-amber-bg: var(--card-warning-bg);
+  --dash-stat-amber-border: var(--card-warning-border);
+  --dash-next-bg: var(--card-progress-bg);
+  --dash-next-border: var(--card-progress-border);
+  --dash-banner-bg: linear-gradient(125deg, #244f8c 0%, #4e88d9 54%, #48bbd0 100%);
+
+  /* Tailwind/shadcn Semantic Bindings */
+  --background: var(--app-background);
+  --foreground: var(--text-primary);
+  --card: var(--surface-primary);
+  --card-foreground: var(--text-primary);
+  --popover: var(--surface-elevated);
+  --popover-foreground: var(--text-primary);
+  --border: var(--border-default);
+  --input: var(--border-default);
+  --ring: var(--brand-primary);
+
+  --primary: var(--brand-primary);
+  --primary-hover: var(--brand-hover);
   --primary-foreground: #ffffff;
-  --primary-soft: #eaf2ff;
+  --primary-soft: var(--brand-light);
 
-  --accent: #f5a477;
-  --accent-soft: #fff3ea;
-  --accent-foreground: #203b70;
+  --accent: var(--cyan);
+  --accent-soft: var(--cyan-soft);
+  --accent-foreground: var(--text-primary);
 
-  --mint: #bdeedc;
-  --mint-foreground: #1c7a5c;
+  --mint: var(--status-success-soft);
+  --mint-foreground: #1b6f53;
 
-  /* Soft pink accent (Soft Pastel Cosmic Orbit) — a gentle highlight color, never the primary
-     call-to-attention (that stays --accent/orange); a tiny lavender for natural color transitions. */
-  --blush: #f7d9e8;
-  --blush-foreground: #a24d78;
-  --lavender: #e6e0fb;
-  --lavender-foreground: #6b4fc4;
+  --blush: var(--status-danger-soft);
+  --blush-foreground: #a54349;
+  --lavender: var(--indigo-soft);
+  --lavender-foreground: #4c539e;
 
-  /* Teal (tài liệu, kho tri thức) and amber (mục tiêu, ghi nhớ) — section 10.2's remaining two
-     content-color groups, alongside the blue/mint/peach/pink/lavender already above. */
-  --teal: #c9eef0;
-  --teal-foreground: #117a81;
-  --amber: #fde8b8;
-  --amber-foreground: #92650a;
+  --teal: var(--cyan-soft);
+  --teal-foreground: #1a7384;
+  --amber: var(--status-warning-soft);
+  --amber-foreground: #935f14;
 
-  --muted: #eef3fc;
-  --muted-foreground: #6b7a99;
+  --muted: var(--surface-secondary);
+  --muted-foreground: var(--text-secondary);
 
-  --success: #52c99a;
-  --warning: #e8954a;
-  --danger: #dc2626;
-  --info: #4e88d9;
+  --success: var(--status-success);
+  --warning: var(--status-warning);
+  --danger: var(--status-danger);
+  --info: var(--status-info);
 
   --radius-card: 12px;
   --radius-control: 10px;
   --radius-badge: 8px;
 
-  --shadow-card: 0 8px 20px rgba(32, 59, 112, 0.16);
+  --shadow-card: 0 8px 22px rgba(29, 53, 87, 0.08);
 }
 
-/* shortcut: dark values are reasonable inversions of the light palette, not
-   separately specified by the design brief; revisit once a real dark theme
-   is designed. */
-.dark {
-  --background: #0f1629;
-  --foreground: #e8ecf5;
-  --card: #141b30;
-  --card-foreground: #e8ecf5;
-  --popover: #141b30;
-  --popover-foreground: #e8ecf5;
-  --border: #283150;
-  --input: #283150;
-  --ring: #1e5aa8;
+.dark,
+:root[data-theme='dark'] {
+  /* ==========================================================================
+   * NAVILEARN UNIFIED COLOR DESIGN SYSTEM — Brand #4E88D9 (Dark Mode)
+   * ========================================================================== */
+  --brand-primary: #76a9f0;
+  --brand-hover: #91baf5;
+  --brand-active: #4e88d9;
+  --brand-light: #20334d;
+  --brand-soft: #263d5b;
+  --brand-deep: #182840;
+
+  --cyan-soft: rgba(72, 187, 208, 0.16);
+  --indigo-soft: rgba(119, 127, 206, 0.18);
+
+  --status-success: #4adeb0;
+  --status-success-soft: rgba(41, 155, 117, 0.22);
+  --status-warning: #f5b759;
+  --status-warning-soft: rgba(217, 149, 54, 0.22);
+  --status-danger: #f08a90;
+  --status-danger-soft: rgba(217, 108, 114, 0.22);
+  --status-info: #76a9f0;
+  --status-info-soft: rgba(78, 136, 217, 0.22);
+
+  /* Core Surfaces & Typography (Dark) */
+  --app-background: #101b2d;
+  --surface-primary: #182840;
+  --surface-secondary: #20334d;
+  --surface-elevated: #263d5b;
+  --text-primary: #f1f6fd;
+  --text-body: #d3e0f0;
+  --text-secondary: #b5c5d9;
+  --text-muted: #91a5bf;
+  --border-default: #354d6b;
+
+  /* Legacy / Landing Aliases Mapped to Unified Tokens */
+  --bg-primary: var(--app-background);
+  --bg-secondary: var(--surface-primary);
+  --bg-elevated: var(--surface-secondary);
+  --bg-tertiary: var(--surface-elevated);
+  --bg-hero: #132036;
+  --bg-deep: #0e1828;
+  --bg-footer: #0c1523;
+  --bg-header: rgba(16, 27, 45, 0.92);
+  --surface-card: var(--surface-primary);
+  --surface-card-hover: var(--surface-secondary);
+  --border-primary: var(--border-default);
+  --border-hover: rgba(118, 169, 240, 0.45);
+  --section-divider: rgba(118, 169, 240, 0.22);
+  --accent-primary: var(--brand-primary);
+  --accent-secondary: var(--brand-hover);
+  --accent-highlight: var(--ice-blue);
+  --accent-hover: var(--brand-hover);
+  --shadow-color: rgba(5, 10, 20, 0.44);
+  --grid-line-hero: rgba(97, 152, 216, 0.15);
+  --grid-line-major: rgba(97, 152, 216, 0.16);
+  --grid-line-soft: rgba(97, 152, 216, 0.09);
+  --grid-node: rgba(118, 169, 240, 0.34);
+
+  /* Dashboard & Feature Card Gradients (Dark — Distinct Luminous-to-Deep Jewel/Ocean Contrast) */
+  --card-surface-bg: #182840;
+  --card-surface-border: #354d6b;
+  --card-overview-bg: linear-gradient(135deg, #234b8a 0%, #1b3b6f 52%, #173059 100%);
+  --card-overview-border: rgba(122, 184, 252, 0.46);
+  --card-learning-bg: linear-gradient(135deg, #1b526e 0%, #17415a 52%, #15334a 100%);
+  --card-learning-border: rgba(94, 218, 238, 0.45);
+  --card-achievement-bg: linear-gradient(135deg, #19544c 0%, #174340 52%, #153436 100%);
+  --card-achievement-border: rgba(88, 228, 180, 0.45);
+  --card-progress-bg: linear-gradient(135deg, #214680 0%, #1d3969 52%, #22315c 100%);
+  --card-progress-border: rgba(130, 182, 250, 0.45);
+  --card-knowledge-bg: linear-gradient(135deg, #2e3e7a 0%, #253366 52%, #1d2952 100%);
+  --card-knowledge-border: rgba(158, 166, 248, 0.46);
+  --card-document-bg: linear-gradient(135deg, #223f68 0%, #1c3457 52%, #182c4a 100%);
+  --card-document-border: rgba(138, 178, 224, 0.40);
+  --card-warning-bg: linear-gradient(135deg, #5c411d 0%, #48331b 52%, #35271a 100%);
+  --card-warning-border: rgba(248, 192, 98, 0.48);
+  --card-danger-bg: linear-gradient(135deg, #61283b 0%, #4b2233 52%, #371c2b 100%);
+  --card-danger-border: rgba(246, 145, 154, 0.48);
+  --card-archive-bg: linear-gradient(135deg, #263b59 0%, #1c2d45 100%);
+  --card-archive-border: rgba(145, 165, 191, 0.38);
+
+  --dash-stat-blue-bg: var(--card-overview-bg);
+  --dash-stat-blue-border: var(--card-overview-border);
+  --dash-stat-mint-bg: var(--card-achievement-bg);
+  --dash-stat-mint-border: var(--card-achievement-border);
+  --dash-stat-peach-bg: var(--card-danger-bg);
+  --dash-stat-peach-border: var(--card-danger-border);
+  --dash-stat-amber-bg: var(--card-warning-bg);
+  --dash-stat-amber-border: var(--card-warning-border);
+  --dash-next-bg: var(--card-progress-bg);
+  --dash-next-border: var(--card-progress-border);
+  --dash-banner-bg: linear-gradient(125deg, #1b3a6b 0%, #26599e 54%, #1f6d82 100%);
+
+  /* Tailwind/shadcn Semantic Bindings */
+  --background: var(--app-background);
+  --foreground: var(--text-primary);
+  --card: var(--surface-primary);
+  --card-foreground: var(--text-primary);
+  --popover: var(--surface-elevated);
+  --popover-foreground: var(--text-primary);
+  --border: var(--border-default);
+  --input: var(--border-default);
+  --ring: var(--brand-primary);
 
   --primary: #4e88d9;
-  --primary-hover: #6fa3e8;
+  --primary-hover: var(--brand-hover);
   --primary-foreground: #ffffff;
-  --primary-soft: #1c2b4a;
+  --primary-soft: var(--surface-secondary);
 
-  --accent: #f5a477;
-  --accent-soft: #3a2c20;
-  --accent-foreground: #0f1629;
+  --accent: var(--cyan);
+  --accent-soft: var(--cyan-soft);
+  --accent-foreground: var(--text-primary);
 
-  --mint: #52c99a;
-  --mint-foreground: #e8ecf5;
+  --mint: var(--status-success-soft);
+  --mint-foreground: #6fe3bd;
 
-  --blush: #4a2c40;
-  --blush-foreground: #f3c9df;
-  --lavender: #241f3d;
-  --lavender-foreground: #c3b4f5;
+  --blush: var(--status-danger-soft);
+  --blush-foreground: #f4a4a9;
+  --lavender: var(--indigo-soft);
+  --lavender-foreground: #b8bef5;
 
-  --teal: #16343a;
-  --teal-foreground: #6fd9e0;
-  --amber: #3a2c12;
-  --amber-foreground: #f3c05f;
+  --teal: var(--cyan-soft);
+  --teal-foreground: #7be0ef;
+  --amber: var(--status-warning-soft);
+  --amber-foreground: #f7c779;
 
-  --muted: #1a2238;
-  --muted-foreground: #8a94a8;
+  --muted: var(--surface-secondary);
+  --muted-foreground: var(--text-secondary);
 
-  --success: #16a34a;
-  --warning: #f59e0b;
-  --danger: #ef4444;
-  --info: #3b82f6;
+  --success: var(--status-success);
+  --warning: var(--status-warning);
+  --danger: var(--status-danger);
+  --info: var(--status-info);
 
-  --shadow-card: 0 8px 20px rgba(0, 0, 0, 0.45);
+  --shadow-card: 0 10px 28px rgba(5, 10, 20, 0.42);
 }
 
 @theme inline {
@@ -276,16 +472,26 @@
    dark mode. `theme-switching` (set by utils/theme.ts for one frame) makes every surface flip in
    the same paint instead of each fading at its own transition speed. */
 html {
-  background-color: var(--background);
+  background-color: var(--bg-primary, var(--background));
   color-scheme: light;
 }
-html.dark {
+html.dark,
+html[data-theme='dark'] {
   color-scheme: dark;
 }
-html.theme-switching *,
-html.theme-switching *::before,
-html.theme-switching *::after {
-  transition: none !important;
+@media (prefers-reduced-motion: no-preference) {
+  body,
+  .nl-editorial,
+  .nl-editorial section,
+  .nl-editorial header,
+  .nl-editorial footer,
+  .tw-scope {
+    transition:
+      background-color 220ms ease,
+      color 220ms ease,
+      border-color 220ms ease,
+      box-shadow 220ms ease;
+  }
 }
 
 /* Browser autofill fires no React onChange event, so uncontrolled inputs (FloatingInput) never

@@ -18,6 +18,7 @@ import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { TheoryBlockViewer } from '@/components/TheoryBlockViewer';
+import { EmptyValue } from '@/components/DetailView';
 import { cn } from '@/lib/utils';
 import { getQuestion } from '@/services/question-bank';
 import { getConcept } from '@/services/knowledge';
@@ -110,7 +111,7 @@ function StageContentTab({ session }: { session: PlanSession }) {
               <Circle className="h-4 w-4 shrink-0 text-muted-foreground" />
             )}
             <span className="min-w-0 flex-1 truncate font-medium text-foreground">
-              {!q.concept ? '—' : typeof q.concept === 'string' ? q.concept : q.concept.name}
+              {!q.concept ? <EmptyValue /> : typeof q.concept === 'string' ? q.concept : q.concept.name}
             </span>
           </li>
         ))}
@@ -438,11 +439,13 @@ export function LearningPathOverview({
        * proposed-plan preview — ported from the now-removed standalone "Lộ trình học tập" page so
        * this tab keeps that view instead of losing it. */}
       <Dialog open={roadmapTreeOpen} onOpenChange={setRoadmapTreeOpen}>
-        <DialogContent size="xl" className="max-h-[85vh] overflow-y-auto">
+        <DialogContent expandable size="xl" className="flex max-h-[85dvh] flex-col">
           <DialogHeader>
             <DialogTitle>Sơ đồ cây lộ trình</DialogTitle>
           </DialogHeader>
-          <RoadmapTree sessions={plan.sessions} readOnly />
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            <RoadmapTree sessions={plan.sessions} readOnly />
+          </div>
         </DialogContent>
       </Dialog>
     </div>

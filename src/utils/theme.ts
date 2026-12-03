@@ -1,9 +1,9 @@
 import { useSyncExternalStore } from 'react';
 
-// Single source of truth for light/dark mode. The `.dark` class on <html> drives every CSS token
-// (src/styles/tailwind.css). Per-browser display preference, so localStorage (not the account) is
-// the right place for it. index.html applies the same key inline before first paint, so there is
-// no light->dark flash on refresh — keep STORAGE_KEY in sync with that inline script.
+// Single source of truth for light/dark mode across Landing, Auth, Student, and Admin.
+// Both `data-theme="light|dark"` and `.dark` on <html> are kept in sync so every CSS token
+// and Tailwind `dark:` variant updates together. index.html applies the same key inline before
+// first paint to prevent FOUC — keep STORAGE_KEY in sync with that inline script.
 const STORAGE_KEY = 'navilearn-theme';
 export type ThemeMode = 'light' | 'dark';
 
@@ -20,29 +20,26 @@ export function getStoredTheme(): ThemeMode {
 }
 
 function currentTheme(): ThemeMode {
+  if (typeof document === 'undefined') return 'light';
+  const attr = document.documentElement.getAttribute('data-theme');
+  if (attr === 'dark' || attr === 'light') return attr;
   return document.documentElement.classList.contains('dark') ? 'dark' : 'light';
 }
 
 function setDomTheme(mode: ThemeMode) {
   const root = document.documentElement;
+  root.setAttribute('data-theme', mode);
   root.classList.toggle('dark', mode === 'dark');
   root.style.colorScheme = mode;
 }
 
-/** Applies a theme everywhere at once. Transitions are suspended for one frame so every surface
- * (cards, borders, inputs…) switches in the same paint instead of each fading at its own speed. */
 export function applyTheme(mode: ThemeMode): void {
-  const root = document.documentElement;
-  root.classList.add('theme-switching');
   setDomTheme(mode);
   try {
     localStorage.setItem(STORAGE_KEY, mode);
   } catch {
-    // best-effort only; the class is still applied for this page view.
+    // best-effort only; the attribute/class is still applied for this page view.
   }
-  // Force a style flush, then re-enable transitions on the next frame.
-  void root.offsetHeight;
-  requestAnimationFrame(() => root.classList.remove('theme-switching'));
   listeners.forEach((l) => l());
 }
 

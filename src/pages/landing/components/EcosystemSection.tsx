@@ -105,23 +105,23 @@ export function EcosystemSection({ externalBranchId }: { externalBranchId: strin
   return (
     <section
       id="ecosystem"
-      className="nl-swiss-grid bg-[#f7f9fc] py-14 sm:py-20 lg:py-24"
+      className="nl-swiss-grid bg-[var(--bg-secondary)] py-14 sm:py-20 lg:py-24"
     >
       <div className="mx-auto max-w-[1180px] px-5 sm:px-8 lg:px-12">
-        <div className="flex flex-col justify-between gap-6 border-b border-[#172b4d]/8 pb-7 md:flex-row md:items-end">
+        <div className="flex flex-col justify-between gap-6 border-b border-[var(--border-primary)] pb-7 md:flex-row md:items-end">
           <div>
             <FadeUp>
-              <div className="flex items-center gap-2.5 text-xs font-bold uppercase tracking-[0.18em] text-[#4e88d9]">
+              <div className="flex items-center gap-2.5 text-xs font-bold uppercase tracking-[0.18em] text-[var(--accent-primary)]">
                 <span className="h-px w-8 bg-[#4e88d9]" />
                 <span>03 // HỆ SINH THÁI NAVILEARN</span>
               </div>
             </FadeUp>
-            <h2 className="nl-heading mt-3 max-w-2xl text-[clamp(24px,3.2vw,36px)] font-bold leading-[1.15] text-[#172b4d]">
+            <h2 className="nl-heading mt-3 max-w-2xl text-[clamp(24px,3.2vw,36px)] font-bold leading-[1.15] text-[var(--text-primary)]">
               <LineReveal delay={0.04}>Mọi thứ bạn cần để đi từ học tập đến làm chủ kiến thức.</LineReveal>
             </h2>
           </div>
           <FadeUp delay={0.12}>
-            <p className="max-w-md text-sm leading-relaxed text-[#172b4d]/70">
+            <p className="max-w-md text-sm leading-relaxed text-[var(--text-secondary)]">
               Di chuột hoặc chạm vào từng nhánh trên bản đồ tri thức để khám phá cách bốn trụ cột vận hành khép kín.
             </p>
           </FadeUp>
@@ -133,11 +133,11 @@ export function EcosystemSection({ externalBranchId }: { externalBranchId: strin
             <div
               onMouseEnter={() => setPaused(true)}
               onMouseLeave={() => setPaused(false)}
-              className="hidden rounded-2xl border border-[#172b4d]/8 bg-white p-4 shadow-md shadow-[#172b4d]/5 sm:block sm:p-6"
+              className="hidden rounded-2xl border border-[var(--border-primary)] bg-[var(--surface-card)] p-4 shadow-md shadow-[var(--shadow-color)] sm:block sm:p-6"
             >
-              <div className="mb-2 flex items-center justify-between text-[11px] font-medium uppercase tracking-widest text-[#172b4d]/45">
+              <div className="mb-2 flex items-center justify-between text-[11px] font-medium uppercase tracking-widest text-[var(--text-secondary)]">
                 <span>BẢN ĐỒ TRI THỨC TƯƠNG TÁC</span>
-                <span className="inline-flex items-center gap-1.5 text-[#4e88d9]">
+                <span className="inline-flex items-center gap-1.5 text-[var(--accent-primary)]">
                   <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#4e88d9]" />
                   {paused ? 'ĐANG CHỌN THỦ CÔNG' : 'CHUYỂN ĐỘNG TỰ ĐỘNG'}
                 </span>
@@ -388,8 +388,8 @@ export function EcosystemSection({ externalBranchId }: { externalBranchId: strin
                     onClick={() => selectNode(branch.id)}
                     className={`relative flex w-full items-center justify-between rounded-2xl border p-4 text-left transition-all duration-200 ${
                       isActive
-                        ? 'border-[#4e88d9]/40 bg-white shadow-md'
-                        : 'border-[#172b4d]/8 bg-white/80 shadow-sm'
+                        ? 'border-[#4e88d9]/40 bg-[var(--surface-card)] shadow-md'
+                        : 'border-[var(--border-primary)] bg-[var(--surface-card)]/85 shadow-sm'
                     }`}
                   >
                     <span
@@ -398,13 +398,13 @@ export function EcosystemSection({ externalBranchId }: { externalBranchId: strin
                       }`}
                     />
                     <div className="flex items-center gap-3">
-                      <span className="text-xs font-bold text-[#4e88d9]">{branch.code}</span>
+                      <span className="text-xs font-bold text-[var(--accent-primary)]">{branch.code}</span>
                       <div>
-                        <div className="nl-heading text-sm font-bold text-[#172b4d]">{branch.name}</div>
-                        <div className="text-xs text-[#172b4d]/65">{branch.viTitle}</div>
+                        <div className="nl-heading text-sm font-bold text-[var(--text-primary)]">{branch.name}</div>
+                        <div className="text-xs text-[var(--text-secondary)]">{branch.viTitle}</div>
                       </div>
                     </div>
-                    <Icon className={`h-4 w-4 ${isActive ? 'text-[#4e88d9]' : 'text-[#172b4d]/40'}`} />
+                    <Icon className={`h-4 w-4 ${isActive ? 'text-[var(--accent-primary)]' : 'text-[var(--text-secondary)]'}`} />
                   </button>
                 );
               })}
@@ -417,18 +417,18 @@ export function EcosystemSection({ externalBranchId }: { externalBranchId: strin
               initial={reduced ? false : { opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-              className="rounded-2xl border border-[#172b4d]/8 bg-white p-5 shadow-md shadow-[#172b4d]/5 sm:p-6"
+              className="rounded-2xl border border-[var(--border-primary)] bg-[var(--surface-card)] p-5 shadow-md shadow-[var(--shadow-color)] sm:p-6"
             >
-              <div className="flex items-center justify-between border-b border-[#172b4d]/8 pb-4">
+              <div className="flex items-center justify-between border-b border-[var(--border-primary)] pb-4">
                 <div className="flex items-center gap-3">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#eaf2ff] text-[#4e88d9]">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--bg-tertiary)] text-[var(--accent-primary)]">
                     <activeBranch.icon className="h-5 w-5" />
                   </div>
                   <div>
-                    <div className="text-xs font-bold tracking-[0.16em] text-[#4e88d9]">
+                    <div className="text-xs font-bold tracking-[0.16em] text-[var(--accent-primary)]">
                       NHÁNH {activeBranch.code} // {activeBranch.name}
                     </div>
-                    <h3 className="nl-heading mt-0.5 text-xl font-bold text-[#172b4d]">
+                    <h3 className="nl-heading mt-0.5 text-xl font-bold text-[var(--text-primary)]">
                       {activeBranch.viTitle}
                     </h3>
                   </div>
@@ -437,7 +437,7 @@ export function EcosystemSection({ externalBranchId }: { externalBranchId: strin
 
               <ul className="mt-5 space-y-3">
                 {activeBranch.items.map((point) => (
-                  <li key={point} className="flex items-start gap-3 text-sm leading-relaxed text-[#172b4d]/85">
+                  <li key={point} className="flex items-start gap-3 text-sm leading-relaxed text-[var(--text-secondary)]">
                     <span className="mt-1 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#4e88d9] text-white">
                       <Check className="h-2.5 w-2.5" strokeWidth={3} />
                     </span>
@@ -446,11 +446,11 @@ export function EcosystemSection({ externalBranchId }: { externalBranchId: strin
                 ))}
               </ul>
 
-              <div className="mt-5 rounded-xl border border-[#4e88d9]/15 bg-[#f7f9fc] px-4 py-3.5 text-xs leading-relaxed text-[#172b4d]/75">
+              <div className="mt-5 rounded-xl border border-[#4e88d9]/15 bg-[var(--bg-secondary)] px-4 py-3.5 text-xs leading-relaxed text-[var(--text-secondary)]">
                 {activeBranch.detailNote}
               </div>
 
-              <div className="mt-5 grid grid-cols-4 gap-1.5 border-t border-[#172b4d]/8 pt-4">
+              <div className="mt-5 grid grid-cols-4 gap-1.5 border-t border-[var(--border-primary)] pt-4">
                 {ECOSYSTEM_BRANCHES.map((b) => (
                   <button
                     key={b.id}
@@ -458,8 +458,8 @@ export function EcosystemSection({ externalBranchId }: { externalBranchId: strin
                     onClick={() => selectNode(b.id)}
                     className={`rounded-lg py-2 text-center text-[11px] font-bold tracking-wider transition-colors duration-200 ${
                       activeId === b.id
-                        ? 'bg-[#172b4d] text-white'
-                        : 'bg-[#f7f9fc] text-[#172b4d]/60 hover:bg-[#eaf2ff] hover:text-[#4e88d9]'
+                        ? 'bg-[#172b4d] text-white dark:bg-[#4e88d9]'
+                        : 'bg-[var(--bg-secondary)] text-[var(--text-secondary)] hover:bg-[var(--bg-tertiary)] hover:text-[var(--accent-primary)]'
                     }`}
                   >
                     {b.name}

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { ChevronDown, GraduationCap } from 'lucide-react';
@@ -251,6 +251,11 @@ export function Sidebar({
   const { pathname } = useLocation();
   const dark = variant === 'dark';
 
+  useEffect(() => {
+    if (mobileOpen) onMobileClose();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pathname]);
+
   const header = (collapsedMode: boolean) => (
     <div
       className={cn(
@@ -302,7 +307,7 @@ export function Sidebar({
               exit={{ x: -280 }}
               transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
               className={cn(
-                'fixed left-0 top-0 z-50 flex h-screen w-[288px] flex-col border-r border-border bg-card lg:hidden',
+                'fixed left-0 top-0 z-50 flex h-[100dvh] w-[288px] max-w-[85vw] flex-col border-r border-border bg-card lg:hidden',
                 dark && 'dark',
               )}
             >

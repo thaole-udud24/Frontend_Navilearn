@@ -216,30 +216,78 @@ export function AnimatedCounter({ value, suffix = '', className = '' }: Animated
   );
 }
 
+type SectionTone = 'hero' | 'deep' | 'grid' | 'elevated' | 'footer' | 'white';
+export type PuzzleVariant = 'left-tab' | 'dual-stagger' | 'right-tab' | 'triple-wave' | 'soft-dip';
+
 interface SectionSeamProps {
-  from: 'grid' | 'white';
-  to: 'grid' | 'white';
+  from: SectionTone;
+  to: SectionTone;
+  variant?: PuzzleVariant;
 }
 
-/** Soft tonal blend + hairline draw between grid (#f7f9fc) and white (#ffffff) sections. */
-export function SectionSeam({ from, to }: SectionSeamProps) {
+const TONE_BG: Record<SectionTone, string> = {
+  hero: 'var(--bg-hero, #f6f9fe)',
+  deep: 'var(--bg-deep, #ffffff)',
+  white: 'var(--bg-deep, #ffffff)',
+  grid: 'var(--bg-secondary, #f2f6fc)',
+  elevated: 'var(--bg-elevated, #edf3fc)',
+  footer: 'var(--bg-footer, #f7f9fc)',
+};
+
+// Generates an authentic jigsaw puzzle knob (down) or socket (up) along baseline y = 32
+function jigsawTab(cx: number, dir: 'down' | 'up'): string {
+  const s = dir === 'down' ? 1 : -1;
+  return [
+    `L ${cx - 24},32`,
+    `C ${cx - 11},32 ${cx - 8},${32 + 6 * s} ${cx - 12},${32 + 11 * s}`,
+    `C ${cx - 18},${32 + 17 * s} ${cx - 15},${32 + 26 * s} ${cx},${32 + 26 * s}`,
+    `C ${cx + 15},${32 + 26 * s} ${cx + 18},${32 + 17 * s} ${cx + 12},${32 + 11 * s}`,
+    `C ${cx + 8},${32 + 6 * s} ${cx + 11},32 ${cx + 24},32`,
+  ].join(' ');
+}
+
+// Staggered interlocking jigsaw curves inside viewBox 0 0 1440 64 (baseline y = 32).
+// Center-zone tabs ensure mobile/tablet always show true circular puzzle knobs with preserveAspectRatio="xMidYMid slice".
+const PUZZLE_CURVES: Record<PuzzleVariant, string> = {
+  'left-tab': `M 0,32 ${jigsawTab(290, 'down')} ${jigsawTab(660, 'up')} ${jigsawTab(1060, 'down')} L 1440,32`,
+  'dual-stagger': `M 0,32 ${jigsawTab(340, 'up')} ${jigsawTab(760, 'down')} ${jigsawTab(1140, 'up')} L 1440,32`,
+  'right-tab': `M 0,32 ${jigsawTab(260, 'down')} ${jigsawTab(680, 'down')} ${jigsawTab(1080, 'up')} L 1440,32`,
+  'triple-wave': `M 0,32 ${jigsawTab(320, 'up')} ${jigsawTab(640, 'down')} ${jigsawTab(960, 'up')} ${jigsawTab(1220, 'down')} L 1440,32`,
+  'soft-dip': `M 0,32 ${jigsawTab(390, 'down')} ${jigsawTab(790, 'up')} ${jigsawTab(1160, 'down')} L 1440,32`,
+};
+
+/** Interlocking SVG jigsaw puzzle divider — complements adjacent section surfaces with zero gap. */
+export function SectionSeam({ from, to, variant = 'left-tab' }: SectionSeamProps) {
   const { reduced } = useResponsiveMotion();
-  const fromBg = from === 'grid' ? '#f7f9fc' : '#ffffff';
-  const toBg = to === 'grid' ? '#f7f9fc' : '#ffffff';
+  const fromBg = TONE_BG[from];
+  const toBg = TONE_BG[to];
+  const curve = PUZZLE_CURVES[variant];
+  const topShape = `${curve} L 1440,0 L 0,0 Z`;
 
   return (
     <div
       aria-hidden="true"
-      className="relative h-8 w-full overflow-hidden sm:h-10"
-      style={{ background: `linear-gradient(to bottom, ${fromBg}, ${toBg})` }}
+      className="relative w-full overflow-hidden leading-none"
+      style={{ backgroundColor: toBg }}
     >
-      <motion.div
-        initial={reduced ? false : { scaleX: 0, opacity: 0 }}
-        whileInView={reduced ? undefined : { scaleX: 1, opacity: 1 }}
-        viewport={{ once: true, amount: 0.8 }}
-        transition={{ duration: 0.7, ease: MOTION_EASE }}
-        className="mx-auto mt-4 h-px max-w-[1180px] origin-left bg-gradient-to-r from-transparent via-[#4e88d9]/25 to-transparent sm:mt-5"
-      />
+      <svg
+        viewBox="0 0 1440 64"
+        preserveAspectRatio="xMidYMid slice"
+        className="block h-11 w-full sm:h-12 lg:h-14"
+      >
+        <path d={topShape} fill={fromBg} />
+        <motion.path
+          d={curve}
+          fill="none"
+          stroke="var(--section-divider)"
+          strokeWidth="1"
+          vectorEffect="non-scaling-stroke"
+          initial={reduced ? false : { opacity: 0.6 }}
+          whileInView={reduced ? undefined : { opacity: 1 }}
+          viewport={{ once: true, amount: 0.6 }}
+          transition={{ duration: 0.45, ease: MOTION_EASE }}
+        />
+      </svg>
     </div>
   );
 }

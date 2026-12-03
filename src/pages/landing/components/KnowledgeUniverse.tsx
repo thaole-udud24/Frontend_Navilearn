@@ -237,6 +237,9 @@ export function KnowledgeUniverse({
       }
 
       // Vẽ các node theo độ sâu z
+      const isDarkTheme =
+        document.documentElement.getAttribute('data-theme') === 'dark' ||
+        document.documentElement.classList.contains('dark');
       projected
         .sort((a, b) => b.z - a.z)
         .forEach((p) => {
@@ -244,7 +247,7 @@ export function KnowledgeUniverse({
           const r = p.radius * p.scale;
 
           if (p.isMajor && isFront) {
-            ctx.fillStyle = 'rgba(78, 136, 217, 0.18)';
+            ctx.fillStyle = isDarkTheme ? 'rgba(112, 169, 238, 0.24)' : 'rgba(78, 136, 217, 0.18)';
             ctx.beginPath();
             ctx.arc(p.sx, p.sy, r * 2.4, 0, Math.PI * 2);
             ctx.fill();
@@ -252,11 +255,17 @@ export function KnowledgeUniverse({
 
           ctx.fillStyle = p.isMajor
             ? isFront
-              ? '#4e88d9'
+              ? isDarkTheme
+                ? '#70a9ee'
+                : '#4e88d9'
               : '#a9c9f5'
             : isFront
-              ? '#172b4d'
-              : 'rgba(23, 43, 77, 0.25)';
+              ? isDarkTheme
+                ? '#dbeafe'
+                : '#172b4d'
+              : isDarkTheme
+                ? 'rgba(148, 184, 240, 0.35)'
+                : 'rgba(23, 43, 77, 0.25)';
 
           ctx.beginPath();
           ctx.arc(p.sx, p.sy, r, 0, Math.PI * 2);
@@ -327,7 +336,7 @@ export function KnowledgeUniverse({
       onMouseLeave={handleMouseLeave}
       className="relative h-[320px] w-full select-none sm:h-[360px] md:h-[380px] lg:h-[420px]"
     >
-      <div className="pointer-events-none absolute left-2 top-1 flex items-center gap-2 text-[11px] font-medium uppercase tracking-widest text-[#172b4d]/45">
+      <div className="pointer-events-none absolute left-2 top-1 flex items-center gap-2 text-[11px] font-medium uppercase tracking-widest text-[var(--text-muted)]">
         <span>Vũ trụ tri thức</span>
       </div>
 
@@ -343,27 +352,27 @@ export function KnowledgeUniverse({
             onMouseLeave={() => setHoveredNode(null)}
             onClick={() => onSelectConcept && onSelectConcept(node.id)}
             style={{ left: node.x, top: node.y }}
-            className={`group absolute z-10 flex items-center gap-2.5 rounded-xl border bg-white/95 px-3 py-2 text-left shadow-sm transition-all duration-300 ${
+            className={`group absolute z-10 flex items-center gap-2.5 rounded-xl border bg-[var(--surface-card)]/85 px-3 py-2 text-left shadow-sm backdrop-blur-md transition-all duration-300 ${
               isSelected
-                ? '-translate-y-0.5 border-[#4e88d9]/50 shadow-lg shadow-[#4e88d9]/15'
-                : 'border-[#172b4d]/10 hover:border-[#4e88d9]/40 hover:shadow-md'
+                ? '-translate-y-0.5 border-[var(--border-hover)] bg-[var(--surface-card-hover)]/95 shadow-lg shadow-[#4e88d9]/15'
+                : 'border-[var(--border-primary)] hover:border-[var(--border-hover)] hover:bg-[var(--surface-card-hover)]/90 hover:shadow-md'
             }`}
           >
             <span
               className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-[11px] font-bold transition-colors ${
                 isSelected
                   ? 'bg-[#4e88d9] text-white'
-                  : 'bg-[#eaf2ff] text-[#4e88d9] group-hover:bg-[#4e88d9] group-hover:text-white'
+                  : 'bg-[var(--bg-tertiary)] text-[var(--accent-primary)] group-hover:bg-[#4e88d9] group-hover:text-white'
               }`}
             >
               {node.code}
             </span>
             <div className="hidden sm:block">
-              <div className="nl-heading text-xs font-bold tracking-wider text-[#172b4d]">{node.label}</div>
-              <div className="text-[11px] text-[#172b4d]/60">{node.sub}</div>
+              <div className="nl-heading text-xs font-bold tracking-wider text-[var(--text-primary)]">{node.label}</div>
+              <div className="text-[11px] text-[var(--text-secondary)]">{node.sub}</div>
             </div>
             <div className="sm:hidden">
-              <div className="nl-heading text-[11px] font-bold text-[#172b4d]">{node.label}</div>
+              <div className="nl-heading text-[11px] font-bold text-[var(--text-primary)]">{node.label}</div>
             </div>
           </button>
         );

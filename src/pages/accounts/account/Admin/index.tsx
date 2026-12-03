@@ -33,6 +33,7 @@ import type { FetchParams, RowAction } from '@/components/DataTablePage/types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { StatCard } from '@/components/StatCard';
 import { StatusBadge } from '@/components/StatusBadge';
+import { EmptyValue } from '@/components/DetailView';
 import {
   createUser,
   exportUsers,
@@ -531,7 +532,7 @@ export default function AdminAccountPage() {
                       </StatusBadge>
                     </td>
                     <td className="p-3">{log.ip}</td>
-                    <td className="p-3">{log.reason || '—'}</td>
+                    <td className="p-3">{log.reason || <EmptyValue />}</td>
                   </tr>
                 ))}
               </tbody>
