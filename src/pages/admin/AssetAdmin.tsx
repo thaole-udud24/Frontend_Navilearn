@@ -34,7 +34,7 @@ function DocumentRoleSelect({ value, onChange }: { value: DocumentRole; onChange
   return (
     <Select value={value} onValueChange={(v) => onChange(v as DocumentRole)}>
       <SelectTrigger>
-        <SelectValue />
+        <SelectValue placeholder="Chọn loại tài liệu" />
       </SelectTrigger>
       <SelectContent>
         {DOCUMENT_ROLES.map((role) => (
@@ -63,9 +63,15 @@ function formatSize(bytes: number) {
 
 const formatDateTime = (iso: string) => new Date(iso).toLocaleString('vi-VN');
 
-async function fetchAssets({ page, pageSize }: FetchParams) {
-  const res = await listAssets({ page, limit: pageSize });
-  return { data: res.data, total: res.meta?.total ?? res.data.length };
+async function fetchAssets({ page, pageSize, search }: FetchParams) {
+  // shortcut: BE asset list has no text-search param yet — fetch one page (cap 100) and
+  // filter/paginate client-side; upgrade to a server `q` param if the bank grows past that.
+  const res = await listAssets({ page: 1, limit: 100 });
+  const filtered = search
+    ? res.data.filter((a) => a.title.toLowerCase().includes(search.toLowerCase()))
+    : res.data;
+  const start = (page - 1) * pageSize;
+  return { data: filtered.slice(start, start + pageSize), total: filtered.length };
 }
 
 const splitTags = (tags: string) => tags.split(',').map((t) => t.trim()).filter(Boolean);
@@ -137,7 +143,7 @@ function AssetRecordDialog({ record, onClose, onSaved }: {
         )}
       </FormField>
       <FormField label="Tên tài liệu" required={!readOnly}>
-        {readOnly ? displayValue(title) : <Input value={title} onChange={(event) => setTitle(event.target.value)} />}
+        {readOnly ? displayValue(title) : <Input value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Nhập tên tài liệu" />}
       </FormField>
       <FormField label="Loại tài liệu">
         {readOnly ? displayValue(ROLE_LABEL[documentRole]) : (
@@ -146,7 +152,7 @@ function AssetRecordDialog({ record, onClose, onSaved }: {
       </FormField>
       <FormField label="Môn học">
         {readOnly ? displayValue(asset ? conceptName(asset.concept) : '') : (
-          <ConceptSelect value={concept} onChange={setConcept} placeholder="Môn học (không bắt buộc)" />
+          <ConceptSelect value={concept} onChange={setConcept} placeholder="Chọn môn học" />
         )}
       </FormField>
       <FormField label="Tài liệu quan trọng">
@@ -161,13 +167,13 @@ function AssetRecordDialog({ record, onClose, onSaved }: {
       </FormField>
       <FormField label="Mô tả">
         {readOnly ? displayValue(description) : (
-          <Input value={description} onChange={(event) => setDescription(event.target.value)} />
+          <Input value={description} onChange={(event) => setDescription(event.target.value)} placeholder="Nhập mô tả" />
         )}
       </FormField>
       <FormField label="Thẻ">
         {readOnly ? displayValue(tags) : (
           <Input
-            placeholder="Cách nhau bởi dấu phẩy"
+            placeholder="Nhập thẻ"
             value={tags}
             onChange={(event) => setTags(event.target.value)}
           />
@@ -223,7 +229,7 @@ function ImportDialog({ open, onOpenChange, onImported }: { open: boolean; onOpe
             accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
             onChange={(e) => setFiles(Array.from(e.target.files ?? []))}
           />
-          <ConceptSelect value={concept} onChange={setConcept} placeholder="Môn học áp dụng cho tất cả (không bắt buộc)" />
+          <ConceptSelect value={concept} onChange={setConcept} placeholder="Chọn môn học áp dụng cho tất cả" />
           <p className="text-xs text-muted-foreground">Tên tài liệu sẽ lấy theo tên tệp.</p>
         </div>
         <DialogFooter>

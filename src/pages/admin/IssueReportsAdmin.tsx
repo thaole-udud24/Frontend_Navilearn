@@ -17,7 +17,7 @@ import type { Question, QuestionIssueReport } from '@/services/question-bank/typ
 import type { ApiError } from '@/services/apiError';
 // B2 "Sửa câu hỏi ngay tại chỗ": reuse the exact same edit dialog/mutation QuestionBankAdmin uses —
 // no parallel editor.
-import { QuestionFormDialog } from './QuestionBankAdmin';
+import { QuestionRecordDialog } from './QuestionBankAdmin';
 
 const REASON_LABEL: Record<string, string> = {
   wrong_answer: 'Đáp án sai',
@@ -93,9 +93,23 @@ export default function IssueReportsAdmin() {
         getRowId={(r) => r._id}
         searchPlaceholder="Tìm trong báo lỗi…"
         emptyLabel="Chưa có báo lỗi nào từ sinh viên"
-        fetcher={async ({ page, pageSize }) => {
-          const res = await listIssueReports({ page, limit: pageSize });
-          return { data: res.data, total: res.meta?.total ?? res.data.length };
+        fetcher={async ({ page, pageSize, search }) => {
+          // shortcut: BE issue-report list has no text-search param yet — fetch one page (cap
+          // 100) and filter/paginate client-side; upgrade to a server `q` param if it grows past that.
+          const res = await listIssueReports({ page: 1, limit: 100 });
+          const q = search.trim().toLowerCase();
+          const filtered = q
+            ? res.data.filter((r) => {
+                const questionText = typeof r.question === 'string' ? '' : r.question?.text ?? '';
+                return (
+                  questionText.toLowerCase().includes(q) ||
+                  (r.description ?? '').toLowerCase().includes(q) ||
+                  (REASON_LABEL[r.reason] ?? r.reason).toLowerCase().includes(q)
+                );
+              })
+            : res.data;
+          const start = (page - 1) * pageSize;
+          return { data: filtered.slice(start, start + pageSize), total: filtered.length };
         }}
         rowActions={[
           {
@@ -140,12 +154,14 @@ export default function IssueReportsAdmin() {
           },
         ]}
       />
-      <QuestionFormDialog
-        open={!!editingQuestion}
-        onClose={() => setEditingQuestion(null)}
-        editing={editingQuestion}
-        onSaved={() => setTableKey((k) => k + 1)}
-      />
+      {editingQuestion && (
+        <QuestionRecordDialog
+          key={`edit:${editingQuestion._id}`}
+          record={{ mode: 'edit', question: editingQuestion }}
+          onClose={() => setEditingQuestion(null)}
+          onSaved={() => setTableKey((k) => k + 1)}
+        />
+      )}
       <PromptDialog
         open={Boolean(replyTarget)}
         onOpenChange={(open) => {

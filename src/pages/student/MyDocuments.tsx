@@ -1,9 +1,9 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import type { ColumnDef } from '@tanstack/react-table';
-import { Eye, FileText, Pencil, Sparkles, Star, Trash2, Upload } from 'lucide-react';
+import { Eye, FileText, Pencil, Sparkles, Star, Trash2, Upload, X } from 'lucide-react';
 
 import { AppShell } from '@/layouts/AppShell';
 import { useAuthStore } from '@/hooks/useAuth';
@@ -71,7 +71,7 @@ function CourseSelect({ courses, value, onChange, empty, disabled }: {
 }) {
   return (
     <Select value={value || 'none'} onValueChange={(id) => onChange(id === 'none' ? '' : id)} disabled={disabled}>
-      <SelectTrigger aria-label="Môn học"><SelectValue /></SelectTrigger>
+      <SelectTrigger aria-label="Môn học"><SelectValue placeholder="Chọn môn học" /></SelectTrigger>
       <SelectContent>
         <SelectItem value="none">{empty}</SelectItem>
         {courses.map((course) => <SelectItem value={course._id} key={course._id}>{courseName(course)}</SelectItem>)}
@@ -90,7 +90,7 @@ function KnowledgeSelect({ subject, value, onChange }: { subject: string; value:
   if (!subject) return null;
   return (
     <Select value={value || 'none'} onValueChange={(id) => onChange(id === 'none' ? '' : id)}>
-      <SelectTrigger aria-label="Chương, chủ đề hoặc khái niệm liên kết"><SelectValue /></SelectTrigger>
+      <SelectTrigger aria-label="Chương, chủ đề hoặc khái niệm liên kết"><SelectValue placeholder="Chọn kiến thức liên kết" /></SelectTrigger>
       <SelectContent>
         <SelectItem value="none">Chưa phân loại</SelectItem>
         {value && !nodes.some((node) => node.id === value) && <SelectItem value={value}>Kiến thức đã liên kết</SelectItem>}
@@ -131,7 +131,7 @@ function RoleSelect({ value, onChange }: { value: DocumentRole; onChange: (v: Do
   return (
     <Select value={value} onValueChange={(v) => onChange(v as DocumentRole)}>
       <SelectTrigger aria-label="Loại tài liệu">
-        <SelectValue />
+        <SelectValue placeholder="Chọn loại tài liệu" />
       </SelectTrigger>
       <SelectContent>
         {DOCUMENT_ROLES.map((role) => (
@@ -151,12 +151,14 @@ function DocumentRecordDialog({ record, courses, initialSubject, onClose, onSave
   courses: StudentSubject[];
   initialSubject: string;
   onClose: () => void;
-  onSaved: () => void;
+  onSaved: (saved?: StudentDocument) => void;
 }) {
   const { mode } = record;
   const doc = record.mode === 'create' ? null : record.doc;
   const view = mode === 'view';
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
+  const [dragActive, setDragActive] = useState(false);
   const [title, setTitle] = useState(doc?.title ?? '');
   const [documentRole, setDocumentRole] = useState<DocumentRole>(doc?.documentRole ?? 'SUPPLEMENT');
   const [description, setDescription] = useState(doc?.description ?? '');
@@ -171,6 +173,13 @@ function DocumentRecordDialog({ record, courses, initialSubject, onClose, onSave
   const linkedKnowledge = doc?.knowledgeNode;
   const knowledgeName = linkedKnowledge && typeof linkedKnowledge !== 'string'
     ? linkedKnowledge.name : knowledge ? 'Kiến thức đã liên kết' : 'Chưa phân loại';
+
+  const handleSelectFile = (selectedFile: File | null) => {
+    setFile(selectedFile);
+    if (selectedFile && !title.trim()) {
+      setTitle(selectedFile.name.replace(/\.(pdf|docx)$/i, ''));
+    }
+  };
 
   const mutation = useMutation({
     mutationFn: () => {
@@ -188,10 +197,10 @@ function DocumentRecordDialog({ record, courses, initialSubject, onClose, onSave
         knowledgeNode: knowledge || undefined,
       });
     },
-    onSuccess: () => {
+    onSuccess: (saved) => {
       toast.success(doc ? 'Đã cập nhật tài liệu' : 'Đã tải lên tài liệu');
       onClose();
-      onSaved();
+      onSaved(saved);
     },
     onError: (err) => toast.error((err as ApiError).message || (doc ? 'Cập nhật thất bại' : 'Tải lên thất bại')),
   });
@@ -205,62 +214,144 @@ function DocumentRecordDialog({ record, courses, initialSubject, onClose, onSave
     <RecordFormDialog
       entityName="tài liệu"
       mode={mode}
+      size="lg"
       onClose={onClose}
       onSubmit={() => mutation.mutate()}
       submitting={mutation.isPending}
       disabled={!title.trim() || (!doc && (!file || !subject || Boolean(fileError)))}
     >
       <FormField label="Tệp tài liệu" required={!doc}>
-        {doc ? displayValue(doc.originalName) : (
-          <Input
-            type="file"
-            accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-            onChange={(e) => {
-              const selectedFile = e.target.files?.[0] ?? null;
-              setFile(selectedFile);
-              if (selectedFile && !title) setTitle(selectedFile.name.replace(/\.(pdf|docx)$/i, ''));
+        {doc ? displayValue(doc.originalName) : file ? (
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-primary/30 bg-primary/5 px-3.5 py-2.5">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/15 text-primary">
+                <FileText className="h-4.5 w-4.5" />
+              </span>
+              <div className="min-w-0">
+                <p className="truncate text-sm font-semibold text-foreground">{file.name}</p>
+                <p className="text-xs text-muted-foreground">{formatSize(file.size)}</p>
+              </div>
+            </div>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              aria-label="Chọn tệp khác"
+              onClick={() => setFile(null)}
+              className="h-8 shrink-0 px-2 text-muted-foreground hover:text-danger"
+            >
+              <X className="h-4 w-4" />
+            </Button>
+          </div>
+        ) : (
+          <div
+            role="button"
+            tabIndex={0}
+            onClick={() => fileInputRef.current?.click()}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                fileInputRef.current?.click();
+              }
             }}
-          />
+            onDragOver={(e) => { e.preventDefault(); setDragActive(true); }}
+            onDragLeave={() => setDragActive(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setDragActive(false);
+              handleSelectFile(e.dataTransfer.files?.[0] ?? null);
+            }}
+            className={`flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed px-4 py-5 text-center transition-colors ${
+              dragActive
+                ? 'border-primary bg-primary/10'
+                : 'border-border bg-muted/25 hover:border-primary/60 hover:bg-muted/40'
+            }`}
+          >
+            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10 text-primary">
+              <Upload className="h-5 w-5" />
+            </span>
+            <span className="text-sm font-medium text-foreground">
+              Nhấp để chọn tệp hoặc kéo thả vào đây
+            </span>
+            <span className="text-xs text-muted-foreground">Hỗ trợ PDF, DOCX · Tối đa 20 MB</span>
+            <Input
+              ref={fileInputRef}
+              type="file"
+              className="sr-only"
+              aria-label="Tệp tài liệu"
+              accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+              onChange={(e) => handleSelectFile(e.target.files?.[0] ?? null)}
+            />
+          </div>
         )}
         {fileError && <p role="alert" className="text-sm text-danger">{fileError}</p>}
       </FormField>
+
       <FormField label="Tên tài liệu" required={!view}>
-        {view ? displayValue(title) : <Input value={title} onChange={(event) => setTitle(event.target.value)} />}
-      </FormField>
-      <FormField label="Loại tài liệu">
-        {view ? displayValue(ROLE_LABEL[documentRole]) : <RoleSelect value={documentRole} onChange={setDocumentRole} />}
-      </FormField>
-      <FormField label="Môn học" required={!doc}>
-        {view || doc?.studentSubject ? displayValue(linkedCourseName ?? (subject ? 'Môn học đã gắn' : 'Chưa gắn môn')) : (
-          <CourseSelect
-            courses={courses}
-            value={subject}
-            empty={linkedCourseName ?? 'Chọn môn học'}
-            onChange={(id) => { setSubject(id); setKnowledge(''); }}
+        {view ? displayValue(title) : (
+          <Input
+            placeholder="Nhập tên tài liệu"
+            value={title}
+            onChange={(event) => setTitle(event.target.value)}
           />
         )}
       </FormField>
-      <FormField label="Chương, chủ đề hoặc khái niệm liên kết">
-        {view || !subject ? displayValue(knowledgeName) : (
-          <KnowledgeSelect subject={subject} value={knowledge} onChange={setKnowledge} />
-        )}
-      </FormField>
-      <FormField label="Đánh dấu quan trọng" className="min-h-6 w-fit flex-row items-center gap-2">
-        {view ? <span className="font-normal text-muted-foreground">{important ? 'Có' : 'Không'}</span> : (
-          <input
-            type="checkbox"
-            className="size-4 shrink-0 accent-primary"
-            checked={important}
-            onChange={(event) => setImportant(event.target.checked)}
-          />
-        )}
-      </FormField>
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <FormField label="Môn học" required={!doc}>
+          {view || doc?.studentSubject ? displayValue(linkedCourseName ?? (subject ? 'Môn học đã gắn' : 'Chưa gắn môn')) : (
+            <CourseSelect
+              courses={courses}
+              value={subject}
+              empty={linkedCourseName ?? 'Chọn môn học'}
+              onChange={(id) => { setSubject(id); setKnowledge(''); }}
+            />
+          )}
+        </FormField>
+        <FormField label="Loại tài liệu">
+          {view ? displayValue(ROLE_LABEL[documentRole]) : <RoleSelect value={documentRole} onChange={setDocumentRole} />}
+        </FormField>
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <FormField label="Kiến thức liên kết">
+          {view || !subject ? displayValue(knowledgeName) : (
+            <KnowledgeSelect subject={subject} value={knowledge} onChange={setKnowledge} />
+          )}
+        </FormField>
+        <FormField label="Thẻ">
+          {view ? displayValue(tags) : (
+            <Input placeholder="Nhập thẻ" value={tags} onChange={(event) => setTags(event.target.value)} />
+          )}
+        </FormField>
+      </div>
+
       <FormField label="Mô tả">
-        {view ? displayValue(description) : <Input value={description} onChange={(event) => setDescription(event.target.value)} />}
+        {view ? displayValue(description) : (
+          <textarea
+            rows={3}
+            placeholder="Nhập mô tả"
+            value={description}
+            onChange={(event) => setDescription(event.target.value)}
+            className="flex min-h-[76px] w-full rounded-control border border-input bg-card px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+          />
+        )}
       </FormField>
-      <FormField label="Thẻ">
-        {view ? displayValue(tags) : (
-          <Input placeholder="Phân cách bằng dấu phẩy" value={tags} onChange={(event) => setTags(event.target.value)} />
+      <FormField label="Đánh dấu quan trọng">
+        {view ? displayValue(important ? 'Có' : 'Không') : (
+          <div className="flex items-center gap-3 rounded-xl border border-border bg-muted/25 px-3.5 py-2.5 transition-colors hover:bg-muted/40">
+            <input
+              type="checkbox"
+              aria-label="Đánh dấu quan trọng"
+              checked={important}
+              onChange={(event) => setImportant(event.target.checked)}
+              className="h-4 w-4 cursor-pointer rounded border-input accent-primary"
+            />
+            <Star className={`h-4 w-4 shrink-0 ${important ? 'fill-amber-400 text-amber-500' : 'text-muted-foreground'}`} />
+            <div className="min-w-0">
+              <p className="text-sm font-medium text-foreground">Ưu tiên hiển thị và gợi ý khi ôn tập</p>
+            </div>
+          </div>
         )}
       </FormField>
     </RecordFormDialog>
@@ -581,7 +672,12 @@ export default function MyDocumentsPage() {
           courses={courses}
           initialSubject={subjectFilter}
           onClose={() => setRecord(null)}
-          onSaved={reload}
+          onSaved={(saved) => {
+            if (saved?.studentSubject && subjectFilter && saved.studentSubject !== subjectFilter) {
+              setCourseSelection(saved.studentSubject);
+            }
+            reload();
+          }}
         />
       )}
       {preview && <DocumentPreviewDialog

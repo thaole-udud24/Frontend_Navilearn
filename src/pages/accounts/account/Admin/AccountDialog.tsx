@@ -58,17 +58,17 @@ export default function AccountDialog({ selection, onClose, onSaved }: {
   return (
     <RecordFormDialog entityName="tài khoản" mode={mode} onClose={onClose} onSubmit={() => void save()} submitting={saving}>
       <FormField label="Họ tên" required={!readOnly}>
-        <Input readOnly={readOnly} disabled={saving} value={form.fullName} placeholder={readOnly ? undefined : 'Nguyễn Văn A'}
+        <Input readOnly={readOnly} disabled={saving} value={form.fullName} placeholder={readOnly ? undefined : 'Nhập họ tên'}
           onChange={(event) => setForm({ ...form, fullName: event.target.value })} />
       </FormField>
       <FormField label="Email" required={!readOnly}>
-        <Input type="email" readOnly={readOnly} disabled={saving} value={form.email} placeholder={readOnly ? undefined : 'user@example.com'}
+        <Input type="email" readOnly={readOnly} disabled={saving} value={form.email} placeholder={readOnly ? undefined : 'Nhập email'}
           onChange={(event) => setForm({ ...form, email: event.target.value })} />
       </FormField>
       <FormField label="Vai trò" required={!readOnly}>
         {readOnly ? <Input readOnly value={roleLabels[form.role]} /> : (
           <Select disabled={saving} value={form.role} onValueChange={(value) => setForm({ ...form, role: value as Role })}>
-            <SelectTrigger aria-label="Vai trò"><SelectValue /></SelectTrigger>
+            <SelectTrigger aria-label="Vai trò"><SelectValue placeholder="Chọn vai trò" /></SelectTrigger>
             <SelectContent>
               <SelectItem value="student">Sinh viên</SelectItem>
               <SelectItem value="admin">Quản trị viên</SelectItem>
@@ -79,7 +79,7 @@ export default function AccountDialog({ selection, onClose, onSaved }: {
       <FormField label="Mật khẩu ban đầu" required={creating}>
         <Input type="password" autoComplete="new-password" readOnly={!creating} disabled={saving} value={form.password}
           onChange={(event) => setForm({ ...form, password: event.target.value })}
-          placeholder={creating ? 'Tối thiểu 8 ký tự' : 'Chỉ nhập khi tạo tài khoản'} />
+          placeholder={creating ? 'Nhập mật khẩu ban đầu' : 'Chỉ nhập khi tạo tài khoản'} />
       </FormField>
       {[
         { label: 'Trạng thái', value: status },

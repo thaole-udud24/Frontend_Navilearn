@@ -64,6 +64,7 @@ function RuleFields({
           onChange={(e) => update('ruleCode', e.target.value)}
           disabled={immutable}
           maxLength={50}
+          placeholder="Nhập mã quy tắc"
           className="font-mono"
         />
       </FormField>
@@ -73,6 +74,7 @@ function RuleFields({
           onChange={(e) => update('name', e.target.value)}
           disabled={view}
           maxLength={250}
+          placeholder="Nhập tên quy tắc"
         />
       </FormField>
       <FormField label="Danh mục">
@@ -82,7 +84,7 @@ function RuleFields({
           disabled={immutable}
         >
           <SelectTrigger>
-            <SelectValue />
+            <SelectValue placeholder="Chọn danh mục" />
           </SelectTrigger>
           <SelectContent className="tw-scope">
             {Object.entries(CATEGORY_LABEL).map(([value, label]) => (
@@ -99,6 +101,7 @@ function RuleFields({
           onChange={(e) => update('unit', e.target.value)}
           disabled={view}
           maxLength={20}
+          placeholder="Nhập đơn vị"
         />
       </FormField>
       <FormField label="Giá trị" required className="sm:col-span-2">
@@ -107,7 +110,8 @@ function RuleFields({
           onChange={(e) => update('value', e.target.value)}
           disabled={view}
           rows={4}
-          className="w-full resize-y rounded-control border border-input bg-card px-3 py-2 font-mono text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+          placeholder="Nhập giá trị"
+          className="w-full resize-y rounded-control border border-input bg-card px-3 py-2 font-mono text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
         />
       </FormField>
       <FormField label="Giá trị mặc định" className="sm:col-span-2">
@@ -124,6 +128,7 @@ function RuleFields({
           onChange={(e) => update('description', e.target.value)}
           disabled={view}
           maxLength={2000}
+          placeholder="Nhập mô tả"
         />
       </FormField>
       <FormField label="Trạng thái">
@@ -133,7 +138,7 @@ function RuleFields({
           disabled={view}
         >
           <SelectTrigger>
-            <SelectValue />
+            <SelectValue placeholder="Chọn trạng thái" />
           </SelectTrigger>
           <SelectContent className="tw-scope">
             <SelectItem value="active">Đang áp dụng</SelectItem>
@@ -147,6 +152,7 @@ function RuleFields({
           onChange={(e) => setReason(e.target.value)}
           disabled={mode !== 'edit'}
           maxLength={500}
+          placeholder="Nhập lý do thay đổi"
         />
       </FormField>
     </div>

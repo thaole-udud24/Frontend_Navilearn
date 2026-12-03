@@ -4,6 +4,7 @@ import { STORAGE_KEYS } from '@/constants/storageKeys';
 import { getSubjectId } from '@/lib/subjectUtils';
 import { listAllStudentSubjects } from '@/services/student-subject/student-subject.api';
 import type { StudentSubject } from '@/services/student-subject/types';
+import { STALE_SUBJECT_EVENT } from '@/utils/request';
 
 function readStoredSubjectId(): string | null {
   try {
@@ -98,6 +99,16 @@ export const useSubjectStore = create<SubjectStoreState>((set, get) => ({
     });
   },
 }));
+
+// The request client flags SUBJECT_NOT_FOUND/SUBJECT_FORBIDDEN responses (stale/deleted/
+// no-longer-enrolled subject) via this event — clear the selection right away instead of leaving
+// every subject-scoped page dead-ended until the student manually clicks "Bỏ lọc" or reloads.
+if (typeof window !== 'undefined') {
+  window.addEventListener(STALE_SUBJECT_EVENT, () => {
+    const { selectedSubjectId } = useSubjectStore.getState();
+    if (selectedSubjectId) useSubjectStore.getState().setSelectedSubjectId(null);
+  });
+}
 
 /** Convenience hook that auto-loads subjects once and exposes derived subject helpers. */
 export function useSelectedSubject() {

@@ -386,7 +386,7 @@ export default function KnowledgeMapPage() {
               </span>
               <span className="text-muted-foreground">Nhấp vào khái niệm để xem chi tiết</span>
             </div>
-            <div className="min-h-[520px] flex-1">
+            <div className="h-[68vh] min-h-[520px] flex-1">
               <KnowledgeTree
                 nodes={nodes}
                 states={states}
@@ -395,6 +395,7 @@ export default function KnowledgeMapPage() {
                 activeFilter={activeFilter}
                 onSelect={selectConcept}
                 persistKey={`${user?.id ?? 'anon'}:${effectiveSubjectId ?? 'none'}`}
+                embedded
               />
             </div>
           </div>

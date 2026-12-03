@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import type { ColumnDef } from '@tanstack/react-table';
 import type { ApiError } from '@/services/apiError';
-import { Ban, Copy, Eye, Pencil, Plus, Repeat, RotateCcw, Settings2, Trash2 } from 'lucide-react';
+import { Ban, Copy, Eye, Pencil, Repeat, RotateCcw, Settings2, Trash2 } from 'lucide-react';
 
 import { AppShell } from '@/layouts/AppShell';
 import { useAuthStore } from '@/hooks/useAuth';
@@ -14,7 +14,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogHeader } from '@/components/ui/dialog';
-import { DetailRow, FormDialogFooter, FormDialogTitle, FormField } from '@/components/DialogForm';
+import { DetailFieldValue, FormDialogFooter, FormDialogTitle, FormField } from '@/components/DialogForm';
+import { RecordFormDialog } from '@/components/RecordFormDialog';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { DataTablePage } from '@/components/DataTablePage';
 import { PromptDialog } from '@/components/PromptDialog';
@@ -38,6 +39,7 @@ import type {
   AssessmentConfigKind,
   ShowAnswersPolicy,
 } from '@/services/assessment-config/types';
+import { getConcept } from '@/services/knowledge';
 import { getQuestion } from '@/services/question-bank';
 import type { Question, QuestionDifficulty } from '@/services/question-bank/types';
 
@@ -114,38 +116,51 @@ const KIND_LABEL: Record<AssessmentConfigKind, string> = {
   independent_check: 'Kiểm tra độc lập',
 };
 
-function ConfigFormDialog({
-  open,
-  onClose,
-  editing,
-  onSaved,
-}: {
-  open: boolean;
+type AssessmentConfigRecord =
+  | { mode: 'create'; config?: never }
+  | { mode: 'view' | 'edit'; config: AssessmentConfig };
+
+/** View/Thêm mới/Chỉnh sửa all render the exact same field list, order and grouping — only
+ * `readOnly` changes whether a field is an input or a display box (mirrors AssetRecordDialog, the
+ * Tài liệu nguồn reference pattern). Chính sách làm lại/hiển thị đáp án stay read-only here and are
+ * edited via the dedicated "Chính sách làm lại/đáp án" row action, same as status via archive/restore. */
+function ConfigRecordDialog({ record, onClose, onSaved }: {
+  record: AssessmentConfigRecord;
   onClose: () => void;
-  editing: AssessmentConfig | null;
   onSaved: () => void;
 }) {
-  const [title, setTitle] = useState('');
-  const [concept, setConcept] = useState('');
-  const [questionsCsv, setQuestionsCsv] = useState('');
-  const [kind, setKind] = useState<AssessmentConfigKind>('chapter_test');
-  const [passScore, setPassScore] = useState(50);
-  const [timeLimitMinutes, setTimeLimitMinutes] = useState(0);
+  const { mode, config } = record;
+  const readOnly = mode === 'view';
+  const [title, setTitle] = useState(config?.title ?? '');
+  const [concept, setConcept] = useState(config?.concept ?? '');
+  const [questionsCsv, setQuestionsCsv] = useState(config?.questions.join(', ') ?? '');
+  const [kind, setKind] = useState<AssessmentConfigKind>(config?.kind ?? 'chapter_test');
+  const [passScore, setPassScore] = useState(config?.passScore ?? 50);
+  const [timeLimitMinutes, setTimeLimitMinutes] = useState(config?.timeLimitMinutes ?? 0);
   const [selectedQuestions, setSelectedQuestions] = useState<Question[]>([]);
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [conceptName, setConceptName] = useState<string | null>(null);
 
-  const load = (c: AssessmentConfig | null) => {
-    setTitle(c?.title ?? '');
-    setConcept(c?.concept ?? '');
-    setQuestionsCsv(c?.questions.join(', ') ?? '');
-    setKind(c?.kind ?? 'chapter_test');
-    setPassScore(c?.passScore ?? 50);
-    setTimeLimitMinutes(c?.timeLimitMinutes ?? 0);
-    setSelectedQuestions([]);
-  };
+  useEffect(() => {
+    if (!config) {
+      setConceptName(null);
+      return;
+    }
+    let cancelled = false;
+    getConcept(config.concept)
+      .then((c) => {
+        if (!cancelled) setConceptName(c.name);
+      })
+      .catch(() => {
+        if (!cancelled) setConceptName(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [config]);
 
-  // Resolve the typed/pasted question ids to their real records so the difficulty-mix summary and
-  // "Xem thử" preview reflect what's actually in the bank, not just the id text.
+  // Resolve the typed/pasted question ids to their real records so the difficulty-mix summary,
+  // "Xem thử" preview and the Xem chi tiết question list all reflect what's actually in the bank.
   useEffect(() => {
     const ids = questionsCsv
       .split(',')
@@ -170,12 +185,12 @@ function ConfigFormDialog({
       .map((s) => s.trim())
       .filter(Boolean);
     try {
-      if (editing) {
-        await updateAssessmentConfig(editing._id, { title, questions, passScore, timeLimitMinutes, kind });
+      if (mode === 'edit') {
+        await updateAssessmentConfig(config._id, { title, questions, passScore, timeLimitMinutes, kind });
       } else {
         await createAssessmentConfig({ title, concept, questions, passScore, timeLimitMinutes, kind });
       }
-      toast(editing ? 'Đã cập nhật đề bài' : 'Đã tạo đề bài mới');
+      toast(mode === 'edit' ? 'Đã cập nhật đề bài' : 'Đã tạo đề bài mới');
       onSaved();
       onClose();
     } catch (err) {
@@ -183,140 +198,161 @@ function ConfigFormDialog({
     }
   };
 
+  const questionIds = questionsCsv
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const questionMap = new Map(selectedQuestions.map((q) => [q._id, q]));
+
   return (
     <>
-      <Dialog
-        open={open}
-        onOpenChange={(v) => {
-          if (v) load(editing);
-          if (!v) onClose();
-        }}
+      <RecordFormDialog
+        entityName="cấu hình bài kiểm tra"
+        mode={mode}
+        expandable
+        onClose={onClose}
+        onSubmit={submit}
       >
-      <DialogContent size="md" className="tw-scope">
-        <DialogHeader>
-          <FormDialogTitle icon={editing ? Pencil : Plus}>
-            {editing ? 'Chỉnh sửa Cấu hình bài kiểm tra' : 'Thêm mới Cấu hình bài kiểm tra'}
-          </FormDialogTitle>
-        </DialogHeader>
         <div className="flex flex-col gap-4">
-          <FormField label="Tên đề bài" required>
-            <Input
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="Ví dụ: Kiểm tra giữa kỳ — Chương 1"
-            />
+          <FormField label="Tên đề bài" required={!readOnly}>
+            {readOnly ? <DetailFieldValue>{title}</DetailFieldValue> : (
+              <Input
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="Nhập tên đề bài"
+              />
+            )}
           </FormField>
-          {!editing && (
-            <FormField label="Kiến thức" required>
-              <ConceptSelect value={concept} onChange={setConcept} />
-            </FormField>
-          )}
-          <FormField label="Câu hỏi">
-            <textarea
-              value={questionsCsv}
-              onChange={(e) => setQuestionsCsv(e.target.value)}
-              placeholder="Mã câu hỏi, phân tách bằng dấu phẩy (q1, q2, q3…)"
-              rows={2}
-              className="w-full rounded-control border border-input bg-card px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            />
-            <div className="mt-2 flex items-center justify-between gap-2">
-              <QuestionPreviewPanel questions={selectedQuestions} />
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={!selectedQuestions.length}
-                onClick={() => setPreviewOpen(true)}
-              >
-                Xem thử
-              </Button>
-            </div>
+          <FormField label="Kiến thức" required={!readOnly}>
+            {readOnly ? <DetailFieldValue>{conceptName ?? concept}</DetailFieldValue> : (
+              // Backend keeps concept immutable after creation (assessment-config.validation's
+              // updateSchema has no concept field) — still shown, just read-only, so Edit never
+              // drops a field View/Create both show.
+              <ConceptSelect value={concept} onChange={setConcept} disabled={mode === 'edit'} placeholder="Chọn kiến thức" />
+            )}
           </FormField>
-          <div className="flex gap-2">
-            <Select value={kind} onValueChange={(v) => setKind(v as AssessmentConfigKind)}>
-              <SelectTrigger className="flex-1">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent className="tw-scope">
-                {Object.entries(KIND_LABEL).map(([v, label]) => (
-                  <SelectItem key={v} value={v}>
-                    {label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Input
-              type="number"
-              min={0}
-              max={100}
-              value={passScore}
-              onChange={(e) => setPassScore(Number(e.target.value))}
-              placeholder="Điểm đạt (%)"
-              className="w-32"
-            />
-            <Input
-              type="number"
-              min={0}
-              value={timeLimitMinutes}
-              onChange={(e) => setTimeLimitMinutes(Number(e.target.value))}
-              placeholder="Phút"
-              className="w-28"
-            />
-          </div>
+          <FormField label="Loại">
+            {readOnly ? <DetailFieldValue>{KIND_LABEL[kind]}</DetailFieldValue> : (
+              <Select value={kind} onValueChange={(v) => setKind(v as AssessmentConfigKind)}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Chọn loại" />
+                </SelectTrigger>
+                <SelectContent className="tw-scope">
+                  {Object.entries(KIND_LABEL).map(([v, label]) => (
+                    <SelectItem key={v} value={v}>
+                      {label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+          </FormField>
+          <FormField label="Điểm đạt">
+            {readOnly ? <DetailFieldValue>{`${passScore}%`}</DetailFieldValue> : (
+              <Input
+                type="number"
+                min={0}
+                max={100}
+                value={passScore}
+                onChange={(e) => setPassScore(Number(e.target.value))}
+                placeholder="Nhập điểm đạt"
+                className="w-32"
+              />
+            )}
+          </FormField>
+          <FormField label="Thời gian">
+            {readOnly ? (
+              <DetailFieldValue>
+                {timeLimitMinutes ? `${timeLimitMinutes} phút` : 'Không giới hạn'}
+              </DetailFieldValue>
+            ) : (
+              <Input
+                type="number"
+                min={0}
+                value={timeLimitMinutes}
+                onChange={(e) => setTimeLimitMinutes(Number(e.target.value))}
+                placeholder="Nhập thời gian"
+                className="w-28"
+              />
+            )}
+          </FormField>
+          <FormField label="Trạng thái">
+            <DetailFieldValue>
+              {config ? (
+                <StatusBadge variant={config.status === 'active' ? 'success' : 'neutral'}>
+                  {config.status === 'active' ? 'Hoạt động' : 'Đã ngừng'}
+                </StatusBadge>
+              ) : (
+                ''
+              )}
+            </DetailFieldValue>
+          </FormField>
+          <FormField label={`Câu hỏi (${questionIds.length})`}>
+            {readOnly ? (
+              <DetailFieldValue emptyLabel="Chưa có câu hỏi">
+                {questionIds.length > 0 ? (
+                  <div className="flex flex-col gap-1.5">
+                    {questionIds.map((id, idx) => {
+                      const q = questionMap.get(id);
+                      return (
+                        <span key={id}>
+                          {idx + 1}. {q ? q.text : id}
+                        </span>
+                      );
+                    })}
+                  </div>
+                ) : null}
+              </DetailFieldValue>
+            ) : (
+              <>
+                <textarea
+                  value={questionsCsv}
+                  onChange={(e) => setQuestionsCsv(e.target.value)}
+                  placeholder="Nhập mã câu hỏi"
+                  rows={2}
+                  className="w-full rounded-control border border-input bg-card px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                />
+                <div className="mt-2 flex items-center justify-between gap-2">
+                  <QuestionPreviewPanel questions={selectedQuestions} />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={!selectedQuestions.length}
+                    onClick={() => setPreviewOpen(true)}
+                  >
+                    Xem thử
+                  </Button>
+                </div>
+              </>
+            )}
+          </FormField>
+          <FormField label="Chính sách làm lại">
+            <DetailFieldValue>
+              {config
+                ? `Số lần tối đa: ${config.retryPolicy?.maxAttempts || 'Không giới hạn'} • Thời gian chờ: ${config.retryPolicy?.cooldownMinutes ?? 0} phút`
+                : ''}
+            </DetailFieldValue>
+          </FormField>
+          <FormField label="Hiển thị đáp án">
+            <DetailFieldValue>
+              {config
+                ? config.showAnswersPolicy === 'after_due'
+                  ? 'Sau hạn'
+                  : config.showAnswersPolicy === 'never'
+                    ? 'Không hiện đáp án'
+                    : 'Ngay sau khi nộp'
+                : ''}
+            </DetailFieldValue>
+          </FormField>
         </div>
-        <FormDialogFooter
-          onCancel={onClose}
-          submitLabel={editing ? 'Lưu lại' : 'Thêm mới'}
-          onSubmit={submit}
-        />
-      </DialogContent>
-    </Dialog>
-    <PreviewQuestionsDialog
-      open={previewOpen}
-      onClose={() => setPreviewOpen(false)}
-      questions={selectedQuestions}
-    />
+      </RecordFormDialog>
+      <PreviewQuestionsDialog
+        open={previewOpen}
+        onClose={() => setPreviewOpen(false)}
+        questions={selectedQuestions}
+      />
     </>
-  );
-}
-
-function ViewConfigDialog({ config, onClose }: { config: AssessmentConfig | null; onClose: () => void }) {
-  return (
-    <Dialog open={!!config} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent size="md" className="tw-scope">
-        <DialogHeader>
-          <FormDialogTitle icon={Eye}>Chi tiết Cấu hình bài kiểm tra</FormDialogTitle>
-        </DialogHeader>
-        {config && (
-          <div className="flex flex-col">
-            <DetailRow label="Tên đề bài">{config.title}</DetailRow>
-            <DetailRow label="Kiến thức">{config.concept}</DetailRow>
-            <DetailRow label="Loại">{KIND_LABEL[config.kind]}</DetailRow>
-            <DetailRow label="Điểm đạt">{config.passScore}%</DetailRow>
-            <DetailRow label="Thời gian">{config.timeLimitMinutes || 'Không giới hạn'}</DetailRow>
-            <DetailRow label="Trạng thái">
-              <StatusBadge variant={config.status === 'active' ? 'success' : 'neutral'}>
-                {config.status === 'active' ? 'Hoạt động' : 'Đã ngừng'}
-              </StatusBadge>
-            </DetailRow>
-            <DetailRow label={`Câu hỏi (${config.questions.length})`}>
-              {config.questions.join(', ')}
-            </DetailRow>
-            <DetailRow label="Chính sách làm lại">
-              Số lần tối đa: {config.retryPolicy?.maxAttempts || 'Không giới hạn'} • Thời gian chờ:{' '}
-              {config.retryPolicy?.cooldownMinutes ?? 0} phút
-            </DetailRow>
-            <DetailRow label="Hiển thị đáp án">
-              {config.showAnswersPolicy === 'after_due'
-                ? 'Sau hạn'
-                : config.showAnswersPolicy === 'never'
-                  ? 'Không hiện đáp án'
-                  : 'Ngay sau khi nộp'}
-            </DetailRow>
-          </div>
-        )}
-      </DialogContent>
-    </Dialog>
   );
 }
 
@@ -371,7 +407,7 @@ function PolicyDialog({
               min={0}
               value={maxAttempts}
               onChange={(e) => setMaxAttempts(Number(e.target.value))}
-              placeholder="0 = không giới hạn"
+              placeholder="Nhập số lần làm lại tối đa"
             />
           </FormField>
           <FormField label="Thời gian chờ giữa các lần (phút)">
@@ -380,6 +416,7 @@ function PolicyDialog({
               min={0}
               value={cooldownMinutes}
               onChange={(e) => setCooldownMinutes(Number(e.target.value))}
+              placeholder="Nhập thời gian chờ"
             />
           </FormField>
           <FormField label="Hiển thị đáp án">
@@ -388,7 +425,7 @@ function PolicyDialog({
               onValueChange={(v) => setShowAnswersPolicy(v as ShowAnswersPolicy)}
             >
               <SelectTrigger>
-                <SelectValue />
+                <SelectValue placeholder="Chọn chính sách hiển thị đáp án" />
               </SelectTrigger>
               <SelectContent className="tw-scope">
                 <SelectItem value="after_submit">Hiện đáp án ngay sau khi nộp</SelectItem>
@@ -409,10 +446,8 @@ export default function AssessmentConfigAdmin() {
   const logout = useAuthStore((s) => s.logout);
   const user = useAuthStore((s) => s.user);
   const [tableKey, setTableKey] = useState(0);
-  const [formOpen, setFormOpen] = useState(false);
-  const [policyOpen, setPolicyOpen] = useState(false);
-  const [editing, setEditing] = useState<AssessmentConfig | null>(null);
-  const [viewing, setViewing] = useState<AssessmentConfig | null>(null);
+  const [record, setRecord] = useState<AssessmentConfigRecord | null>(null);
+  const [policyTarget, setPolicyTarget] = useState<AssessmentConfig | null>(null);
   const [importOpen, setImportOpen] = useState(false);
   const [deleting, setDeleting] = useState<AssessmentConfig | null>(null);
 
@@ -473,12 +508,7 @@ export default function AssessmentConfigAdmin() {
     >
       <div className="mb-4 flex items-center justify-between">
         <h1 className="text-xl font-bold text-foreground">Cấu hình bài kiểm tra</h1>
-        <AddButton
-          onClick={() => {
-            setEditing(null);
-            setFormOpen(true);
-          }}
-        >
+        <AddButton onClick={() => setRecord({ mode: 'create' })}>
           Thêm mới
         </AddButton>
       </div>
@@ -499,10 +529,7 @@ export default function AssessmentConfigAdmin() {
           {
             key: 'create',
             label: 'Tạo cấu hình mới',
-            onSelect: () => {
-              setEditing(null);
-              setFormOpen(true);
-            },
+            onSelect: () => setRecord({ mode: 'create' }),
           },
           {
             key: 'export',
@@ -525,24 +552,18 @@ export default function AssessmentConfigAdmin() {
           },
         ]}
         rowActions={[
-          { key: 'view', label: 'Xem chi tiết', icon: <Eye />, onSelect: (row) => setViewing(row) },
+          { key: 'view', label: 'Xem chi tiết', icon: <Eye />, onSelect: (row) => setRecord({ mode: 'view', config: row }) },
           {
             key: 'edit',
             label: 'Chỉnh sửa',
             icon: <Pencil />,
-            onSelect: (row) => {
-              setEditing(row);
-              setFormOpen(true);
-            },
+            onSelect: (row) => setRecord({ mode: 'edit', config: row }),
           },
           {
             key: 'policy',
             label: 'Chính sách làm lại/đáp án',
             icon: <Repeat />,
-            onSelect: (row) => {
-              setEditing(row);
-              setPolicyOpen(true);
-            },
+            onSelect: (row) => setPolicyTarget(row),
           },
           {
             key: 'duplicate',
@@ -587,19 +608,20 @@ export default function AssessmentConfigAdmin() {
         ]}
       />
 
-      <ConfigFormDialog
-        open={formOpen}
-        onClose={() => setFormOpen(false)}
-        editing={editing}
-        onSaved={reload}
-      />
+      {record && (
+        <ConfigRecordDialog
+          key={`${record.mode}:${record.config?._id ?? ''}`}
+          record={record}
+          onClose={() => setRecord(null)}
+          onSaved={reload}
+        />
+      )}
       <PolicyDialog
-        open={policyOpen}
-        onClose={() => setPolicyOpen(false)}
-        target={editing}
+        open={!!policyTarget}
+        onClose={() => setPolicyTarget(null)}
+        target={policyTarget}
         onSaved={reload}
       />
-      <ViewConfigDialog config={viewing} onClose={() => setViewing(null)} />
       <ConfirmDialog
         open={!!deleting}
         onOpenChange={(v) => !v && setDeleting(null)}

@@ -78,7 +78,7 @@ function SessionItem({
         <Input
           value={step.title ?? ''}
           onChange={(e) => onUpdate({ title: e.target.value })}
-          placeholder={`Tên buổi học ${index + 1} *`}
+          placeholder="Nhập tên buổi học"
           className="h-9 flex-1 border-transparent bg-transparent px-1.5 font-medium shadow-none focus-visible:border-input focus-visible:bg-card"
         />
         <IconAction label="Chuyển lên" onClick={() => onMove(-1)} disabled={index === 0}>
@@ -109,6 +109,7 @@ function SessionItem({
             max={60}
             value={step.dayOffset}
             onChange={(e) => onUpdate({ dayOffset: Number(e.target.value) })}
+            placeholder="Nhập ngày"
             className="h-7 w-14 px-1.5 text-center"
           />
         </label>
@@ -120,6 +121,7 @@ function SessionItem({
             max={480}
             value={step.durationMin}
             onChange={(e) => onUpdate({ durationMin: Number(e.target.value) })}
+            placeholder="Nhập số phút"
             className="h-7 w-16 px-1.5 text-center"
           />
           phút

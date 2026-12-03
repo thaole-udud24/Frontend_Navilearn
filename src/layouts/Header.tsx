@@ -25,6 +25,7 @@ import { adminMenu } from '@/config/menu.admin';
 import { MascotTransitionOverlay } from '@/components/mascot/MascotTransitionOverlay';
 import { PATHS } from '@/routes/paths';
 import { assetUrl } from '@/utils/assetUrl';
+import { resolveNotificationLink } from '@/utils/notificationLink';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { accountKeys, getBadges, getStreak } from '@/services/account';
 import {
@@ -96,10 +97,8 @@ function NotificationBell() {
   const handleOpenItem = (item: NotificationItem) => {
     if (!item.read) readMutation.mutate(item._id);
     setOpen(false);
-    if (!item.link) return;
-    if (user?.role === 'admin' && item.link.startsWith('/student')) return;
-    if (user?.role === 'student' && item.link.startsWith('/admin')) return;
-    navigate(item.link);
+    const target = resolveNotificationLink(item.link, user?.role);
+    if (target) navigate(target);
   };
 
   const notificationsPath = user?.role === 'admin' ? PATHS.admin.notificationItems : PATHS.student.notifications;

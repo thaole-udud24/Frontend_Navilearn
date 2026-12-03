@@ -27,8 +27,9 @@ import { adminMenu } from '@/config/menu.admin';
 import { Button } from '@/components/ui/button';
 import { AddButton } from '@/components/ui/add-button';
 import { Input } from '@/components/ui/input';
-import { Dialog, DialogContent, DialogFooter } from '@/components/ui/dialog';
-import { DialogColorHeader } from '@/components/DialogForm';
+import { Dialog, DialogContent } from '@/components/ui/dialog';
+import { DetailFieldValue, FormField } from '@/components/DialogForm';
+import { RecordFormDialog } from '@/components/RecordFormDialog';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { ConceptSelect } from '@/components/ConceptSelect';
 import { StatusBadge } from '@/components/StatusBadge';
@@ -52,37 +53,48 @@ import type { Flashcard, FlashcardDeck } from '@/services/flashcard/types';
 
 const conceptName = (c: FlashcardDeck['concept']) => (typeof c === 'string' ? c : c.name);
 
-function DeckFormDialog({
-  editing,
+type DeckRecord =
+  | { mode: 'create'; deck?: never }
+  | { mode: 'view' | 'edit'; deck: FlashcardDeck };
+
+function DeckRecordDialog({
+  record,
   onClose,
   onSaved,
+  onStartStudy,
+  onAddCard,
+  onEditCard,
+  onDeleteCard,
 }: {
-  editing: FlashcardDeck | 'new' | null;
+  record: DeckRecord;
   onClose: () => void;
   onSaved: () => void;
+  onStartStudy: (deck: FlashcardDeck, cards: Flashcard[]) => void;
+  onAddCard: (deck: FlashcardDeck) => void;
+  onEditCard: (deck: FlashcardDeck, card: Flashcard) => void;
+  onDeleteCard: (deck: FlashcardDeck, card: Flashcard) => void;
 }) {
-  const isNew = editing === 'new';
-  const [title, setTitle] = useState('');
-  const [concept, setConcept] = useState('');
-  const [description, setDescription] = useState('');
+  const { mode, deck } = record;
+  const readOnly = mode === 'view';
+  const isNew = mode === 'create';
+  const [title, setTitle] = useState(deck?.title ?? '');
+  const [concept, setConcept] = useState(
+    deck ? (typeof deck.concept === 'string' ? deck.concept : deck.concept._id) : '',
+  );
+  const [description, setDescription] = useState(deck?.description ?? '');
 
-  useEffect(() => {
-    if (editing && editing !== 'new') {
-      setTitle(editing.title);
-      setConcept(typeof editing.concept === 'string' ? editing.concept : editing.concept._id);
-      setDescription(editing.description ?? '');
-    } else {
-      setTitle('');
-      setConcept('');
-      setDescription('');
-    }
-  }, [editing]);
+  const { data: cardsRes } = useQuery({
+    queryKey: ['flashcard-cards', deck?._id],
+    queryFn: () => listCards(deck!._id, { limit: 200 }),
+    enabled: !!deck,
+  });
+  const cards = cardsRes?.data ?? [];
 
   const mutation = useMutation({
     mutationFn: () =>
       isNew
         ? createDeck({ title, concept, description: description || undefined })
-        : updateDeck((editing as FlashcardDeck)._id, {
+        : updateDeck(deck!._id, {
             title,
             concept,
             description: description || undefined,
@@ -97,52 +109,112 @@ function DeckFormDialog({
   });
 
   return (
-    <Dialog open={!!editing} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent size="md" className="tw-scope">
-        <DialogColorHeader
-          icon={Layers}
-          tone="amber"
-          title={isNew ? 'Thêm bộ thẻ' : 'Sửa bộ thẻ'}
-          description="Bộ thẻ ghi nhớ dùng chung cho toàn hệ thống."
-        />
-        <div className="flex flex-col gap-4 pt-1">
-          <label className="flex flex-col gap-1.5 text-sm font-medium text-foreground">
-            Tên bộ thẻ
-            <Input
-              placeholder="Ví dụ: Bộ thẻ buổi S5"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
+    <RecordFormDialog
+      entityName="bộ thẻ"
+      mode={mode}
+      size="lg"
+      expandable
+      onClose={onClose}
+      onSubmit={() => mutation.mutate()}
+      disabled={!title.trim() || !concept}
+      submitting={mutation.isPending}
+    >
+      <FormField label="Tên bộ thẻ" required={!readOnly}>
+        {readOnly ? (
+          <DetailFieldValue>{title}</DetailFieldValue>
+        ) : (
+          <Input
+            placeholder="Nhập tên bộ thẻ"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+          />
+        )}
+      </FormField>
+
+      <FormField label="Môn học / kiến thức" required={!readOnly}>
+        {readOnly ? (
+          <DetailFieldValue>{deck ? conceptName(deck.concept) : ''}</DetailFieldValue>
+        ) : (
+          <ConceptSelect value={concept} onChange={setConcept} placeholder="Chọn môn học / kiến thức" />
+        )}
+      </FormField>
+
+      <FormField label="Mô tả">
+        {readOnly ? (
+          <DetailFieldValue>{description}</DetailFieldValue>
+        ) : (
+          <textarea
+            placeholder="Nhập mô tả"
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            rows={2}
+            className="w-full rounded-control border border-input bg-card px-2.5 py-1.5 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          />
+        )}
+      </FormField>
+
+      <FormField label="Số thẻ">
+        <DetailFieldValue>{deck ? cards.length || deck.cardCount : 0}</DetailFieldValue>
+      </FormField>
+
+      <FormField label="Trạng thái">
+        <DetailFieldValue>
+          {deck ? (
+            <StatusBadge variant={deck.status === 'active' ? 'success' : 'neutral'}>
+              {deck.status === 'active' ? 'Hoạt động' : 'Đã lưu trữ'}
+            </StatusBadge>
+          ) : (
+            ''
+          )}
+        </DetailFieldValue>
+      </FormField>
+
+      {deck && (
+        <div className="flex flex-col gap-3 border-t border-border pt-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-sm font-semibold text-foreground">
+              Thẻ trong bộ ({cards.length})
+            </span>
+            <div className="flex gap-2">
+              <AddButton variant="outline" size="sm" onClick={() => onAddCard(deck)}>
+                Thêm thẻ
+              </AddButton>
+              <Button
+                type="button"
+                size="sm"
+                disabled={cards.length === 0}
+                onClick={() => onStartStudy(deck, cards)}
+              >
+                <PlayCircle className="h-4 w-4" /> Bắt đầu học
+              </Button>
+            </div>
+          </div>
+
+          {cards.length === 0 ? (
+            <EmptyState
+              icon={BookOpen}
+              title="Bộ thẻ này chưa có thẻ nào."
+              action={
+                <AddButton variant="outline" size="sm" onClick={() => onAddCard(deck)}>
+                  Thêm thẻ đầu tiên
+                </AddButton>
+              }
             />
-          </label>
-          <label className="flex flex-col gap-1.5 text-sm font-medium text-foreground">
-            Môn học / kiến thức
-            <ConceptSelect value={concept} onChange={setConcept} placeholder="Chọn môn học / kiến thức" />
-          </label>
-          <label className="flex flex-col gap-1.5 text-sm font-medium text-foreground">
-            Mô tả <span className="font-normal text-muted-foreground">(không bắt buộc)</span>
-            <textarea
-              placeholder="Mô tả ngắn cho bộ thẻ này…"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              rows={3}
-              className="w-full rounded-control border border-input bg-card px-2.5 py-1.5 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            />
-          </label>
+          ) : (
+            <div className="grid gap-3 sm:grid-cols-2">
+              {cards.map((c) => (
+                <FlashcardPreviewCard
+                  key={c._id}
+                  card={c}
+                  onEdit={() => onEditCard(deck, c)}
+                  onDelete={() => onDeleteCard(deck, c)}
+                />
+              ))}
+            </div>
+          )}
         </div>
-        <DialogFooter>
-          <Button type="button" variant="outline" onClick={onClose}>
-            Hủy
-          </Button>
-          <Button
-            type="button"
-            disabled={!title || !concept || mutation.isPending}
-            onClick={() => mutation.mutate()}
-          >
-            {isNew ? 'Tạo bộ thẻ' : 'Lưu'}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+      )}
+    </RecordFormDialog>
   );
 }
 
@@ -184,51 +256,41 @@ function CardFormDialog({
     onError: (err) => toast.error((err as ApiError)?.message || 'Lưu thẻ thất bại'),
   });
 
+  if (!editing) return null;
   return (
-    <Dialog open={!!editing} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent size="md" className="tw-scope">
-        <DialogColorHeader
-          icon={Pencil}
-          tone="amber"
-          title={isNew ? 'Thêm thẻ' : 'Sửa thẻ'}
-          description="Mặt trước là câu hỏi, mặt sau là đáp án."
+    <RecordFormDialog
+      entityName="Thẻ ghi nhớ"
+      mode={isNew ? 'create' : 'edit'}
+      onClose={onClose}
+      onSubmit={() => mutation.mutate()}
+      disabled={!front || !back}
+      submitting={mutation.isPending}
+    >
+      <label className="flex flex-col gap-1.5 text-sm font-medium text-foreground">
+        Mặt trước (câu hỏi)
+        <textarea
+          value={front}
+          onChange={(e) => setFront(e.target.value)}
+          placeholder="Nhập mặt trước"
+          rows={3}
+          className="w-full rounded-control border border-input bg-card px-2.5 py-1.5 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         />
-        <div className="flex flex-col gap-4 pt-1">
-          <label className="flex flex-col gap-1.5 text-sm font-medium text-foreground">
-            Mặt trước (câu hỏi)
-            <textarea
-              value={front}
-              onChange={(e) => setFront(e.target.value)}
-              rows={3}
-              className="w-full rounded-control border border-input bg-card px-2.5 py-1.5 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            />
-          </label>
-          <label className="flex flex-col gap-1.5 text-sm font-medium text-foreground">
-            Mặt sau (đáp án)
-            <textarea
-              value={back}
-              onChange={(e) => setBack(e.target.value)}
-              rows={3}
-              className="w-full rounded-control border border-input bg-card px-2.5 py-1.5 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            />
-          </label>
-        </div>
-        <DialogFooter>
-          <Button type="button" variant="outline" onClick={onClose}>
-            Hủy
-          </Button>
-          <Button
-            type="button"
-            disabled={!front || !back || mutation.isPending}
-            onClick={() => mutation.mutate()}
-          >
-            Lưu
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+      </label>
+      <label className="flex flex-col gap-1.5 text-sm font-medium text-foreground">
+        Mặt sau (đáp án)
+        <textarea
+          value={back}
+          onChange={(e) => setBack(e.target.value)}
+          placeholder="Nhập mặt sau"
+          rows={3}
+          className="w-full rounded-control border border-input bg-card px-2.5 py-1.5 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        />
+      </label>
+    </RecordFormDialog>
   );
 }
+
+
 
 /** One flashcard preview — question prominent, answer visually subordinate underneath. */
 function FlashcardPreviewCard({
@@ -400,28 +462,22 @@ export default function FlashcardAdmin() {
   const logout = useAuthStore((s) => s.logout);
   const user = useAuthStore((s) => s.user);
   const queryClient = useQueryClient();
-  const [selectedDeckId, setSelectedDeckId] = useState<string | null>(null);
-  const [editingDeck, setEditingDeck] = useState<FlashcardDeck | 'new' | null>(null);
+  const [record, setRecord] = useState<DeckRecord | null>(null);
+  const [cardDeck, setCardDeck] = useState<FlashcardDeck | null>(null);
   const [deletingDeck, setDeletingDeck] = useState<FlashcardDeck | null>(null);
   const [editingCard, setEditingCard] = useState<Flashcard | 'new' | null>(null);
-  const [deletingCard, setDeletingCard] = useState<Flashcard | null>(null);
-  const [studying, setStudying] = useState(false);
+  const [deletingCard, setDeletingCard] = useState<{ deck: FlashcardDeck; card: Flashcard } | null>(null);
+  const [studying, setStudying] = useState<{ deckTitle: string; cards: Flashcard[] } | null>(null);
 
   const { data: decksRes } = useQuery({
     queryKey: ['flashcard-decks'],
     queryFn: () => listDecks({ limit: 100 }),
   });
   const decks = decksRes?.data ?? [];
-  const selectedDeck = decks.find((d) => d._id === selectedDeckId) ?? null;
-
-  const { data: cardsRes, refetch: refetchCards } = useQuery({
-    queryKey: ['flashcard-cards', selectedDeck?._id],
-    queryFn: () => listCards(selectedDeck!._id, { limit: 200 }),
-    enabled: !!selectedDeck,
-  });
-  const cards = cardsRes?.data ?? [];
 
   const invalidateDecks = () => queryClient.invalidateQueries({ queryKey: ['flashcard-decks'] });
+  const invalidateCards = (deckId: string) =>
+    queryClient.invalidateQueries({ queryKey: ['flashcard-cards', deckId] });
 
   const toggleArchive = async (deck: FlashcardDeck) => {
     try {
@@ -438,7 +494,7 @@ export default function FlashcardAdmin() {
     try {
       await removeDeck(deletingDeck._id);
       toast.success(`Đã xoá bộ thẻ "${deletingDeck.title}"`);
-      if (selectedDeckId === deletingDeck._id) setSelectedDeckId(null);
+      if (record?.deck?._id === deletingDeck._id) setRecord(null);
       invalidateDecks();
     } catch (err) {
       toast.error((err as ApiError)?.message || 'Không xoá được — bộ thẻ còn thẻ bên trong, xoá hết thẻ trước');
@@ -448,11 +504,11 @@ export default function FlashcardAdmin() {
   };
 
   const handleDeleteCard = async () => {
-    if (!deletingCard || !selectedDeck) return;
+    if (!deletingCard) return;
     try {
-      await removeCard(selectedDeck._id, deletingCard._id);
+      await removeCard(deletingCard.deck._id, deletingCard.card._id);
       toast.success('Đã xoá thẻ');
-      refetchCards();
+      invalidateCards(deletingCard.deck._id);
       invalidateDecks();
     } catch (err) {
       toast.error((err as ApiError)?.message || 'Xoá thẻ thất bại');
@@ -462,7 +518,7 @@ export default function FlashcardAdmin() {
   };
 
   const saveCardsSideEffect = () => {
-    refetchCards();
+    if (cardDeck) invalidateCards(cardDeck._id);
     invalidateDecks();
   };
 
@@ -521,7 +577,7 @@ export default function FlashcardAdmin() {
               Quản lý các bộ thẻ ghi nhớ dùng chung cho toàn hệ thống.
             </p>
           </div>
-          <AddButton onClick={() => setEditingDeck('new')}>Thêm bộ thẻ</AddButton>
+          <AddButton onClick={() => setRecord({ mode: 'create' })}>Thêm bộ thẻ</AddButton>
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -537,15 +593,14 @@ export default function FlashcardAdmin() {
           getRowId={(d) => d._id}
           searchPlaceholder="Tìm theo tên bộ thẻ…"
           emptyLabel="Chưa có bộ thẻ nào. Tạo bộ thẻ đầu tiên để bắt đầu."
-          rowClassName={(d) => (d._id === selectedDeckId ? 'bg-primary/5' : undefined)}
           rowActions={[
             {
               key: 'view',
-              label: 'Xem thẻ bên trong',
+              label: 'Xem chi tiết & thẻ',
               icon: <Eye />,
-              onSelect: (d) => setSelectedDeckId(d._id),
+              onSelect: (d) => setRecord({ mode: 'view', deck: d }),
             },
-            { key: 'edit', label: 'Sửa bộ thẻ', icon: <Pencil />, onSelect: (d) => setEditingDeck(d) },
+            { key: 'edit', label: 'Chỉnh sửa', icon: <Pencil />, onSelect: (d) => setRecord({ mode: 'edit', deck: d }) },
             {
               key: 'archive',
               label: 'Lưu trữ',
@@ -570,63 +625,39 @@ export default function FlashcardAdmin() {
           ]}
         />
 
-        {selectedDeck && (
-          <div className="flex flex-col gap-4 rounded-card border border-border bg-card p-5 shadow-card">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <p className="text-lg font-semibold text-foreground">{selectedDeck.title}</p>
-                {selectedDeck.description && (
-                  <p className="mt-0.5 text-sm text-muted-foreground">{selectedDeck.description}</p>
-                )}
-                <p className="mt-1 text-xs text-muted-foreground">Tổng số thẻ: {cards.length}</p>
-              </div>
-              <div className="flex shrink-0 gap-2">
-                <AddButton variant="outline" onClick={() => setEditingCard('new')}>
-                  Thêm thẻ
-                </AddButton>
-                <Button type="button" disabled={cards.length === 0} onClick={() => setStudying(true)}>
-                  <PlayCircle className="h-4 w-4" /> Bắt đầu học
-                </Button>
-              </div>
-            </div>
-
-            {cards.length === 0 ? (
-              <EmptyState
-                icon={BookOpen}
-                title="Bộ thẻ này chưa có thẻ nào."
-                action={
-                  <AddButton variant="outline" onClick={() => setEditingCard('new')}>
-                    Thêm thẻ đầu tiên
-                  </AddButton>
-                }
-              />
-            ) : (
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {cards.map((c) => (
-                  <FlashcardPreviewCard
-                    key={c._id}
-                    card={c}
-                    onEdit={() => setEditingCard(c)}
-                    onDelete={() => setDeletingCard(c)}
-                  />
-                ))}
-              </div>
-            )}
-          </div>
-        )}
       </div>
 
-      <DeckFormDialog editing={editingDeck} onClose={() => setEditingDeck(null)} onSaved={invalidateDecks} />
-      {selectedDeck && (
+      {record && (
+        <DeckRecordDialog
+          key={`${record.mode}:${record.deck?._id ?? ''}`}
+          record={record}
+          onClose={() => setRecord(null)}
+          onSaved={invalidateDecks}
+          onStartStudy={(deck, cards) => setStudying({ deckTitle: deck.title, cards })}
+          onAddCard={(deck) => {
+            setCardDeck(deck);
+            setEditingCard('new');
+          }}
+          onEditCard={(deck, card) => {
+            setCardDeck(deck);
+            setEditingCard(card);
+          }}
+          onDeleteCard={(deck, card) => setDeletingCard({ deck, card })}
+        />
+      )}
+      {cardDeck && (
         <CardFormDialog
-          deckId={selectedDeck._id}
+          deckId={cardDeck._id}
           editing={editingCard}
-          onClose={() => setEditingCard(null)}
+          onClose={() => {
+            setEditingCard(null);
+            setCardDeck(null);
+          }}
           onSaved={saveCardsSideEffect}
         />
       )}
-      {studying && selectedDeck && (
-        <StudyModeDialog deckTitle={selectedDeck.title} cards={cards} onClose={() => setStudying(false)} />
+      {studying && (
+        <StudyModeDialog deckTitle={studying.deckTitle} cards={studying.cards} onClose={() => setStudying(null)} />
       )}
       <ConfirmDialog
         open={!!deletingDeck}

@@ -21,7 +21,6 @@ export const PATHS = {
     lessonPlayer: (planId: string, sessionId: string) => `/student/lessons/${planId}/${sessionId}`,
     today: '/student/today',
     resources: '/student/resources',
-    examLibrary: '/student/exam-library',
     courseResources: '/student/course-resources',
     aiAssist: '/student/ai-assist',
     notifications: '/student/notifications',

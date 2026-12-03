@@ -37,7 +37,7 @@ export function SubjectFormDialog({ record, submitting, onClose, onSubmit }: Sub
           maxLength={120}
           autoFocus={!readOnly}
           readOnly={readOnly}
-          placeholder={readOnly ? '—' : 'Ví dụ: Giải tích 1'}
+          placeholder={readOnly ? '—' : 'Nhập tên môn học'}
           onChange={(event) => setName(event.target.value)}
         />
       </FormField>
@@ -47,7 +47,7 @@ export function SubjectFormDialog({ record, submitting, onClose, onSubmit }: Sub
           maxLength={1000}
           value={description}
           readOnly={readOnly}
-          placeholder={readOnly ? '—' : undefined}
+          placeholder={readOnly ? '—' : 'Nhập mô tả'}
           onChange={(event) => setDescription(event.target.value)}
         />
       </FormField>

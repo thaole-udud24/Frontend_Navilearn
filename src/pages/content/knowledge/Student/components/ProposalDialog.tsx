@@ -97,7 +97,7 @@ export function ProposalDialog({ open, onOpenChange, subjectId }: ProposalDialog
               id="proposal-hint"
               value={hint}
               maxLength={300}
-              placeholder="Gợi ý cho AI (không bắt buộc), ví dụ: tập trung phần ôn thi giữa kỳ"
+              placeholder="Nhập gợi ý cho AI"
               onChange={(e) => setHint(e.target.value)}
             />
             <Button

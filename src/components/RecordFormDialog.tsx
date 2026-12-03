@@ -2,6 +2,7 @@ import { CircleAlert, Eye, Loader2, Pencil, Plus } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { FormDialogTitle } from '@/components/DialogForm';
 import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
 import {
   Dialog,
   DialogBody,
@@ -30,6 +31,9 @@ interface RecordFormDialogProps {
   submitting?: boolean;
   disabled?: boolean;
   size?: DialogSize;
+  /** Adds the "mở rộng toàn màn hình" toggle next to the close (X) button — opt in for dialogs with
+   * enough content that expanding helps (long forms, multi-field records), not for short ones. */
+  expandable?: boolean;
   description?: string;
   actionLabel?: string;
   cancelLabel?: string;
@@ -38,7 +42,8 @@ interface RecordFormDialogProps {
 }
 
 export function RecordFormDialog({
-  entityName, mode, onClose, onSubmit, submitting = false, disabled = false, size = 'md', description,
+  entityName, mode, onClose, onSubmit, submitting = false, disabled = false, size = 'md',
+  expandable = false, description,
   actionLabel, cancelLabel = 'Hủy', actionVariant = 'default', children,
 }: RecordFormDialogProps) {
   const labels = modeLabels[mode];
@@ -50,13 +55,12 @@ export function RecordFormDialog({
     <Dialog open onOpenChange={(open) => { if (!open && !submitting) onClose(); }}>
       <DialogContent
         size={size}
-        expandable={false}
-        showClose={false}
+        expandable={expandable}
         className="tw-scope flex max-h-[calc(100dvh-2rem)] min-w-0 flex-col"
         onEscapeKeyDown={(event) => { if (submitting) event.preventDefault(); }}
         onInteractOutside={(event) => { if (submitting) event.preventDefault(); }}
       >
-        <DialogHeader className="pr-0 text-left">
+        <DialogHeader className={cn('text-left', expandable ? 'pr-16' : 'pr-10')}>
           <FormDialogTitle icon={labels.icon}>
             <span className="min-w-0 break-words leading-snug">{title}</span>
           </FormDialogTitle>

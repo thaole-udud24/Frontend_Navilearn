@@ -10,6 +10,8 @@ import { PATHS } from '@/routes/paths';
 import { adminMenu } from '@/config/menu.admin';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { DetailFieldValue, FormField } from '@/components/DialogForm';
+import { RecordFormDialog } from '@/components/RecordFormDialog';
 import { ClampLine, DataTablePage } from '@/components/DataTablePage';
 import { StatusBadge } from '@/components/StatusBadge';
 import { EmptyValue } from '@/components/DetailView';
@@ -155,89 +157,121 @@ export default function AdminReportItemsAdminPage() {
         </TabsList>
       </Tabs>
 
-      <div className="grid gap-4 lg:grid-cols-[1.3fr_1fr]">
-        <DataTablePage<AdminReportItem>
-          key={tableKey}
-          columns={columns}
-          getRowId={(r) => r._id}
-          searchPlaceholder="Tìm theo tiêu đề…"
-          emptyLabel="Chưa có báo cáo nào"
-          fetcher={async ({ page, pageSize }) => {
-            const res = await listAdminReportItems({
-              page,
-              limit: pageSize,
-              status: statusFilter === 'all' ? undefined : statusFilter,
-            });
-            return { data: res.data, total: res.meta?.total ?? res.data.length };
-          }}
-          rowActions={[
-            {
-              key: 'view',
-              label: 'Xem chi tiết',
-              icon: <Eye />,
-              onSelect: (row: AdminReportItem) => {
-                setSelected(row);
-                setReply(row.adminResponse ?? '');
-              },
+      <DataTablePage<AdminReportItem>
+        key={tableKey}
+        columns={columns}
+        getRowId={(r) => r._id}
+        searchPlaceholder="Tìm theo tiêu đề…"
+        emptyLabel="Chưa có báo cáo nào"
+        fetcher={async ({ page, pageSize, search }) => {
+          // shortcut: BE admin-report list has no text-search param yet — fetch one page (cap
+          // 100) and filter/paginate client-side; upgrade to a server `q` param if it grows past that.
+          const res = await listAdminReportItems({
+            page: 1,
+            limit: 100,
+            status: statusFilter === 'all' ? undefined : statusFilter,
+          });
+          const q = search.trim().toLowerCase();
+          const filtered = q ? res.data.filter((r) => r.title.toLowerCase().includes(q)) : res.data;
+          const start = (page - 1) * pageSize;
+          return { data: filtered.slice(start, start + pageSize), total: filtered.length };
+        }}
+        rowActions={[
+          {
+            key: 'view',
+            label: 'Xem chi tiết',
+            icon: <Eye />,
+            onSelect: (row: AdminReportItem) => {
+              setSelected(row);
+              setReply(row.adminResponse ?? '');
             },
-          ]}
-        />
+          },
+        ]}
+      />
 
-        <div className="flex flex-col gap-3 rounded-card border border-border bg-card p-4 shadow-card">
-          {!selected ? (
-            <p className="text-sm text-muted-foreground">Chọn "Xem chi tiết" ở một báo cáo để phản hồi.</p>
-          ) : (
-            <>
-              <div>
-                <span className="font-bold text-foreground">
-                  {selected._id.slice(-6).toUpperCase()} · {selected.title}
-                </span>
-                <p className="text-xs text-muted-foreground">
-                  SV: {ownerEmail(selected.owner)} · {new Date(selected.createdAt).toLocaleDateString('vi-VN')}
-                </p>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  {ISSUE_TYPE_LABEL[selected.issueType]}
-                  {selected.location ? ` · Vị trí: ${selected.location}` : ''}
-                </p>
-              </div>
-              <p className="rounded-control bg-muted p-2 text-sm text-foreground">{selected.content}</p>
-              {selected.attachmentUrl && (
+      {selected && (
+        <RecordFormDialog
+          entityName="sự cố từ sinh viên"
+          mode="view"
+          expandable
+          onClose={() => setSelected(null)}
+        >
+          <FormField label="Mã sự cố">
+            <DetailFieldValue>{selected._id.slice(-6).toUpperCase()}</DetailFieldValue>
+          </FormField>
+          <FormField label="Tiêu đề">
+            <DetailFieldValue>{selected.title}</DetailFieldValue>
+          </FormField>
+          <FormField label="Sinh viên">
+            <DetailFieldValue>{ownerEmail(selected.owner)}</DetailFieldValue>
+          </FormField>
+          <FormField label="Ngày gửi">
+            <DetailFieldValue>{new Date(selected.createdAt).toLocaleString('vi-VN')}</DetailFieldValue>
+          </FormField>
+          <FormField label="Loại sự cố">
+            <DetailFieldValue>{ISSUE_TYPE_LABEL[selected.issueType]}</DetailFieldValue>
+          </FormField>
+          <FormField label="Vị trí">
+            <DetailFieldValue>{selected.location}</DetailFieldValue>
+          </FormField>
+          <FormField label="Trạng thái">
+            <DetailFieldValue>
+              <StatusBadge
+                variant={
+                  selected.status === 'resolved'
+                    ? 'success'
+                    : selected.status === 'in_progress'
+                      ? 'info'
+                      : 'neutral'
+                }
+              >
+                {STATUS_LABEL[selected.status]}
+              </StatusBadge>
+            </DetailFieldValue>
+          </FormField>
+          <FormField label="Nội dung">
+            <DetailFieldValue>{selected.content}</DetailFieldValue>
+          </FormField>
+          {selected.attachmentUrl && (
+            <FormField label="Ảnh đính kèm">
+              <DetailFieldValue>
                 <a
                   href={assetUrl(selected.attachmentUrl)}
                   target="_blank"
                   rel="noreferrer"
-                  className="text-sm text-primary underline"
+                  className="text-primary underline"
                 >
                   Xem ảnh đính kèm
                 </a>
-              )}
-              {selected.adminResponse && (
-                <div className="rounded-control border border-primary/30 bg-primary-soft/40 p-2 text-sm">
-                  <span className="font-semibold">Phản hồi đã gửi:</span> {selected.adminResponse}
-                </div>
-              )}
-              <label className="flex flex-col gap-1">
-                <span className="text-xs font-semibold text-muted-foreground">Phản hồi</span>
-                <Input value={reply} onChange={(e) => setReply(e.target.value)} placeholder="Nhập phản hồi..." />
-              </label>
-              <div className="flex gap-2">
-                <Button type="button" size="sm" onClick={sendReply} disabled={sending || !reply.trim()}>
-                  Gửi phản hồi
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={closeTicket}
-                  disabled={selected.status === 'resolved'}
-                >
-                  Đóng yêu cầu
-                </Button>
-              </div>
-            </>
+              </DetailFieldValue>
+            </FormField>
           )}
-        </div>
-      </div>
+          {selected.adminResponse && (
+            <FormField label="Phản hồi đã gửi">
+              <DetailFieldValue className="border-primary/30 bg-primary-soft/40">
+                {selected.adminResponse}
+              </DetailFieldValue>
+            </FormField>
+          )}
+          <FormField label="Phản hồi">
+            <Input value={reply} onChange={(e) => setReply(e.target.value)} placeholder="Nhập phản hồi" />
+            <div className="mt-2 flex flex-wrap gap-2">
+              <Button type="button" size="sm" onClick={sendReply} disabled={sending || !reply.trim()}>
+                Gửi phản hồi
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={closeTicket}
+                disabled={selected.status === 'resolved'}
+              >
+                Đóng yêu cầu
+              </Button>
+            </div>
+          </FormField>
+        </RecordFormDialog>
+      )}
     </AppShell>
   );
 }

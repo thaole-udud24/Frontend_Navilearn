@@ -42,6 +42,23 @@ export function invalidateAuthRequests() {
 
 const sessionChanged = () => new ApiError('Phiên đăng nhập đã thay đổi.', 'SESSION_CHANGED');
 
+// The globally-selected subject (GlobalSubjectFilter / useSubjectStore) is cached in
+// localStorage and only re-validated against the student's current subject list once per tab
+// session. If it points at a subject the server no longer recognizes (deleted/reseeded, or the
+// student lost access), every request scoped by it dead-ends with SUBJECT_NOT_FOUND/FORBIDDEN and
+// the page never recovers on its own. Broadcasting it here — decoupled from useSubjectStore to
+// avoid a circular import (that module pulls in this request client via its API calls) — lets the
+// store clear the stale id immediately so the next fetch (and the dropdown label) self-heal.
+const STALE_SUBJECT_CODES = new Set(['SUBJECT_NOT_FOUND', 'SUBJECT_FORBIDDEN']);
+export const STALE_SUBJECT_EVENT = 'navilearn:subject-selection-invalid';
+
+function reportIfStaleSubjectSelection(error: AxiosError) {
+  const code = (error.response?.data as { code?: string } | undefined)?.code;
+  if (code && STALE_SUBJECT_CODES.has(code)) {
+    window.dispatchEvent(new Event(STALE_SUBJECT_EVENT));
+  }
+}
+
 function assertCurrentSession(config: SessionRequest) {
   const stored = readAuthSession();
   if (config.authGeneration !== authGeneration || config.authSessionId !== (stored?.id ?? null)) {
@@ -100,6 +117,7 @@ request.interceptors.response.use(
     return res;
   },
   async (error: AxiosError) => {
+    reportIfStaleSubjectSelection(error);
     const original = error.config as SessionRequest | undefined;
     const generation = original?.authGeneration;
     const session = original && generation !== undefined ? assertCurrentSession(original) : null;

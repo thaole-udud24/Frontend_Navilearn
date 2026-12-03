@@ -2,13 +2,18 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import type { ColumnDef } from '@tanstack/react-table';
-import { Eye } from 'lucide-react';
+import { CheckCircle2, Eye, MessageSquare, Star } from 'lucide-react';
 
 import { AppShell } from '@/layouts/AppShell';
 import { useAuthStore } from '@/hooks/useAuth';
 import { PATHS } from '@/routes/paths';
 import { adminMenu } from '@/config/menu.admin';
+import { Button } from '@/components/ui/button';
 import { ClampLine, DataTablePage } from '@/components/DataTablePage';
+import { DetailFieldValue, FormField } from '@/components/DialogForm';
+import { RecordFormDialog } from '@/components/RecordFormDialog';
+import { StatCard } from '@/components/StatCard';
+import { StatusBadge } from '@/components/StatusBadge';
 import { toLabeledOptions } from '@/constants/enumLabels';
 import { getReviewStats, listReviewItems, updateReviewItemStatus } from '@/services/review';
 import type { ReviewCategory, ReviewItem, ReviewStats } from '@/services/review/types';
@@ -37,6 +42,7 @@ export default function ReviewItemsAdminPage() {
   const user = useAuthStore((s) => s.user);
   const [tableKey, setTableKey] = useState(0);
   const [stats, setStats] = useState<ReviewStats | null>(null);
+  const [viewing, setViewing] = useState<ReviewItem | null>(null);
 
   const loadStats = () => {
     getReviewStats()
@@ -48,6 +54,9 @@ export default function ReviewItemsAdminPage() {
   const markSeen = async (row: ReviewItem) => {
     await updateReviewItemStatus(row._id, 'in_progress');
     toast.success('Đã đánh dấu là đã xem');
+    if (viewing?._id === row._id) {
+      setViewing({ ...row, status: 'in_progress' });
+    }
     setTableKey((k) => k + 1);
     loadStats();
   };
@@ -76,6 +85,18 @@ export default function ReviewItemsAdminPage() {
       header: 'Nội dung',
       cell: ({ getValue }) => <ClampLine text={getValue<string>()} />,
     },
+    {
+      accessorKey: 'status',
+      header: 'Trạng thái',
+      cell: ({ getValue }) => {
+        const seen = getValue<string>() !== 'open';
+        return (
+          <StatusBadge variant={seen ? 'success' : 'neutral'}>
+            {seen ? 'Đã xem' : 'Chưa xem'}
+          </StatusBadge>
+        );
+      },
+    },
   ];
 
   return (
@@ -95,18 +116,25 @@ export default function ReviewItemsAdminPage() {
       <h1 className="mb-4 text-xl font-bold text-foreground">Hỗ trợ › Đánh giá từ sinh viên</h1>
 
       <div className="mb-4 grid gap-4 sm:grid-cols-3">
-        <div className="rounded-card border border-border bg-card p-4 shadow-card">
-          <p className="text-sm text-muted-foreground">Điểm TB</p>
-          <p className="text-xl font-bold text-foreground">{stats ? `${stats.avgRating.toFixed(1)}/5` : '—'}</p>
-        </div>
-        <div className="rounded-card border border-border bg-card p-4 shadow-card">
-          <p className="text-sm text-muted-foreground">Số đánh giá</p>
-          <p className="text-xl font-bold text-foreground">{stats?.total ?? '—'}</p>
-        </div>
-        <div className="rounded-card border border-border bg-card p-4 shadow-card">
-          <p className="text-sm text-muted-foreground">Chưa xem</p>
-          <p className="text-xl font-bold text-foreground">{stats?.unseen ?? '—'}</p>
-        </div>
+        <StatCard
+          icon={Star}
+          label="Điểm trung bình"
+          value={stats ? Number(stats.avgRating.toFixed(1)) : 0}
+          suffix="/5"
+          tone="amber"
+        />
+        <StatCard
+          icon={MessageSquare}
+          label="Tổng đánh giá"
+          value={stats?.total ?? 0}
+          tone="blue"
+        />
+        <StatCard
+          icon={Eye}
+          label="Chưa xem"
+          value={stats?.unseen ?? 0}
+          tone="mint"
+        />
       </div>
 
       {!!stats?.byCategory.length && (
@@ -136,14 +164,59 @@ export default function ReviewItemsAdminPage() {
         }}
         rowActions={[
           {
+            key: 'view',
+            label: 'Xem chi tiết',
+            icon: <Eye />,
+            onSelect: (row) => setViewing(row),
+          },
+          {
             key: 'markSeen',
             label: 'Đánh dấu đã xem',
-            icon: <Eye />,
+            icon: <CheckCircle2 />,
             hidden: (row) => row.status !== 'open',
             onSelect: markSeen,
           },
         ]}
       />
+
+      {viewing && (
+        <RecordFormDialog
+          entityName="đánh giá từ sinh viên"
+          mode="view"
+          expandable
+          onClose={() => setViewing(null)}
+        >
+          <FormField label="Ngày gửi">
+            <DetailFieldValue>{new Date(viewing.createdAt).toLocaleString('vi-VN')}</DetailFieldValue>
+          </FormField>
+          <FormField label="Sinh viên">
+            <DetailFieldValue>{ownerEmail(viewing.owner)}</DetailFieldValue>
+          </FormField>
+          <FormField label="Chủ đề">
+            <DetailFieldValue>{CATEGORY_LABEL[viewing.category]}</DetailFieldValue>
+          </FormField>
+          <FormField label="Điểm đánh giá">
+            <DetailFieldValue>{`${viewing.rating}★`}</DetailFieldValue>
+          </FormField>
+          <FormField label="Trạng thái">
+            <DetailFieldValue>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <StatusBadge variant={viewing.status !== 'open' ? 'success' : 'neutral'}>
+                  {viewing.status !== 'open' ? 'Đã xem' : 'Chưa xem'}
+                </StatusBadge>
+                {viewing.status === 'open' && (
+                  <Button type="button" size="sm" variant="outline" onClick={() => markSeen(viewing)}>
+                    <CheckCircle2 className="h-3.5 w-3.5" /> Đánh dấu đã xem
+                  </Button>
+                )}
+              </div>
+            </DetailFieldValue>
+          </FormField>
+          <FormField label="Nội dung đánh giá">
+            <DetailFieldValue>{viewing.content}</DetailFieldValue>
+          </FormField>
+        </RecordFormDialog>
+      )}
     </AppShell>
   );
 }

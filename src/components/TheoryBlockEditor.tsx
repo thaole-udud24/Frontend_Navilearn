@@ -10,10 +10,10 @@ import {
 } from '@/lib/theoryBlocks';
 
 const BLOCK_META: Record<TheoryBlockType, { label: string; icon: typeof Heading; placeholder: string }> = {
-  heading: { label: 'Tiêu đề', icon: Heading, placeholder: 'Tiêu đề phần này' },
-  paragraph: { label: 'Đoạn văn', icon: AlignLeft, placeholder: 'Nội dung giảng giải…' },
-  image: { label: 'Hình ảnh', icon: ImageIcon, placeholder: 'Đường dẫn hình ảnh (URL)' },
-  video: { label: 'Video', icon: Video, placeholder: 'Đường dẫn video (YouTube, v.v.)' },
+  heading: { label: 'Tiêu đề', icon: Heading, placeholder: 'Nhập tiêu đề' },
+  paragraph: { label: 'Đoạn văn', icon: AlignLeft, placeholder: 'Nhập nội dung giảng giải' },
+  image: { label: 'Hình ảnh', icon: ImageIcon, placeholder: 'Nhập đường dẫn hình ảnh' },
+  video: { label: 'Video', icon: Video, placeholder: 'Nhập đường dẫn video' },
 };
 
 /** Fully controlled block editor for "soạn bài giảng" content — a sequence of tiêu đề/đoạn
@@ -107,7 +107,7 @@ export function TheoryBlockEditor({ value, onChange }: { value?: string; onChang
                 <Input
                   value={b.caption ?? ''}
                   onChange={(e) => updateBlock(i, { caption: e.target.value })}
-                  placeholder="Chú thích (không bắt buộc)"
+                  placeholder="Nhập chú thích"
                 />
               </>
             )}
