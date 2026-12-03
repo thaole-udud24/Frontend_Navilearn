@@ -96,7 +96,10 @@ function NotificationBell() {
   const handleOpenItem = (item: NotificationItem) => {
     if (!item.read) readMutation.mutate(item._id);
     setOpen(false);
-    if (item.link) navigate(item.link);
+    if (!item.link) return;
+    if (user?.role === 'admin' && item.link.startsWith('/student')) return;
+    if (user?.role === 'student' && item.link.startsWith('/admin')) return;
+    navigate(item.link);
   };
 
   const notificationsPath = user?.role === 'admin' ? PATHS.admin.notificationItems : PATHS.student.notifications;
