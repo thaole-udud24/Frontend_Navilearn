@@ -47,7 +47,7 @@ export default function StudentKnowledgeStructurePage({
   const [formParent, setFormParent] = useState<KnowledgeNode | null | undefined>(undefined);
   const [editing, setEditing] = useState<KnowledgeNode | null>(null);
   const [prereqNode, setPrereqNode] = useState<KnowledgeNode | null>(null);
-  const [templateOpen, setTemplateOpen] = useState(false);
+  const [templateSubjectId, setTemplateSubjectId] = useState<string | null>(null);
   const [proposalOpen, setProposalOpen] = useState(false);
   const [showGraph, setShowGraph] = useState(false);
 
@@ -64,6 +64,7 @@ export default function StudentKnowledgeStructurePage({
         setSubjectId(matched._id);
         setSelectedId(null);
         setSearch('');
+        setTemplateSubjectId((openId) => openId === matched._id ? openId : null);
         return;
       }
     }
@@ -74,6 +75,9 @@ export default function StudentKnowledgeStructurePage({
   const tree = useKnowledgeTree(subjectId, filters);
   const results = useKnowledgeSearch(subjectId, q, filters);
   const actions = useStructureActions(subjectId);
+  const loadedSubject = tree.data?.subject;
+  const currentSubject = loadedSubject?.id === subjectId ? loadedSubject : null;
+  const templateSubject = currentSubject?.id === templateSubjectId ? currentSubject : null;
 
   // The prerequisite picker needs every node, regardless of the tree filters.
   const everything = useKnowledgeTree(subjectId, { includeArchived: true });
@@ -106,6 +110,7 @@ export default function StudentKnowledgeStructurePage({
     setSubjectId(id);
     setSelectedId(null);
     setSearch('');
+    setTemplateSubjectId(null);
   };
 
   const submitForm = (values: { name: string; description: string; examFocus: boolean }) => {
@@ -124,16 +129,18 @@ export default function StudentKnowledgeStructurePage({
     );
   };
 
-  const applyTemplate = (conceptId?: string) =>
+  const applyTemplate = (conceptId?: string) => {
+    if (!templateSubject) return;
     actions.applyTemplate.mutate(conceptId, {
       onSuccess: (result) => {
-        setTemplateOpen(false);
+        setTemplateSubjectId((openId) => openId === templateSubject.id ? null : openId);
         toast.success(
           `Đã thêm ${result.created} nút, giữ nguyên ${result.reused} nút trùng tên` +
             (result.skipped > 0 ? `, bỏ qua ${result.skipped} nút quá sâu` : ''),
         );
       },
     });
+  };
 
   if (subjects.isLoading) return <Skeleton className="mx-auto h-64 max-w-6xl rounded-card" />;
   if (subjects.isError) return <p className="text-sm text-danger">Không tải được danh sách môn học.</p>;
@@ -207,7 +214,7 @@ export default function StudentKnowledgeStructurePage({
             <Network className="h-4 w-4" />
             {showGraph ? 'Ẩn sơ đồ tiên quyết' : 'Sơ đồ tiên quyết của tôi'}
           </Button>
-          <Button variant="outline" size="sm" onClick={() => setTemplateOpen(true)}>
+          <Button variant="outline" size="sm" disabled={!currentSubject} onClick={() => setTemplateSubjectId(currentSubject?.id ?? null)}>
             <LayoutTemplate className="h-4 w-4" />
             Áp dụng cấu trúc mẫu
           </Button>
@@ -340,9 +347,9 @@ export default function StudentKnowledgeStructurePage({
         }
       />
       <ApplyTemplateDialog
-        open={templateOpen}
-        onOpenChange={setTemplateOpen}
-        subject={tree.data?.subject ?? null}
+        open={!!templateSubject}
+        onOpenChange={(open) => !open && setTemplateSubjectId(null)}
+        subject={templateSubject}
         applying={actions.applyTemplate.isPending}
         onApply={applyTemplate}
       />

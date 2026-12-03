@@ -45,6 +45,7 @@ const api = vi.hoisted(() => ({
   searchKnowledgeNodes: vi.fn(),
   createKnowledgeNode: vi.fn(),
   updateKnowledgeNode: vi.fn(),
+  applyKnowledgeTemplate: vi.fn(),
   listConceptNotes: vi.fn(),
   listStudentSubjects: vi.fn(),
 }));
@@ -58,6 +59,7 @@ vi.mock('@/services/knowledge', async () => {
     searchKnowledgeNodes: api.searchKnowledgeNodes,
     createKnowledgeNode: api.createKnowledgeNode,
     updateKnowledgeNode: api.updateKnowledgeNode,
+    applyKnowledgeTemplate: api.applyKnowledgeTemplate,
     listConceptNotes: api.listConceptNotes,
   };
 });
@@ -134,6 +136,38 @@ describe('StudentKnowledgeStructurePage', () => {
       examFocus: true,
       includeArchived: true,
     }));
+  });
+
+  it('waits for the selected course before letting the student apply a template', async () => {
+    const firstTree = { subject: { id: 'course-1', title: 'Giải tích 1', conceptId: 'subject-1' }, nodes: NODES };
+    const nextTree = { subject: { id: 'course-2', title: 'Giải tích 2', conceptId: 'subject-2' }, nodes: [] };
+    let finishLoading: (tree: typeof nextTree) => void = () => {};
+    const pendingCourse = new Promise<typeof nextTree>((resolve) => { finishLoading = resolve; });
+    api.listStudentSubjects.mockResolvedValue({ data: [
+      { _id: 'course-1', customTitle: 'Giải tích 1', concept: 'subject-1' },
+      { _id: 'course-2', customTitle: 'Giải tích 2', concept: 'subject-2' },
+    ] });
+    api.getKnowledgeTree.mockImplementation((id: string) => id === 'course-1' ? Promise.resolve(firstTree) : pendingCourse);
+    api.applyKnowledgeTemplate.mockResolvedValue({ created: 1, reused: 0, skipped: 0 });
+    renderPage();
+    await screen.findByRole('tree');
+    fireEvent.keyDown(screen.getByRole('combobox', { name: 'Chọn môn học' }), { key: 'ArrowDown' });
+    fireEvent.keyDown(await screen.findByRole('option', { name: 'Giải tích 2' }), { key: 'Enter' });
+    await waitFor(() => expect(api.getKnowledgeTree).toHaveBeenCalledWith('course-2', expect.anything()));
+
+    const trigger = screen.getByRole('button', { name: 'Áp dụng cấu trúc mẫu' }) as HTMLButtonElement;
+    expect(trigger.disabled).toBe(true);
+    fireEvent.click(trigger);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(api.applyKnowledgeTemplate).not.toHaveBeenCalled();
+
+    finishLoading(nextTree);
+    await waitFor(() => expect(trigger.disabled).toBe(false));
+    fireEvent.click(trigger);
+    const dialog = within(await screen.findByRole('dialog'));
+    expect(dialog.getByText('Giải tích 2')).toBeTruthy();
+    fireEvent.click(dialog.getByRole('button', { name: 'Áp dụng' }));
+    await waitFor(() => expect(api.applyKnowledgeTemplate).toHaveBeenCalledWith('course-2', undefined));
   });
 
   it('lets the student remove archived prerequisites before saving a new one', async () => {
