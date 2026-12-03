@@ -398,6 +398,8 @@
   .tw-scope {
     font-family: var(--font-sans);
     color: var(--foreground);
+    box-sizing: border-box;
+    border-color: var(--border);
   }
 
   .tw-scope *,

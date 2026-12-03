@@ -33,7 +33,7 @@ export function OverlayPanel({ mode, onSwitch }: OverlayPanelProps) {
 
   return (
     <div
-      className="relative flex h-full flex-col items-center justify-center gap-6 overflow-hidden p-10 text-center text-white"
+      className="relative flex h-full w-full flex-col items-center justify-center gap-6 overflow-hidden p-10 text-center text-white"
       style={{ backgroundImage: 'linear-gradient(135deg, var(--primary), var(--primary-hover))' }}
     >
       <TechGridOverlay variant="dark" />

@@ -353,7 +353,7 @@ export default function AuthPage() {
 
   function OverlayHalf({ mode: m }: { mode: Mode }) {
     return (
-      <motion.div layout transition={springTransition} className="relative">
+      <motion.div layout transition={springTransition} className="relative h-full w-full">
         <OverlayPanel mode={m} onSwitch={() => setView(m === 'login' ? 'register' : 'login')} />
       </motion.div>
     );
@@ -365,7 +365,7 @@ function FormHalf({ mode, children }: { mode: Mode; children: ReactNode }) {
     <motion.div
       layout
       transition={springTransition}
-      className="relative flex min-h-screen items-center justify-center bg-card p-10"
+      className="relative flex min-h-screen w-full items-center justify-center bg-card p-10"
     >
       <div className="flex w-full max-w-sm flex-col items-center gap-6">
         <Logo />
