@@ -11,9 +11,8 @@ import { PATHS } from '@/routes/paths';
 import { adminMenu } from '@/config/menu.admin';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Dialog, DialogContent, DialogHeader } from '@/components/ui/dialog';
 import { RecordFormDialog } from '@/components/RecordFormDialog';
-import { FormDialogFooter, FormDialogTitle, FormField } from '@/components/DialogForm';
+import { FormField } from '@/components/DialogForm';
 import { BusinessRuleDialog } from './components/BusinessRuleDialog';
 import { CATEGORY_LABEL, formatRuleValue } from './components/businessRuleDialogConfig';
 import { EmptyValue } from '@/components/DetailView';
@@ -35,14 +34,15 @@ function ResetRuleDialog({
   onClose,
   onSaved,
 }: {
-  rule: BusinessRule | null;
+  rule: BusinessRule;
   onClose: () => void;
   onSaved: () => void;
 }) {
   const [reason, setReason] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
   const submit = async () => {
-    if (!rule) return;
+    setSubmitting(true);
     try {
       await resetBusinessRule(rule._id, {
         reason: reason.trim() || 'Khôi phục về giá trị mặc định của hệ thống',
@@ -52,40 +52,37 @@ function ResetRuleDialog({
       onClose();
     } catch (err) {
       toast.error((err as ApiError)?.message || 'Khôi phục thất bại');
+    } finally {
+      setSubmitting(false);
     }
   };
 
   return (
-    <Dialog
-      open={!!rule}
-      onOpenChange={(v) => {
-        if (v) setReason('');
-        if (!v) onClose();
-      }}
+    <RecordFormDialog
+      mode="action"
+      entityName="Khôi phục Quy tắc nghiệp vụ về mặc định"
+      actionLabel="Khôi phục mặc định"
+      submitting={submitting}
+      onSubmit={submit}
+      onClose={onClose}
     >
-      <DialogContent size="md" className="tw-scope">
-        <DialogHeader>
-          <FormDialogTitle icon={RotateCcw}>Khôi phục Quy tắc nghiệp vụ về mặc định</FormDialogTitle>
-        </DialogHeader>
-        <div className="flex flex-col gap-3 py-2 text-sm">
-          <p>
-            Bạn có chắc chắn muốn đưa quy tắc{' '}
-            <strong className="font-mono text-primary">{rule?.ruleCode}</strong> về giá trị mặc định:
-          </p>
-          <div className="rounded-control border border-border bg-muted p-3 font-mono text-sm">
-            {rule ? formatRuleValue(rule.defaultValue) : ''} {rule?.unit}
-          </div>
-          <FormField label="Lý do khôi phục">
-            <Input
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-              placeholder="vd: Hết đợt thử nghiệm…"
-            />
-          </FormField>
+      <div className="flex flex-col gap-3 py-2 text-sm">
+        <p>
+          Bạn có chắc chắn muốn đưa quy tắc{' '}
+          <strong className="font-mono text-primary">{rule.ruleCode}</strong> về giá trị mặc định:
+        </p>
+        <div className="rounded-control border border-border bg-muted p-3 font-mono text-sm">
+          {formatRuleValue(rule.defaultValue)} {rule.unit}
         </div>
-        <FormDialogFooter onCancel={onClose} submitLabel="Khôi phục mặc định" onSubmit={submit} />
-      </DialogContent>
-    </Dialog>
+        <FormField label="Lý do khôi phục">
+          <Input
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            placeholder="vd: Hết đợt thử nghiệm…"
+          />
+        </FormField>
+      </div>
+    </RecordFormDialog>
   );
 }
 
@@ -307,7 +304,7 @@ export default function BusinessRuleAdmin() {
             onSelect: (row) => setResettingRule(row),
           },
           {
-            key: 'delete',
+            key: 'remove',
             label: 'Xoá quy tắc',
             icon: <Trash2 />,
             danger: true,
@@ -319,7 +316,7 @@ export default function BusinessRuleAdmin() {
       {createOpen && <BusinessRuleDialog mode="create" rule={null} onClose={() => setCreateOpen(false)} onSaved={reload} />}
       <BusinessRuleDialog mode="view" rule={viewingRule} onClose={() => setViewingRule(null)} onSaved={reload} />
       <BusinessRuleDialog mode="edit" rule={editingRule} onClose={() => setEditingRule(null)} onSaved={reload} />
-      <ResetRuleDialog rule={resettingRule} onClose={() => setResettingRule(null)} onSaved={reload} />
+      {resettingRule && <ResetRuleDialog rule={resettingRule} onClose={() => setResettingRule(null)} onSaved={reload} />}
       <HistoryDialog rule={historyRule} onClose={() => setHistoryRule(null)} />
       <ConfirmDialog
         open={!!deletingRule}
