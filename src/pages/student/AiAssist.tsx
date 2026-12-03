@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import {
   Bot,
@@ -27,6 +27,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { cn } from '@/lib/utils';
+import { toApiError } from '@/services/apiError';
 import {
   askAi,
   essayFeedback,
@@ -36,7 +37,7 @@ import {
   removeAiAssistLog,
   reportAiAssistLog,
 } from '@/services/ai-assist';
-import type { AiAssistLog, AiAssistSource, AskInput } from '@/services/ai-assist/types';
+import type { AiAssistLog, AiAssistSource, AskInput, EssayFeedbackInput } from '@/services/ai-assist/types';
 
 type ChatMode = 'explain' | 'practice' | 'essay';
 
@@ -52,8 +53,20 @@ const QUICK_PROMPTS = [
   'Tạo câu hỏi trắc nghiệm ôn tập nhanh',
 ];
 
+function validKnowledgeId(value: string) {
+  if (!value || /^[a-f\d]{24}$/i.test(value)) return true;
+  toast.error('Mã kiến thức phải có đúng 24 ký tự (0–9, A–F).');
+  return false;
+}
+
+function showAiRequestError(error: unknown, fallback: string) {
+  const apiError = toApiError(error);
+  toast.error(apiError.code === 'CONCEPT_OUTSIDE_SUBJECT' ? apiError.message : fallback);
+}
+
 export default function AiAssistPage() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const logout = useAuthStore((s) => s.logout);
   const user = useAuthStore((s) => s.user);
   const { selectedSubjectId, catalogSubjects } = useSelectedSubject();
@@ -70,7 +83,8 @@ export default function AiAssistPage() {
     [catalogSubjects, selectedSubjectId],
   );
   const subjectLabel = selectedSubject ? getSubjectLabel(selectedSubject) : 'Tất cả môn học';
-  const effectiveConcept = concept.trim() || selectedSubjectId || undefined;
+  const conceptId = concept.trim();
+  const effectiveConcept = conceptId || selectedSubjectId;
 
   const {
     data: logsRes,
@@ -104,13 +118,13 @@ export default function AiAssistPage() {
         sources: res.sources,
         subjectLabel: input.subjectLabel,
       });
-      refetchLogs();
+      void queryClient.invalidateQueries({ queryKey: ['ai-assist-logs'] });
     },
-    onError: () => toast('AI chưa trả lời được, thử lại sau.'),
+    onError: (error) => showAiRequestError(error, 'AI chưa trả lời được, thử lại sau.'),
   });
 
   const practiceMutation = useMutation({
-    mutationFn: () => practiceQuestion({ concept: effectiveConcept || 'tong-quat' }),
+    mutationFn: (id: string) => practiceQuestion({ concept: id }),
     onSuccess: (res) => {
       if (!res.valid) toast('AI sinh câu hỏi chưa đúng định dạng, thử lại.');
       pushMessage({ id: crypto.randomUUID(), role: 'ai-practice', text: res.text, options: res.options });
@@ -120,23 +134,42 @@ export default function AiAssistPage() {
   });
 
   const essayMutation = useMutation({
-    mutationFn: (vars: { questionText: string; answerText: string }) => essayFeedback(vars),
-    onSuccess: (res) => {
-      pushMessage({ id: crypto.randomUUID(), role: 'ai', text: res.feedback, subjectLabel });
-      refetchLogs();
+    mutationFn: ({ request }: { request: EssayFeedbackInput; subjectLabel: string }) => essayFeedback(request),
+    onSuccess: (res, input) => {
+      pushMessage({ id: crypto.randomUUID(), role: 'ai', text: res.feedback, subjectLabel: input.subjectLabel });
+      void queryClient.invalidateQueries({ queryKey: ['ai-assist-logs'] });
     },
-    onError: () => toast('AI chưa nhận xét được, thử lại sau.'),
+    onError: (error) => showAiRequestError(error, 'AI chưa nhận xét được, thử lại sau.'),
   });
+
+  const startPractice = () => {
+    if (practiceMutation.isPending) return;
+    if (!effectiveConcept) {
+      toast.error('Chọn môn học hoặc nhập mã kiến thức để tạo câu hỏi luyện tập.');
+      return;
+    }
+    if (!validKnowledgeId(effectiveConcept)) return;
+    setMode('practice');
+    practiceMutation.mutate(effectiveConcept);
+  };
+
+  const sendEssayFeedback = (questionText: string, answerText: string) => {
+    if (!validKnowledgeId(conceptId)) return;
+    essayMutation.mutate({
+      request: { questionText, answerText, conceptId: conceptId || undefined, subjectId: selectedSubjectId ?? undefined },
+      subjectLabel,
+    });
+  };
 
   const sendQuestion = (textOverride?: string) => {
     const q = (textOverride ?? composer).trim();
-    if (!q) return;
+    if (!q || !validKnowledgeId(conceptId)) return;
     setMode('explain');
     pushMessage({ id: crypto.randomUUID(), role: 'user', text: q });
     askMutation.mutate({
       request: {
         question: q,
-        concept: concept.trim() || undefined,
+        concept: conceptId || undefined,
         subjectId: selectedSubjectId ?? undefined,
       },
       subjectLabel,
@@ -224,10 +257,10 @@ export default function AiAssistPage() {
           <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-3">
             <Tabs
               value={mode}
+              activationMode="manual"
               onValueChange={(v) => {
                 if (v === 'practice') {
-                  setMode('practice');
-                  practiceMutation.mutate();
+                  startPractice();
                 } else if (v === 'essay') {
                   handleOpenEssayForm();
                 } else {
@@ -315,7 +348,7 @@ export default function AiAssistPage() {
                     <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border/60 pt-2.5">
                       <button
                         type="button"
-                        onClick={() => practiceMutation.mutate()}
+                        onClick={startPractice}
                         className="rounded-control border border-border bg-card px-2.5 py-1 text-xs font-medium text-foreground hover:bg-muted"
                       >
                         Tạo câu hỏi trắc nghiệm
@@ -340,7 +373,7 @@ export default function AiAssistPage() {
                 <EssayForm
                   key={m.id}
                   pending={essayMutation.isPending}
-                  onSubmit={(questionText, answerText) => essayMutation.mutate({ questionText, answerText })}
+                  onSubmit={sendEssayFeedback}
                 />
               );
             })}

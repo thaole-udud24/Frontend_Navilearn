@@ -112,6 +112,7 @@ export interface GenerateQuestionInput {
 
 export interface EssayFeedbackInput {
   conceptId?: string;
+  subjectId?: string;
   questionText: string;
   answerText: string;
   assessmentItemId?: string;
