@@ -56,12 +56,17 @@ export function RecordFormDialog({
       <DialogContent
         size={size}
         expandable={expandable}
-        showClose={false}
-        className="tw-scope flex max-h-[calc(100dvh-2rem)] min-w-0 flex-col"
+        showClose={!submitting && !view}
+        className="tw-scope min-w-0"
         onEscapeKeyDown={(event) => { if (submitting) event.preventDefault(); }}
         onInteractOutside={(event) => { if (submitting) event.preventDefault(); }}
       >
-        <DialogHeader className={cn('text-left', expandable ? 'pr-16' : 'pr-10')}>
+        <DialogHeader
+          className={cn(
+            'text-left',
+            expandable && !view ? 'pr-16' : expandable || !view ? 'pr-10' : 'pr-2',
+          )}
+        >
           <FormDialogTitle icon={labels.icon}>
             <span className="min-w-0 break-words leading-snug">{title}</span>
           </FormDialogTitle>
@@ -71,14 +76,18 @@ export function RecordFormDialog({
         </DialogHeader>
         <form
           noValidate
-          className="flex min-h-0 flex-col gap-4"
+          className="flex min-h-0 flex-1 flex-col gap-4"
           onSubmit={(event) => {
             event.preventDefault();
             if (canSubmit) onSubmit?.();
           }}
         >
-          {children != null && <DialogBody className="space-y-4 overflow-x-hidden pb-1">{children}</DialogBody>}
-          <DialogFooter className="gap-2 sm:space-x-0">
+          {children != null && (
+            <DialogBody resetScrollKey={mode} className="space-y-4 overflow-x-hidden">
+              {children}
+            </DialogBody>
+          )}
+          <DialogFooter className="sm:space-x-0">
             {view ? (
               <Button type="button" onClick={onClose}>{labels.action}</Button>
             ) : (

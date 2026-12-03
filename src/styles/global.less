@@ -1,16 +1,5 @@
 @import './variables.less';
 
-@supports (scrollbar-gutter: stable) {
-  html {
-    scrollbar-gutter: stable;
-  }
-
-  // The root gutter reserves scrollbar space while Radix locks the body.
-  html body[data-scroll-locked] {
-    margin-right: 0 !important;
-  }
-}
-
 body {
   margin: 0;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
