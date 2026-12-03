@@ -47,6 +47,8 @@ const api = vi.hoisted(() => ({
   updateKnowledgeNode: vi.fn(),
   applyKnowledgeTemplate: vi.fn(),
   listConceptNotes: vi.fn(),
+  createConceptNote: vi.fn(),
+  updateConceptNote: vi.fn(),
   listStudentSubjects: vi.fn(),
 }));
 
@@ -61,6 +63,8 @@ vi.mock('@/services/knowledge', async () => {
     updateKnowledgeNode: api.updateKnowledgeNode,
     applyKnowledgeTemplate: api.applyKnowledgeTemplate,
     listConceptNotes: api.listConceptNotes,
+    createConceptNote: api.createConceptNote,
+    updateConceptNote: api.updateConceptNote,
   };
 });
 
@@ -210,6 +214,62 @@ describe('StudentKnowledgeStructurePage', () => {
         parentNode: null,
       }),
     );
+  });
+
+  it('views and edits the same knowledge node without changing its prerequisite', async () => {
+    api.updateKnowledgeNode.mockResolvedValue(NODES[3]);
+    renderPage();
+    fireEvent.click(within(await screen.findByRole('tree')).getByText('Liên tục'));
+    const details = within(await screen.findByLabelText('Chi tiết'));
+    fireEvent.click(details.getByRole('button', { name: 'Xem chi tiết' }));
+    const view = within(screen.getByRole('dialog', { name: 'Xem chi tiết khái niệm' }));
+    expect(view.getByText('Liên tục')).toBeTruthy();
+    expect(view.getByText('Giới hạn một phía')).toBeTruthy();
+    expect(view.getAllByRole('button').map((button) => button.textContent)).toEqual(['Đóng']);
+    fireEvent.click(view.getByRole('button', { name: 'Đóng' }));
+
+    fireEvent.click(details.getByRole('button', { name: 'Chỉnh sửa' }));
+    const edit = within(screen.getByRole('dialog', { name: 'Chỉnh sửa khái niệm' }));
+    const name = edit.getByRole('textbox', { name: /Tên khái niệm/ }) as HTMLInputElement;
+    expect(name.value).toBe('Liên tục');
+    expect(edit.getByText('Giới hạn một phía')).toBeTruthy();
+    expect(edit.getByRole('button', { name: 'Hủy' })).toBeTruthy();
+    fireEvent.change(name, { target: { value: 'Hàm liên tục' } });
+    fireEvent.click(edit.getByRole('button', { name: 'Lưu lại' }));
+    await waitFor(() => expect(api.updateKnowledgeNode).toHaveBeenCalledWith('k2', {
+      name: 'Hàm liên tục', description: '', examFocus: true,
+    }));
+  });
+
+  it('shows note content in all modes and saves only the selected note', async () => {
+    const note = { id: 'note-1', content: 'Nội dung đã lưu', updatedAt: '2026-01-01T00:00:00Z' };
+    api.listConceptNotes.mockResolvedValue([note]);
+    api.createConceptNote.mockResolvedValue(note);
+    api.updateConceptNote.mockResolvedValue(note);
+    renderPage();
+    fireEvent.click(within(await screen.findByRole('tree')).getByText('Liên tục'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Xem chi tiết ghi chú' }));
+    const view = within(screen.getByRole('dialog', { name: 'Xem chi tiết ghi chú' }));
+    expect(view.getByText(note.content)).toBeTruthy();
+    expect(view.getByText('Cập nhật lúc')).toBeTruthy();
+    fireEvent.click(view.getByRole('button', { name: 'Đóng' }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sửa ghi chú' }));
+    const edit = within(screen.getByRole('dialog', { name: 'Chỉnh sửa ghi chú' }));
+    const savedContent = edit.getByRole('textbox', { name: /Nội dung ghi chú/ }) as HTMLTextAreaElement;
+    expect(savedContent.value).toBe(note.content);
+    expect(edit.getByText('Cập nhật lúc')).toBeTruthy();
+    fireEvent.change(savedContent, { target: { value: 'Ghi chú đã sửa' } });
+    fireEvent.click(edit.getByRole('button', { name: 'Lưu lại' }));
+    await waitFor(() => expect(api.updateConceptNote).toHaveBeenCalledWith('note-1', 'Ghi chú đã sửa'));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    fireEvent.click(screen.getByRole('button', { name: 'Thêm ghi chú' }));
+    const create = within(screen.getByRole('dialog', { name: 'Thêm mới ghi chú' }));
+    expect(create.getByText('Cập nhật lúc')).toBeTruthy();
+    fireEvent.change(create.getByRole('textbox', { name: /Nội dung ghi chú/ }), { target: { value: 'Ghi chú mới' } });
+    fireEvent.click(create.getByRole('button', { name: 'Thêm mới' }));
+    await waitFor(() => expect(api.createConceptNote).toHaveBeenCalledWith('k2', 'Ghi chú mới'));
   });
 
   it('asks the student to add a course first when there are none', async () => {

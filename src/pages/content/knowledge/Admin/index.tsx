@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import type { ColumnDef } from '@tanstack/react-table';
-import { Ban, Copy, Eye, Pencil, Plus, RotateCcw, ShieldCheck, Sparkles, Trash2, X } from 'lucide-react';
+import { Ban, Copy, Eye, Pencil, RotateCcw, ShieldCheck, Sparkles, Trash2 } from 'lucide-react';
 
 import { AppShell } from '@/layouts/AppShell';
 import { useAuthStore } from '@/hooks/useAuth';
@@ -11,328 +11,31 @@ import { adminMenu } from '@/config/menu.admin';
 import { Button } from '@/components/ui/button';
 import { AddButton } from '@/components/ui/add-button';
 import { Input } from '@/components/ui/input';
-import { Dialog, DialogContent, DialogFooter, DialogHeader } from '@/components/ui/dialog';
-import { FormDialogFooter, FormDialogTitle, FormField } from '@/components/DialogForm';
+import { Dialog, DialogBody, DialogContent, DialogHeader } from '@/components/ui/dialog';
+import { FormDialogFooter, FormDialogTitle } from '@/components/DialogForm';
 import { EmptyValue } from '@/components/DetailView';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { DataTablePage, ClampLine } from '@/components/DataTablePage';
 import { PromptDialog } from '@/components/PromptDialog';
 import { StatusBadge } from '@/components/StatusBadge';
 import { SourceBadge } from '@/components/SourceBadge';
-import { ConceptSelect } from '@/components/ConceptSelect';
 import {
   createConcept,
   deactivateStructure,
   exportConcepts,
-  getConcept,
   importConcepts,
   listConcepts,
   removeConcept,
   restoreStructure,
-  updateConcept,
   updateConceptStatus,
 } from '@/services/knowledge';
-import type { Concept, ConceptRef } from '@/services/knowledge/types';
+import type { Concept } from '@/services/knowledge/types';
 import { generateConceptDraft } from '@/services/ai-assist';
 import { CopyStructureDialog } from './components/CopyStructureDialog';
+import { ConceptRecordDialog, type ConceptDialogTarget } from './components/ConceptRecordDialog';
 import { ValidateStructureDialog } from './components/ValidateStructureDialog';
 import { StructureLibrary } from './components/StructureLibrary';
 import type { ConceptDraft } from '@/services/ai-assist/types';
-
-const refId = (r: ConceptRef | string | null | undefined) => (!r ? '' : typeof r === 'string' ? r : r._id);
-const refName = (r: ConceptRef | string | null | undefined) => (!r ? '' : typeof r === 'string' ? r : r.name);
-
-/** Picks several concepts by name (tiên quyết/liên quan) — `ConceptSelect` has no multi-select mode
- * and no reusable multi-concept picker exists elsewhere in this codebase, so this just stacks one
- * `ConceptSelect` row per id with add/remove, instead of building a new combobox from scratch. */
-function ConceptListPicker({
-  ids,
-  onChange,
-  disabled,
-}: {
-  ids: string[];
-  onChange: (ids: string[]) => void;
-  disabled?: boolean;
-}) {
-  if (disabled) {
-    return ids.length === 0 ? (
-      <EmptyValue />
-    ) : (
-      <div className="flex flex-col gap-2">
-        {ids.map((id, i) => (
-          <ConceptSelect key={i} value={id} onChange={() => {}} disabled />
-        ))}
-      </div>
-    );
-  }
-  return (
-    <div className="flex flex-col gap-2">
-      {ids.map((id, i) => (
-        <div key={i} className="flex items-center gap-2">
-          <div className="flex-1">
-            <ConceptSelect
-              value={id}
-              onChange={(v) => onChange(ids.map((cur, idx) => (idx === i ? v : cur)))}
-            />
-          </div>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            aria-label="Bỏ kiến thức này"
-            onClick={() => onChange(ids.filter((_, idx) => idx !== i))}
-          >
-            <X className="h-4 w-4" />
-          </Button>
-        </div>
-      ))}
-      <Button type="button" variant="outline" size="sm" onClick={() => onChange([...ids, ''])}>
-        <Plus className="mr-1 h-4 w-4" /> Thêm kiến thức
-      </Button>
-    </div>
-  );
-}
-
-function CreateConceptDialog({
-  open,
-  onClose,
-  onSaved,
-  initialParent,
-}: {
-  open: boolean;
-  onClose: () => void;
-  onSaved: () => void;
-  initialParent?: Concept;
-}) {
-  const [name, setName] = useState('');
-  const [description, setDescription] = useState('');
-  const [parentConcept, setParentConcept] = useState(initialParent?._id ?? '');
-  const [prerequisites, setPrerequisites] = useState<string[]>([]);
-  const [related, setRelated] = useState<string[]>([]);
-
-  const submit = async () => {
-    if (!name.trim()) {
-      toast.error('Vui lòng nhập tên kiến thức');
-      return;
-    }
-    try {
-      await createConcept({
-        name: name.trim(),
-        description: description.trim() || undefined,
-        parentConcept: parentConcept || undefined,
-        prerequisites: prerequisites.filter(Boolean),
-        related: related.filter(Boolean),
-      });
-      toast.success('Đã tạo kiến thức mới');
-      setName('');
-      setDescription('');
-      setParentConcept('');
-      setPrerequisites([]);
-      setRelated([]);
-      onSaved();
-      onClose();
-    } catch {
-      toast.error('Tạo kiến thức thất bại — kiểm tra lại kiến thức cha/tiên quyết/liên quan.');
-    }
-  };
-
-  return (
-    <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent size="md" className="tw-scope">
-        <DialogHeader>
-          <FormDialogTitle icon={Plus}>Thêm mới Kiến thức</FormDialogTitle>
-        </DialogHeader>
-        <div className="flex flex-col gap-4 py-2">
-          <FormField label="Tên kiến thức" required>
-            <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Ví dụ: Đạo hàm" />
-          </FormField>
-          <FormField label="Mô tả">
-            <Input
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="Mô tả ngắn gọn (không bắt buộc)"
-            />
-          </FormField>
-          <FormField label="Kiến thức cha" className="text-muted-foreground">
-            {initialParent ? <div className="rounded-control border border-border px-3 py-2 text-sm">{initialParent.name}</div> : <ConceptSelect
-              value={parentConcept}
-              onChange={setParentConcept}
-              placeholder="Không bắt buộc — để trống nếu đây là kiến thức gốc (môn học)"
-            />}
-          </FormField>
-          <FormField label="Kiến thức tiên quyết" className="text-muted-foreground">
-            <ConceptListPicker ids={prerequisites} onChange={setPrerequisites} />
-          </FormField>
-          <FormField label="Kiến thức liên quan" className="text-muted-foreground">
-            <ConceptListPicker ids={related} onChange={setRelated} />
-          </FormField>
-        </div>
-        <FormDialogFooter onCancel={onClose} submitLabel="Thêm mới" onSubmit={submit} />
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function EditConceptDialog({
-  concept,
-  onClose,
-  onSaved,
-}: {
-  concept: Concept | null;
-  onClose: () => void;
-  onSaved: () => void;
-}) {
-  const [name, setName] = useState('');
-  const [description, setDescription] = useState('');
-  const [parentConcept, setParentConcept] = useState('');
-  const [prerequisites, setPrerequisites] = useState<string[]>([]);
-  const [related, setRelated] = useState<string[]>([]);
-
-  const [loaded, setLoaded] = useState(false);
-  useEffect(() => {
-    if (!concept) return;
-    let cancelled = false;
-    void getConcept(concept._id).then((full) => {
-      if (cancelled) return;
-      setName(full.name);
-      setDescription(full.description ?? '');
-      setParentConcept(refId(full.parentConcept));
-      setPrerequisites((full.prerequisites ?? []).map(refId));
-      setRelated((full.related ?? []).map(refId));
-      setLoaded(true);
-    }).catch(() => {
-      if (!cancelled) toast.error('Không tải được dữ liệu hiện hành của kiến thức');
-    });
-    return () => { cancelled = true; };
-  }, [concept]);
-
-  const submit = async () => {
-    if (!concept) return;
-    if (!name.trim()) {
-      toast.error('Vui lòng nhập tên kiến thức');
-      return;
-    }
-    try {
-      await updateConcept(concept._id, {
-        name: name.trim(),
-        description: description.trim() || undefined,
-        parentConcept: parentConcept || null,
-        prerequisites: prerequisites.filter(Boolean),
-        related: related.filter(Boolean),
-      });
-      toast.success('Đã cập nhật kiến thức');
-      onSaved();
-      onClose();
-    } catch {
-      toast.error('Cập nhật kiến thức thất bại — kiểm tra lại kiến thức cha/tiên quyết/liên quan.');
-    }
-  };
-
-  return (
-    <Dialog
-      open={!!concept}
-      onOpenChange={(v) => !v && onClose()}
-    >
-      <DialogContent size="md" className="tw-scope">
-        <DialogHeader>
-          <FormDialogTitle icon={Pencil}>Chỉnh sửa Kiến thức</FormDialogTitle>
-        </DialogHeader>
-        <div className="flex flex-col gap-4 py-2">
-          <FormField label="Tên kiến thức" required>
-            <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Ví dụ: Đạo hàm" />
-          </FormField>
-          <FormField label="Mô tả">
-            <Input
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="Mô tả ngắn gọn (không bắt buộc)"
-            />
-          </FormField>
-          <FormField label="Kiến thức cha" className="text-muted-foreground">
-            <ConceptSelect value={parentConcept} onChange={setParentConcept} placeholder="Để trống nếu là gốc" />
-          </FormField>
-          <FormField label="Kiến thức tiên quyết" className="text-muted-foreground">
-            <ConceptListPicker ids={prerequisites} onChange={setPrerequisites} />
-          </FormField>
-          <FormField label="Kiến thức liên quan" className="text-muted-foreground">
-            <ConceptListPicker ids={related} onChange={setRelated} />
-          </FormField>
-        </div>
-        <FormDialogFooter onCancel={onClose} submitLabel="Lưu lại" disabled={!loaded} onSubmit={submit} />
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-/** Same field list/layout/order as CreateConceptDialog & EditConceptDialog (FormField + the same
- * input components, disabled) — so Xem chi tiết only differs from Chỉnh sửa by title and footer,
- * per the audit's "list/detail/edit must be visually consistent" requirement. Loads the full
- * record (parent/prerequisites/related aren't on the list row) instead of showing stale ids. */
-function ViewConceptDialog({ concept, onClose }: { concept: Concept | null; onClose: () => void }) {
-  const [detail, setDetail] = useState<Concept | null>(null);
-
-  useEffect(() => {
-    if (!concept) return;
-    void getConcept(concept._id).then(setDetail);
-  }, [concept]);
-
-  return (
-    <Dialog
-      open={!!concept}
-      onOpenChange={(v) => {
-        if (!v) {
-          onClose();
-          setDetail(null);
-        }
-      }}
-    >
-      <DialogContent size="md" className="tw-scope">
-        <DialogHeader>
-          <FormDialogTitle icon={Eye}>Xem chi tiết Kiến thức</FormDialogTitle>
-        </DialogHeader>
-        {concept && (
-          <div className="flex flex-col gap-4 py-2">
-            <FormField label="Tên kiến thức">
-              <Input value={concept.name} disabled readOnly />
-            </FormField>
-            <FormField label="Mô tả">
-              {concept.description?.trim() ? (
-                <Input value={concept.description} disabled readOnly />
-              ) : (
-                <EmptyValue />
-              )}
-            </FormField>
-            <FormField label="Thứ tự">
-              <Input value={String(concept.order)} disabled readOnly />
-            </FormField>
-            <FormField label="Trạng thái">
-              <StatusBadge variant={concept.status === 'active' ? 'success' : 'neutral'}>
-                {concept.status === 'active' ? 'Hoạt động' : 'Đã ngừng'}
-              </StatusBadge>
-            </FormField>
-            <FormField label="Kiến thức cha" className="text-muted-foreground">
-              <ConceptSelect value={refId(detail?.parentConcept)} onChange={() => {}} placeholder="Kiến thức gốc (không có cha)" disabled />
-            </FormField>
-            <FormField label="Kiến thức tiên quyết" className="text-muted-foreground">
-              <ConceptListPicker ids={(detail?.prerequisites ?? []).map(refId)} onChange={() => {}} disabled />
-            </FormField>
-            <FormField label="Kiến thức liên quan" className="text-muted-foreground">
-              <ConceptListPicker ids={(detail?.related ?? []).map(refId)} onChange={() => {}} disabled />
-            </FormField>
-            <FormField label="Tạo lúc">
-              <Input value={new Date(concept.createdAt).toLocaleString('vi-VN')} disabled readOnly />
-            </FormField>
-          </div>
-        )}
-        <DialogFooter>
-          <Button type="button" variant="outline" onClick={onClose}>
-            Đóng
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-}
 
 function GenerateConceptAiDialog({
   open,
@@ -351,6 +54,10 @@ function GenerateConceptAiDialog({
   const reset = () => {
     setTopic('');
     setDraft(null);
+  };
+  const close = () => {
+    reset();
+    onClose();
   };
 
   const generate = async () => {
@@ -393,18 +100,13 @@ function GenerateConceptAiDialog({
   return (
     <Dialog
       open={open}
-      onOpenChange={(v) => {
-        if (!v) {
-          onClose();
-          reset();
-        }
-      }}
+      onOpenChange={(v) => !v && close()}
     >
-      <DialogContent size="md" className="tw-scope">
+      <DialogContent size="md" expandable={false} className="tw-scope flex max-h-[calc(100dvh-2rem)] min-w-0 flex-col">
         <DialogHeader>
           <FormDialogTitle icon={Sparkles}>Sinh Kiến thức bằng AI</FormDialogTitle>
         </DialogHeader>
-        <div className="flex flex-col gap-3 py-2">
+        <DialogBody className="flex flex-col gap-3 py-2">
           <Input
             value={topic}
             onChange={(e) => setTopic(e.target.value)}
@@ -433,9 +135,9 @@ function GenerateConceptAiDialog({
               />
             </div>
           )}
-        </div>
+        </DialogBody>
         <FormDialogFooter
-          onCancel={onClose}
+          onCancel={close}
           submitLabel="Duyệt vào kho tri thức"
           onSubmit={approve}
           disabled={!draft}
@@ -451,12 +153,9 @@ export default function AdminKnowledgeItemsPage() {
   const logout = useAuthStore((s) => s.logout);
   const user = useAuthStore((s) => s.user);
   const [tableKey, setTableKey] = useState(0);
-  const [createOpen, setCreateOpen] = useState(false);
   const [libraryOpen, setLibraryOpen] = useState(false);
-  const [createParent, setCreateParent] = useState<Concept>();
+  const [conceptDialog, setConceptDialog] = useState<ConceptDialogTarget | null>(null);
   const [aiOpen, setAiOpen] = useState(false);
-  const [editing, setEditing] = useState<Concept | null>(null);
-  const [viewing, setViewing] = useState<Concept | null>(null);
   const [importOpen, setImportOpen] = useState(false);
   const [deleting, setDeleting] = useState<Concept | null>(null);
   const [copying, setCopying] = useState<Concept | null>(null);
@@ -511,8 +210,9 @@ export default function AdminKnowledgeItemsPage() {
       accessorKey: 'parentConcept',
       header: 'Kiến thức cha',
       cell: ({ getValue }) => {
-        const name = refName(getValue<Concept['parentConcept']>());
-        return name || <EmptyValue label="Kiến thức gốc" />;
+        const parent = getValue<Concept['parentConcept']>();
+        const name = typeof parent === 'string' ? parent : parent?.name;
+        return name?.trim() ? name : <EmptyValue label="Kiến thức gốc" />;
       },
     },
     {
@@ -552,13 +252,14 @@ export default function AdminKnowledgeItemsPage() {
           <Button variant="outline" onClick={() => setLibraryOpen((current) => !current)}>
             {libraryOpen ? 'Danh sách kiến thức' : 'Thư viện cấu trúc mẫu'}
           </Button>
-          {!libraryOpen && <AddButton onClick={() => setCreateOpen(true)}>Thêm mới</AddButton>}
+          {!libraryOpen && <AddButton onClick={() => setConceptDialog({ mode: 'create' })}>Thêm mới</AddButton>}
         </div>
       </div>
       {libraryOpen ? <StructureLibrary
         revision={tableKey}
-        onCreate={(parent) => { setCreateParent(parent); setCreateOpen(true); }}
-        onEdit={setEditing}
+        onCreate={(parent) => setConceptDialog({ mode: 'create', parent })}
+        onView={(concept) => setConceptDialog({ mode: 'view', conceptId: concept._id })}
+        onEdit={(concept) => setConceptDialog({ mode: 'edit', conceptId: concept._id })}
         onValidate={setValidating}
         onCopy={setCopying}
         onStatus={(root) => setTreeAction({ concept: root, mode: root.status === 'active' ? 'deactivate' : 'restore' })}
@@ -577,7 +278,7 @@ export default function AdminKnowledgeItemsPage() {
           return { data: filtered, total: res.meta?.total ?? filtered.length };
         }}
         toolbarActions={[
-          { key: 'create', label: 'Tạo kiến thức mới', onSelect: () => setCreateOpen(true) },
+          { key: 'create', label: 'Tạo kiến thức mới', onSelect: () => setConceptDialog({ mode: 'create' }) },
           { key: 'ai-generate', label: 'Sinh khái niệm bằng AI', onSelect: () => setAiOpen(true) },
           {
             key: 'export',
@@ -600,8 +301,8 @@ export default function AdminKnowledgeItemsPage() {
           },
         ]}
         rowActions={[
-          { key: 'view', label: 'Xem chi tiết', icon: <Eye />, onSelect: (row) => setViewing(row) },
-          { key: 'edit', label: 'Chỉnh sửa', icon: <Pencil />, onSelect: (row) => setEditing(row) },
+          { key: 'view', label: 'Xem chi tiết', icon: <Eye />, onSelect: (row) => setConceptDialog({ mode: 'view', conceptId: row._id }) },
+          { key: 'edit', label: 'Chỉnh sửa', icon: <Pencil />, onSelect: (row) => setConceptDialog({ mode: 'edit', conceptId: row._id }) },
           {
             key: 'validate-structure',
             label: 'Kiểm tra cấu trúc',
@@ -664,11 +365,10 @@ export default function AdminKnowledgeItemsPage() {
         ]}
       />}
 
-      {createOpen && <CreateConceptDialog open initialParent={createParent}
-        onClose={() => { setCreateOpen(false); setCreateParent(undefined); }} onSaved={reload} />}
+      {conceptDialog && <ConceptRecordDialog
+        key={conceptDialog.mode === 'create' ? 'create' : `${conceptDialog.mode}-${conceptDialog.conceptId}`}
+        target={conceptDialog} onClose={() => setConceptDialog(null)} onSaved={reload} />}
       <GenerateConceptAiDialog open={aiOpen} onClose={() => setAiOpen(false)} onSaved={reload} />
-      {editing && <EditConceptDialog key={editing._id} concept={editing} onClose={() => setEditing(null)} onSaved={reload} />}
-      <ViewConceptDialog concept={viewing} onClose={() => setViewing(null)} />
       <CopyStructureDialog concept={copying} onOpenChange={(open) => !open && setCopying(null)} onCopied={reload} />
       <ValidateStructureDialog concept={validating} onOpenChange={(open) => !open && setValidating(null)} />
       <ConfirmDialog

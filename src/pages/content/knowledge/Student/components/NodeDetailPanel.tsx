@@ -1,4 +1,4 @@
-import { Archive, ArchiveRestore, Link2, Network, Pencil, Plus, Star } from 'lucide-react';
+import { Archive, ArchiveRestore, Eye, Link2, Network, Pencil, Plus, Star } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { StatusBadge } from '@/components/StatusBadge';
@@ -12,6 +12,7 @@ interface NodeDetailPanelProps {
   nodes: KnowledgeNode[];
   onSelect: (id: string) => void;
   onAddChild: (parent: KnowledgeNode) => void;
+  onView: (node: KnowledgeNode) => void;
   onEdit: (node: KnowledgeNode) => void;
   onEditPrerequisites: (node: KnowledgeNode) => void;
   onShowGraph: () => void;
@@ -56,6 +57,7 @@ export function NodeDetailPanel({
   nodes,
   onSelect,
   onAddChild,
+  onView,
   onEdit,
   onEditPrerequisites,
   onShowGraph,
@@ -73,7 +75,7 @@ export function NodeDetailPanel({
       <div>
         {path.length > 0 && <p className="mb-1 text-xs text-muted-foreground">{path.join(' › ')}</p>}
         <div className="flex flex-wrap items-center gap-2">
-          <h2 className="text-lg font-bold">{node.name}</h2>
+          <h2 className="min-w-0 break-words text-lg font-bold">{node.name}</h2>
           <StatusBadge variant="info">{LEVEL_LABEL[node.level]}</StatusBadge>
           {archived && <StatusBadge variant="neutral">Đã ngừng sử dụng</StatusBadge>}
           {node.examFocus && (
@@ -83,10 +85,13 @@ export function NodeDetailPanel({
             </span>
           )}
         </div>
-        <p className="mt-2 whitespace-pre-wrap text-sm text-muted-foreground">{node.description || 'Chưa có mô tả.'}</p>
+        <p className="mt-2 whitespace-pre-wrap break-words text-sm text-muted-foreground">{node.description || 'Chưa có mô tả.'}</p>
       </div>
 
       <div className="flex flex-wrap gap-2">
+        <Button size="sm" variant="outline" onClick={() => onView(node)}>
+          <Eye /> Xem chi tiết
+        </Button>
         {!archived && childLevel && (
           <Button size="sm" onClick={() => onAddChild(node)}>
             <Plus />
