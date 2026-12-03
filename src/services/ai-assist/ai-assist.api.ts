@@ -19,6 +19,12 @@ import type {
   TemplateDraft,
 } from './types';
 
+// WP-05 (BR-N02.1): mỗi lần mở một hành động sinh nội dung AI, sinh một khóa mới; nút "Thử lại"
+// gọi lại hàm này để lấy khóa mới (đúng yêu cầu "lỗi thì khóa mới, không lặp khóa cũ").
+function idempotencyHeader() {
+  return { headers: { 'Idempotency-Key': crypto.randomUUID() } };
+}
+
 // B6 "Giám sát" (admin-only): recent ai_request-style logs + DB health + rate-limit policy.
 export async function getAiAssistAdminOverview(): Promise<AiAssistAdminOverview> {
   const { data } = await request.get<ApiSuccess<AiAssistAdminOverview>>(
@@ -53,7 +59,11 @@ export async function createAiAssistItem(input: CreateAiAssistItemInput): Promis
 }
 
 export async function practiceQuestion(input: GenerateQuestionInput): Promise<DraftQuestion> {
-  const { data } = await request.post<ApiSuccess<DraftQuestion>>('/ai-assist-items/practice-question', input);
+  const { data } = await request.post<ApiSuccess<DraftQuestion>>(
+    '/ai-assist-items/practice-question',
+    input,
+    idempotencyHeader(),
+  );
   return data.data;
 }
 
@@ -62,15 +72,18 @@ export async function generateQuestionDraft(input: GenerateQuestionInput): Promi
   const { data } = await request.post<ApiSuccess<DraftQuestion>>(
     ENDPOINTS.aiAssistItems.generateQuestion,
     input,
+    idempotencyHeader(),
   );
   return data.data;
 }
 
 // UC-KNW-AI-01: admin-only draft generation for the knowledge map.
 export async function generateConceptDraft(topic: string): Promise<ConceptDraft> {
-  const { data } = await request.post<ApiSuccess<ConceptDraft>>(ENDPOINTS.aiAssistItems.generateConcept, {
-    topic,
-  });
+  const { data } = await request.post<ApiSuccess<ConceptDraft>>(
+    ENDPOINTS.aiAssistItems.generateConcept,
+    { topic },
+    idempotencyHeader(),
+  );
   return data.data;
 }
 
@@ -83,6 +96,7 @@ export async function generateTemplateDraft(input: {
   const { data } = await request.post<ApiSuccess<TemplateDraft>>(
     ENDPOINTS.aiAssistItems.generateTemplate,
     input,
+    idempotencyHeader(),
   );
   return data.data;
 }
@@ -114,9 +128,11 @@ export async function essayFeedback(input: EssayFeedbackInput): Promise<{ feedba
 
 // UC-PLN-AI-01: biến một mục tiêu học tập thành lộ trình (Plan) đề xuất, học sinh xác nhận sau.
 export async function generateStudyPlan(goalId: string): Promise<GeneratedStudyPlan> {
-  const { data } = await request.post<ApiSuccess<GeneratedStudyPlan>>(ENDPOINTS.aiAssistItems.generatePlan, {
-    goalId,
-  });
+  const { data } = await request.post<ApiSuccess<GeneratedStudyPlan>>(
+    ENDPOINTS.aiAssistItems.generatePlan,
+    { goalId },
+    idempotencyHeader(),
+  );
   return data.data;
 }
 

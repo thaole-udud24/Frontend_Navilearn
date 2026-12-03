@@ -97,9 +97,11 @@ export async function listKnowledgeProposals(
 }
 
 export async function generateKnowledgeProposal(subjectId: string, hint?: string): Promise<KnowledgeProposal> {
+  // WP-05 (BR-N02.1): khóa mới mỗi lần mở hành động sinh AI.
   const { data } = await request.post<ApiSuccess<KnowledgeProposal>>(
     ENDPOINTS.myKnowledge.generateProposal(subjectId),
     hint ? { hint } : {},
+    { headers: { 'Idempotency-Key': crypto.randomUUID() } },
   );
   return data.data;
 }

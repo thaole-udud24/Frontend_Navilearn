@@ -44,4 +44,8 @@ export interface ReplanResult {
   plan: Record<string, unknown>;
   reason: string;
   shortfall: ReplanShortfall | null;
+  // WP-14 (BR-N06): 'reschedule' đã tự áp dụng thẳng vào plan hiện tại; 'repath' là đề xuất mới,
+  // vẫn cần xác nhận như trước (giữ optional vì BE cũ không trả field này).
+  tier?: 'reschedule' | 'repath';
+  undoUntil?: string;
 }

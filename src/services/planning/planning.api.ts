@@ -44,6 +44,23 @@ export async function removePlan(id: string): Promise<void> {
   await request.delete(ENDPOINTS.planningItems.detail(id));
 }
 
+// WP-12 (BR-N05.2): từ chối đề xuất có lý do — giữ lịch sử (không xóa cứng như removePlan),
+// không gọi lại AI.
+// WP-14 (BR-N06.3): hoàn tác một lượt tự-dời-lịch, trong hạn `undoUntil`.
+export async function undoReschedule(id: string): Promise<Plan> {
+  const { data } = await request.post<ApiSuccess<Plan>>(ENDPOINTS.planningItems.undoReschedule(id), {});
+  return data.data;
+}
+
+export async function rejectPlan(
+  id: string,
+  reason: 'too_heavy' | 'too_little_time' | 'wrong_scope' | 'other',
+  note?: string,
+): Promise<Plan> {
+  const { data } = await request.patch<ApiSuccess<Plan>>(ENDPOINTS.planningItems.reject(id), { reason, note });
+  return data.data;
+}
+
 export async function addSession(planId: string, input: AddSessionInput): Promise<Plan> {
   const { data } = await request.post<ApiSuccess<Plan>>(ENDPOINTS.planningItems.sessions(planId), input);
   return data.data;
@@ -123,6 +140,17 @@ export async function getOpenDraft(): Promise<Goal | null> {
 // B7: wizard's final "Xác nhận" step — flips the draft to 'active'.
 export async function activateGoal(id: string, input: CreateGoalInput): Promise<Goal> {
   const { data } = await request.post<ApiSuccess<Goal>>(ENDPOINTS.planningItems.goalActivate(id), input);
+  return data.data;
+}
+
+// WP-11 (BR-N04) / LUONG_E2E_DON_GIAN việc 1: MỘT đường tạo đề xuất — hệ thống tự chọn mẫu khớp
+// phạm vi hoặc AI, sinh viên không phải chọn cách tạo.
+export async function createProposal(goalId: string): Promise<Plan> {
+  const { data } = await request.post<ApiSuccess<Plan>>(
+    ENDPOINTS.planningItems.goalProposals(goalId),
+    {},
+    { headers: { 'Idempotency-Key': crypto.randomUUID() } },
+  );
   return data.data;
 }
 
