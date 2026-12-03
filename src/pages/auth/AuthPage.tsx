@@ -13,7 +13,6 @@ import { toast } from 'sonner';
 
 import { cn } from '@/lib/utils';
 import { cardEntrance, popIn, springTransition, textLineReveal } from '@/lib/motion';
-import { STORAGE_KEYS } from '@/constants/storageKeys';
 import { APP_FOOTER_TEXT } from '@/constants/app';
 import { ROLES } from '@/constants/enums';
 import { PATHS } from '@/routes/paths';
@@ -67,7 +66,7 @@ function toFriendlyMessage(error: unknown, kind: 'login' | 'register'): string {
 
 export default function AuthPage() {
   const navigate = useNavigate();
-  const setUser = useAuthStore((s) => s.setUser);
+  const startSession = useAuthStore((s) => s.startSession);
   const reduced = Boolean(useReducedMotion());
   const isMobile = useIsMobile();
 
@@ -113,17 +112,17 @@ export default function AuthPage() {
   }, [parallaxEnabled, mvX, mvY]);
 
   const redirectTimerRef = useRef<number | null>(null);
+  const passwordLoginRef = useRef<AbortController | null>(null);
   useEffect(
     () => () => {
+      passwordLoginRef.current?.abort();
       if (redirectTimerRef.current !== null) window.clearTimeout(redirectTimerRef.current);
     },
     [],
   );
 
   async function completeAuth(result: LoginResponse) {
-    localStorage.setItem(STORAGE_KEYS.ACCESS_TOKEN, result.accessToken);
-    localStorage.setItem(STORAGE_KEYS.REFRESH_TOKEN, result.refreshToken);
-    setUser(result.user);
+    startSession(result);
     setRevealing(true);
     redirectTimerRef.current = window.setTimeout(() => {
       navigate(result.user.role === ROLES.ADMIN ? PATHS.admin.root : PATHS.student.root);
@@ -133,10 +132,13 @@ export default function AuthPage() {
   async function handleLoginSubmit(values: LoginFormValues) {
     if (authInProgress.current) throw new Error('Đang xử lý đăng nhập. Vui lòng chờ.');
     authInProgress.current = true;
+    const controller = new AbortController();
+    passwordLoginRef.current = controller;
     try {
-      const result = await login({ email: values.identifier, password: values.password });
-      await completeAuth(result);
+      const result = await login({ email: values.identifier, password: values.password }, controller.signal);
+      if (!controller.signal.aborted) await completeAuth(result);
     } catch (error) {
+      if (controller.signal.aborted) return;
       if (toApiError(error).code === 'EMAIL_NOT_VERIFIED') {
         // The password was right but the email was never confirmed: send a fresh code and continue there.
         const email = values.identifier;
@@ -154,6 +156,7 @@ export default function AuthPage() {
       }
       throw new Error(toFriendlyMessage(error, 'login'));
     } finally {
+      passwordLoginRef.current = null;
       authInProgress.current = false;
     }
   }

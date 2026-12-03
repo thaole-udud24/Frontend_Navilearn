@@ -2,8 +2,10 @@ import axios, { type AxiosError, type InternalAxiosRequestConfig } from 'axios';
 import { STORAGE_KEYS } from '@/constants/storageKeys';
 import { ENDPOINTS } from '@/services/endpoints';
 import { ApiError, toApiError } from '@/services/apiError';
+import { clearAuthSession, getTabSessionId, readAuthSession, saveAuthSession } from './authSession';
 
 const baseURL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:5000/api/v1';
+const PEER_REFRESH_TIMEOUT_MS = 2_000;
 
 export const request = axios.create({ baseURL, withCredentials: false });
 
@@ -26,6 +28,7 @@ const publicAuthPaths = new Set<string>([
 
 interface SessionRequest extends InternalAxiosRequestConfig {
   authGeneration?: number;
+  authSessionId?: string | null;
   retried?: boolean;
 }
 
@@ -39,57 +42,94 @@ export function invalidateAuthRequests() {
 
 const sessionChanged = () => new ApiError('Phiên đăng nhập đã thay đổi.', 'SESSION_CHANGED');
 
+function assertCurrentSession(config: SessionRequest) {
+  const stored = readAuthSession();
+  if (config.authGeneration !== authGeneration || config.authSessionId !== (stored?.id ?? null)) {
+    throw sessionChanged();
+  }
+  return stored;
+}
+
 request.interceptors.request.use((config) => {
   const original = config as SessionRequest;
   if (publicAuthPaths.has(config.url ?? '')) return config;
   original.authGeneration ??= authGeneration;
-  if (original.authGeneration !== authGeneration) throw sessionChanged();
-  const token = localStorage.getItem(STORAGE_KEYS.ACCESS_TOKEN);
+  if (original.authSessionId === undefined) original.authSessionId = getTabSessionId();
+  const token = assertCurrentSession(original)?.accessToken;
   if (token) config.headers.Authorization = `Bearer ${token}`;
   return config;
 });
 
-async function refreshAccessToken(refreshToken: string, generation: number) {
-  const { data } = await axios.post(`${baseURL}${ENDPOINTS.auth.refresh}`, { refreshToken });
-  if (generation !== authGeneration || localStorage.getItem(STORAGE_KEYS.REFRESH_TOKEN) !== refreshToken) {
-    throw sessionChanged();
-  }
-  const { accessToken, refreshToken: newRefreshToken } = data.data;
-  localStorage.setItem(STORAGE_KEYS.ACCESS_TOKEN, accessToken);
-  localStorage.setItem(STORAGE_KEYS.REFRESH_TOKEN, newRefreshToken);
+async function refreshAccessToken(refreshToken: string, original: SessionRequest) {
+  const rotate = async () => {
+    const session = assertCurrentSession(original);
+    if (!session) throw sessionChanged();
+    if (session.refreshToken !== refreshToken) return;
+    const { data } = await axios.post(`${baseURL}${ENDPOINTS.auth.refresh}`, { refreshToken });
+    if (assertCurrentSession(original)?.refreshToken !== refreshToken) throw sessionChanged();
+    const { accessToken, refreshToken: newRefreshToken } = data.data;
+    saveAuthSession({ ...session, accessToken, refreshToken: newRefreshToken });
+  };
+  if (navigator.locks) await navigator.locks.request('navilearn-auth-refresh', rotate);
+  else await rotate();
+}
+
+function waitForPeerRefresh(id: string, previousRefreshToken: string): Promise<boolean> {
+  return new Promise((resolve) => {
+    const timeout = window.setTimeout(() => finish(false), PEER_REFRESH_TIMEOUT_MS);
+    function finish(updated: boolean) {
+      window.clearTimeout(timeout);
+      window.removeEventListener('storage', checkStorage);
+      resolve(updated);
+    }
+    function checkStorage(event?: StorageEvent) {
+      if (event?.key && event.key !== STORAGE_KEYS.AUTH_SESSION) return;
+      const session = readAuthSession();
+      if (session?.id !== id) finish(false);
+      else if (session.refreshToken !== previousRefreshToken) finish(true);
+    }
+    window.addEventListener('storage', checkStorage);
+    checkStorage();
+  });
 }
 
 request.interceptors.response.use(
   (res) => {
-    const generation = (res.config as SessionRequest).authGeneration;
-    if (generation !== undefined && generation !== authGeneration) throw sessionChanged();
+    const original = res.config as SessionRequest;
+    if (original.authGeneration !== undefined) assertCurrentSession(original);
     return res;
   },
   async (error: AxiosError) => {
     const original = error.config as SessionRequest | undefined;
     const generation = original?.authGeneration;
-    if (generation !== undefined && generation !== authGeneration) throw sessionChanged();
+    const session = original && generation !== undefined ? assertCurrentSession(original) : null;
     if (error.response?.status !== 401 || !original || generation === undefined || original.retried) {
       throw toApiError(error);
     }
 
-    const refreshToken = localStorage.getItem(STORAGE_KEYS.REFRESH_TOKEN);
-    if (!refreshToken) throw toApiError(error);
+    if (!session?.refreshToken) throw toApiError(error);
+    const { refreshToken } = session;
     original.retried = true;
-    const pending = refreshing ?? refreshAccessToken(refreshToken, generation);
+    const pending = refreshing ?? refreshAccessToken(refreshToken, original);
     refreshing = pending;
 
     try {
       await pending;
       return request(original);
     } catch (refreshError) {
-      if (generation === authGeneration && localStorage.getItem(STORAGE_KEYS.REFRESH_TOKEN) === refreshToken) {
-        invalidateAuthRequests();
-        localStorage.removeItem(STORAGE_KEYS.ACCESS_TOKEN);
-        localStorage.removeItem(STORAGE_KEYS.REFRESH_TOKEN);
-        window.location.href = '/login';
+      const failure = toApiError(refreshError);
+      const current = readAuthSession();
+      if (generation === authGeneration && current?.id === session.id) {
+        if (current.refreshToken !== refreshToken) return request(original);
+        if (failure.code === 'SESSION_ALREADY_REFRESHED') {
+          if (await waitForPeerRefresh(session.id, refreshToken)) return request(original);
+        } else if (failure.status === 401) {
+          invalidateAuthRequests();
+          clearAuthSession();
+          window.location.href = '/login';
+        }
       }
-      throw toApiError(refreshError);
+      throw failure;
     } finally {
       if (refreshing === pending) refreshing = undefined;
     }

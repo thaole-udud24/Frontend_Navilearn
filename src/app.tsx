@@ -9,6 +9,10 @@ import { Toaster } from '@/components/ui/sonner';
 import { useAuthStore } from '@/hooks/useAuth';
 import { me } from '@/services/account/account.auth.api';
 import { STORAGE_KEYS } from '@/constants/storageKeys';
+import { bindTabSession, getTabSessionId, readAuthSession } from '@/utils/authSession';
+import { invalidateAuthRequests } from '@/utils/request';
+
+const authStorageKeys: readonly string[] = [STORAGE_KEYS.AUTH_SESSION, STORAGE_KEYS.ACCESS_TOKEN, STORAGE_KEYS.REFRESH_TOKEN];
 
 // Entry composition only — attaches providers, no business logic.
 export function App() {
@@ -16,31 +20,48 @@ export function App() {
   const [authReady, setAuthReady] = useState(false);
 
   useEffect(() => {
-    let active = true;
-    const hasSession = Boolean(
-      localStorage.getItem(STORAGE_KEYS.ACCESS_TOKEN) || localStorage.getItem(STORAGE_KEYS.REFRESH_TOKEN),
-    );
+    let revision = 0;
+    let verifying: string | undefined;
 
-    if (!hasSession) {
-      setAuthReady(true);
-      return () => {
-        active = false;
-      };
+    async function syncAccount(initial = false) {
+      const id = readAuthSession()?.id ?? null;
+      if (!initial && (id === verifying || (!verifying && id === getTabSessionId()))) return;
+      const attempt = ++revision;
+      verifying = id ?? undefined;
+      invalidateAuthRequests();
+      bindTabSession(null);
+      setUser(null);
+      if (!id) {
+        setAuthReady(true);
+        return;
+      }
+
+      setAuthReady(false);
+      try {
+        const user = await me(id);
+        if (attempt === revision && readAuthSession()?.id === id) {
+          bindTabSession(id);
+          setUser(user);
+        }
+      } catch {
+        // Keep the tab signed out if the stored session cannot be verified.
+      } finally {
+        if (attempt === revision) {
+          verifying = undefined;
+          setAuthReady(true);
+        }
+      }
     }
 
-    me()
-      .then((user) => {
-        if (active) setUser(user);
-      })
-      .catch(() => {
-        if (active) setUser(null);
-      })
-      .finally(() => {
-        if (active) setAuthReady(true);
-      });
+    function handleStorage(event: StorageEvent) {
+      if (event.key === null || authStorageKeys.includes(event.key)) void syncAccount();
+    }
 
+    window.addEventListener('storage', handleStorage);
+    void syncAccount(true);
     return () => {
-      active = false;
+      revision += 1;
+      window.removeEventListener('storage', handleStorage);
     };
   }, [setUser]);
 

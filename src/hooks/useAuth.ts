@@ -1,15 +1,16 @@
 import { create } from 'zustand';
 import { toast } from 'sonner';
-import { STORAGE_KEYS } from '@/constants/storageKeys';
 import { useSubjectStore } from '@/hooks/useSubjectStore';
 import { logout as revokeLoginSession } from '@/services/account/account.auth.api';
-import type { User } from '@/services/account/account.auth.types';
+import type { LoginResponse, User } from '@/services/account/account.auth.types';
 import { queryClient } from '@/services/queryClient';
+import { bindTabSession, clearAuthSession, getTabSessionId, readAuthSession, saveAuthSession } from '@/utils/authSession';
 import { invalidateAuthRequests } from '@/utils/request';
 
 interface AuthState {
   user: User | null;
   setUser: (user: User | null) => void;
+  startSession: (result: LoginResponse) => void;
   logout: () => void;
 }
 
@@ -25,11 +26,20 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     }
     set({ user });
   },
-  logout: () => {
-    const refreshToken = localStorage.getItem(STORAGE_KEYS.REFRESH_TOKEN);
+  startSession: ({ user, accessToken, refreshToken }) => {
+    const id = crypto.getRandomValues(new Uint32Array(4)).join('-');
+    saveAuthSession({ id, accessToken, refreshToken });
+    bindTabSession(id);
     invalidateAuthRequests();
-    localStorage.removeItem(STORAGE_KEYS.ACCESS_TOKEN);
-    localStorage.removeItem(STORAGE_KEYS.REFRESH_TOKEN);
+    get().setUser(user);
+  },
+  logout: () => {
+    const session = readAuthSession();
+    const ownSession = session?.id === getTabSessionId() ? session : null;
+    const refreshToken = ownSession?.refreshToken;
+    invalidateAuthRequests();
+    bindTabSession(null);
+    if (ownSession) clearAuthSession();
     queryClient.clear();
     useSubjectStore.getState().reset();
     set({ user: null });

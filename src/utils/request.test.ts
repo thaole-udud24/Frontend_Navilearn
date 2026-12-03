@@ -5,6 +5,7 @@ import { useAuthStore } from '@/hooks/useAuth';
 import { ApiError, toApiError } from '@/services/apiError';
 import { ENDPOINTS } from '@/services/endpoints';
 import { queryClient } from '@/services/queryClient';
+import { bindTabSession, readAuthSession, saveAuthSession } from './authSession';
 import { invalidateAuthRequests, request } from './request';
 
 const defaultAdapter = request.defaults.adapter;
@@ -27,6 +28,7 @@ describe('account request boundaries', () => {
       removeItem: (key: string) => storage.delete(key),
     });
     invalidateAuthRequests();
+    bindTabSession(null);
     useAuthStore.setState({ user: null });
   });
 
@@ -62,25 +64,28 @@ describe('account request boundaries', () => {
     request.defaults.adapter = adapter;
     localStorage.setItem(STORAGE_KEYS.ACCESS_TOKEN, 'old-access');
     localStorage.setItem(STORAGE_KEYS.REFRESH_TOKEN, 'old-refresh');
+    bindTabSession(readAuthSession()?.id ?? null);
 
     await expect(request.get(ENDPOINTS.auth.me)).resolves.toMatchObject({ status: 200 });
     expect(refresh).toHaveBeenCalledTimes(1);
     expect(adapter).toHaveBeenCalledTimes(2);
-    expect(localStorage.getItem(STORAGE_KEYS.REFRESH_TOKEN)).toBe('new-refresh');
+    expect(readAuthSession()?.refreshToken).toBe('new-refresh');
   });
 
   it('clears private queries and sends the previous refresh token to logout', async () => {
     const adapter = vi.fn<AxiosAdapter>(async (config) => success(config));
     request.defaults.adapter = adapter;
-    useAuthStore.getState().setUser({ id: 'student-a', email: 'a@example.com', fullName: 'Student A', role: 'student' });
-    localStorage.setItem(STORAGE_KEYS.ACCESS_TOKEN, 'student-a-access');
-    localStorage.setItem(STORAGE_KEYS.REFRESH_TOKEN, 'student-a-refresh');
+    useAuthStore.getState().startSession({
+      user: { id: 'student-a', email: 'a@example.com', fullName: 'Student A', role: 'student' },
+      accessToken: 'student-a-access',
+      refreshToken: 'student-a-refresh',
+    });
     queryClient.setQueryData(['account', 'profile'], { id: 'student-a' });
 
     useAuthStore.getState().logout();
     expect(useAuthStore.getState().user).toBeNull();
     expect(queryClient.getQueryData(['account', 'profile'])).toBeUndefined();
-    expect(localStorage.getItem(STORAGE_KEYS.ACCESS_TOKEN)).toBeNull();
+    expect(readAuthSession()).toBeNull();
     await vi.waitFor(() => expect(adapter).toHaveBeenCalledTimes(1));
     expect(adapter.mock.calls[0][0]).toMatchObject({
       url: ENDPOINTS.auth.logout, data: JSON.stringify({ refreshToken: 'student-a-refresh' }),
@@ -97,6 +102,7 @@ describe('account request boundaries', () => {
       return deny(config, 401, 'UNAUTHORIZED');
     };
     localStorage.setItem(STORAGE_KEYS.REFRESH_TOKEN, 'old-refresh');
+    bindTabSession(readAuthSession()?.id ?? null);
     const pending = request.get(ENDPOINTS.auth.me).catch(toApiError);
     await vi.waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
 
@@ -105,6 +111,64 @@ describe('account request boundaries', () => {
     const error = await pending;
     expect(error).toBeInstanceOf(ApiError);
     expect(error).toMatchObject({ code: 'SESSION_CHANGED' });
-    expect(localStorage.getItem(STORAGE_KEYS.REFRESH_TOKEN)).toBeNull();
+    expect(readAuthSession()).toBeNull();
+  });
+
+  it('never sends a stale tab’s profile update or logout as another account', async () => {
+    const adapter = vi.fn<AxiosAdapter>(async (config) => success(config));
+    request.defaults.adapter = adapter;
+    bindTabSession('session-a');
+    saveAuthSession({ id: 'session-b', accessToken: 'account-b', refreshToken: 'refresh-b' });
+
+    await expect(request.patch('/me/profile', { fullName: 'Account A' })).rejects.toMatchObject({ code: 'SESSION_CHANGED' });
+    useAuthStore.getState().logout();
+    expect(adapter).not.toHaveBeenCalled();
+    expect(readAuthSession()?.id).toBe('session-b');
+  });
+
+  it('drops a protected response if another tab replaced the session while it was in flight', async () => {
+    let finish: (() => void) | undefined;
+    const adapter = vi.fn<AxiosAdapter>((config) => new Promise((resolve) => {
+      finish = () => resolve(success(config));
+    }));
+    request.defaults.adapter = adapter;
+    bindTabSession('session-a');
+    saveAuthSession({ id: 'session-a', accessToken: 'account-a', refreshToken: 'refresh-a' });
+
+    const pending = request.get('/me/profile').catch(toApiError);
+    await vi.waitFor(() => expect(adapter).toHaveBeenCalledTimes(1));
+    saveAuthSession({ id: 'session-b', accessToken: 'account-b', refreshToken: 'refresh-b' });
+    finish?.();
+    expect(await pending).toMatchObject({ code: 'SESSION_CHANGED' });
+  });
+
+  it('can use refreshed credentials written by a tab sharing the same session ID', async () => {
+    const adapter = vi.fn<AxiosAdapter>(async (config) => success(config));
+    request.defaults.adapter = adapter;
+    bindTabSession('same-session');
+    saveAuthSession({ id: 'same-session', accessToken: 'new-access', refreshToken: 'new-refresh' });
+
+    await request.get('/me/profile');
+    expect(adapter.mock.calls[0][0].headers.Authorization).toBe('Bearer new-access');
+  });
+
+  it('waits for another tab’s refresh after a rotation conflict without clearing its session', async () => {
+    const refresh = vi.spyOn(axios, 'post').mockRejectedValue(new ApiError('The session was refreshed', 'SESSION_ALREADY_REFRESHED', 401));
+    const adapter = vi.fn<AxiosAdapter>(async (config) => {
+      if (config.headers.Authorization !== 'Bearer new-access') deny(config, 401, 'UNAUTHORIZED');
+      return success(config);
+    });
+    request.defaults.adapter = adapter;
+    bindTabSession('same-session');
+    saveAuthSession({ id: 'same-session', accessToken: 'old-access', refreshToken: 'old-refresh' });
+
+    const pending = request.get('/me/profile');
+    await vi.waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
+    expect(readAuthSession()?.refreshToken).toBe('old-refresh');
+
+    saveAuthSession({ id: 'same-session', accessToken: 'new-access', refreshToken: 'new-refresh' });
+    window.dispatchEvent(new StorageEvent('storage', { key: STORAGE_KEYS.AUTH_SESSION }));
+    await expect(pending).resolves.toMatchObject({ status: 200 });
+    expect(readAuthSession()?.refreshToken).toBe('new-refresh');
   });
 });
