@@ -56,6 +56,7 @@ export function RecordFormDialog({
       <DialogContent
         size={size}
         expandable={expandable}
+        showClose={false}
         className="tw-scope flex max-h-[calc(100dvh-2rem)] min-w-0 flex-col"
         onEscapeKeyDown={(event) => { if (submitting) event.preventDefault(); }}
         onInteractOutside={(event) => { if (submitting) event.preventDefault(); }}
