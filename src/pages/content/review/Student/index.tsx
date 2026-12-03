@@ -113,9 +113,16 @@ export default function ReviewItemsStudentPage() {
         getRowId={(r) => r._id}
         searchPlaceholder="Tìm theo tiêu đề…"
         emptyLabel="Bạn chưa gửi đánh giá nào"
-        fetcher={async ({ page, pageSize }) => {
-          const res = await listReviewItems({ page, limit: pageSize });
-          return { data: res.data, total: res.meta?.total ?? res.data.length };
+        fetcher={async ({ page, pageSize, search }) => {
+          // shortcut: BE review list has no text-search param yet — fetch one page (cap 100) and
+          // filter/paginate client-side; upgrade to a server `q` param if it grows past that.
+          const res = await listReviewItems({ page: 1, limit: 100 });
+          const q = search.trim().toLowerCase();
+          const filtered = q
+            ? res.data.filter((r) => r.title.toLowerCase().includes(q) || r.content.toLowerCase().includes(q))
+            : res.data;
+          const start = (page - 1) * pageSize;
+          return { data: filtered.slice(start, start + pageSize), total: filtered.length };
         }}
       />
 

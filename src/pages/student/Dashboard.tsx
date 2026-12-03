@@ -1,8 +1,9 @@
-import { useMemo } from 'react';
+import { lazy, Suspense, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
 import { motion, useReducedMotion } from 'framer-motion';
+import { ArrowRight } from 'lucide-react';
 
 import { AppShell } from '@/layouts/AppShell';
 import { useAuthStore } from '@/hooks/useAuth';
@@ -18,14 +19,28 @@ import { exportMasteryReport } from '@/services/mastery';
 
 import { HeroBanner } from './components/HeroBanner';
 import { NextBestActionCard } from './components/NextBestActionCard';
-import { ActivityChartCard, type ActivityPoint } from './components/ActivityChartCard';
+import type { ActivityPoint } from './components/ActivityChartCard';
 import { RecentActivityCard, type StudentActivityEntry } from './components/RecentActivityCard';
-import { DashboardMasteryOverview } from './components/DashboardMasteryOverview';
 import {
   dashboardMockEnabled,
   mockPlan,
   mockReportEntries,
 } from './dashboard.mock';
+
+// recharts (vendor-charts, ~135 kB gzip) is the single biggest dependency these two widgets pull
+// in — lazy-loading just them keeps it out of the dashboard's critical-path JS; the rest of the
+// page (hero, next-best-action, weekly plan) paints immediately while these fill in behind a
+// skeleton that matches DashboardMasteryOverview's own isLoading placeholder.
+const DashboardMasteryOverview = lazy(() =>
+  import('./components/DashboardMasteryOverview').then((m) => ({ default: m.DashboardMasteryOverview })),
+);
+const ActivityChartCard = lazy(() =>
+  import('./components/ActivityChartCard').then((m) => ({ default: m.ActivityChartCard })),
+);
+
+function ChartSkeleton({ className }: { className?: string }) {
+  return <div className={`animate-pulse rounded-2xl border border-border bg-card/60 ${className ?? 'h-32'}`} />;
+}
 
 const conceptName = (c: Mastery['concept'] | null) =>
   !c ? 'Kiến thức đã xoá' : typeof c === 'string' ? c : c.name;
@@ -196,33 +211,38 @@ export default function StudentDashboard() {
       }}
     >
       <div className="relative">
-        {/* Subtle layered radial gradients for Colorful Modern EdTech atmosphere */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -inset-4 -z-10 rounded-3xl bg-[radial-gradient(60%_40%_at_12%_8%,rgba(139,197,248,0.16),transparent_70%),radial-gradient(50%_40%_at_90%_20%,rgba(169,154,245,0.12),transparent_70%)] dark:bg-[radial-gradient(60%_40%_at_12%_8%,rgba(79,143,232,0.14),transparent_70%),radial-gradient(50%_40%_at_90%_20%,rgba(169,154,245,0.10),transparent_70%)]"
-        />
-
         <motion.div
           initial="hidden"
           animate="visible"
           variants={containerVariants}
           className="flex flex-col gap-6"
         >
-          <motion.div variants={itemVariants}>
-            <HeroBanner name={user?.fullName ?? ''} onStart={() => navigate(PATHS.student.planner)} />
-          </motion.div>
-
-          <motion.div variants={itemVariants}>
-            <NextBestActionCard />
-          </motion.div>
-
-          <motion.div variants={itemVariants}>
-            <DashboardMasteryOverview />
-          </motion.div>
-
-          <motion.div variants={itemVariants} className="grid gap-5 lg:grid-cols-12">
+          {/* Bento Row 1: Welcome Hero + Next Best Action */}
+          <motion.div variants={itemVariants} className="grid items-stretch gap-5 lg:grid-cols-12">
             <div className="lg:col-span-7">
-              <ActivityChartCard data={activitySeries} />
+              <HeroBanner
+                name={user?.fullName ?? ''}
+                activePlanTitle={activePlan?.title}
+                onStart={() => navigate(PATHS.student.planner)}
+                onPractice={() => navigate(PATHS.student.practice)}
+              />
+            </div>
+            <div className="lg:col-span-5">
+              <NextBestActionCard />
+            </div>
+          </motion.div>
+
+          <motion.div variants={itemVariants}>
+            <Suspense fallback={<ChartSkeleton className="h-80" />}>
+              <DashboardMasteryOverview />
+            </Suspense>
+          </motion.div>
+
+          <motion.div variants={itemVariants} className="grid items-stretch gap-5 lg:grid-cols-12">
+            <div className="lg:col-span-7">
+              <Suspense fallback={<ChartSkeleton className="h-full min-h-[280px]" />}>
+                <ActivityChartCard data={activitySeries} />
+              </Suspense>
             </div>
             <div className="lg:col-span-5">
               <RecentActivityCard items={recentActivity} />
@@ -230,7 +250,25 @@ export default function StudentDashboard() {
           </motion.div>
 
           <motion.div variants={itemVariants}>
-            <h3 className="mb-3 font-bold text-foreground">Kế hoạch học tuần này</h3>
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="text-base font-bold text-foreground">Kế hoạch học tuần này</h3>
+                {activePlan && (
+                  <p className="text-xs text-muted-foreground">
+                    {activePlan.title} ·{' '}
+                    {weeklySessions.filter((s) => s.status === 'success').length}/{weeklySessions.length} buổi hoàn thành
+                  </p>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => navigate(PATHS.student.planner)}
+                className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--brand-primary)] hover:underline"
+              >
+                <span>Mở Lộ trình học</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </button>
+            </div>
             <DataTablePage
               columns={columns}
               data={weeklySessions}

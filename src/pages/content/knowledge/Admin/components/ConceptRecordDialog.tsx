@@ -1,11 +1,10 @@
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { DetailRow, FormField } from '@/components/DialogForm';
-import { EmptyValue } from '@/components/DetailView';
+import { DetailFieldValue, FormField } from '@/components/DialogForm';
 import { RecordFormDialog } from '@/components/RecordFormDialog';
 import { ConceptSelect } from '@/components/ConceptSelect';
 import { StatusBadge } from '@/components/StatusBadge';
@@ -25,13 +24,13 @@ const conceptRefId = (ref: ConceptRef | string | null | undefined) =>
 
 const names = (refs: Concept['prerequisites']) => refs?.map(conceptRefLabel).filter(Boolean).join(', ');
 
-function ConceptListPicker({ ids, onChange }: { ids: string[]; onChange: (ids: string[]) => void }) {
+function ConceptListPicker({ ids, onChange, placeholder }: { ids: string[]; onChange: (ids: string[]) => void; placeholder?: string }) {
   return (
     <div className="space-y-2">
       {ids.map((id, index) => (
         <div key={index} className="flex items-center gap-2">
           <div className="min-w-0 flex-1">
-            <ConceptSelect value={id} onChange={(value) => onChange(ids.map((current, i) => i === index ? value : current))} />
+            <ConceptSelect value={id} onChange={(value) => onChange(ids.map((current, i) => i === index ? value : current))} placeholder={placeholder} />
           </div>
           <Button type="button" variant="ghost" size="icon" aria-label="Bỏ kiến thức này"
             onClick={() => onChange(ids.filter((_, i) => i !== index))}>
@@ -109,33 +108,7 @@ export function ConceptRecordDialog({ target, onClose, onSaved }: {
   }
 
   const active = !concept || concept.status === 'active';
-  const fields: { label: string; display: ReactNode; control?: ReactNode; required?: boolean; grouped?: boolean }[] = [
-    {
-      label: 'Tên kiến thức', required: true, display: concept?.name,
-      control: <Input value={name} onChange={(event) => edit({ name: event.target.value })} placeholder="Ví dụ: Đạo hàm" />,
-    },
-    {
-      label: 'Mô tả', display: concept?.description?.trim() ? concept.description : <EmptyValue />,
-      control: <Input value={description} onChange={(event) => edit({ description: event.target.value })}
-        placeholder="Mô tả ngắn gọn (không bắt buộc)" />,
-    },
-    {
-      label: 'Kiến thức cha', display: conceptRefLabel(parent ?? concept?.parentConcept) || <EmptyValue label="Kiến thức gốc" />,
-      control: parent ? undefined : <ConceptSelect value={parentId} onChange={(parentId) => edit({ parentId })}
-        placeholder="Để trống nếu là gốc" />,
-    },
-    {
-      label: 'Kiến thức tiên quyết', display: names(concept?.prerequisites) || <EmptyValue />, grouped: true,
-      control: <ConceptListPicker ids={prerequisites} onChange={(prerequisites) => edit({ prerequisites })} />,
-    },
-    {
-      label: 'Kiến thức liên quan', display: names(concept?.related) || <EmptyValue />, grouped: true,
-      control: <ConceptListPicker ids={related} onChange={(related) => edit({ related })} />,
-    },
-    { label: 'Thứ tự', display: concept?.order ?? 0 },
-    { label: 'Trạng thái', display: <StatusBadge variant={active ? 'success' : 'neutral'}>{active ? 'Hoạt động' : 'Đã ngừng'}</StatusBadge> },
-    { label: 'Tạo lúc', display: concept ? new Date(concept.createdAt).toLocaleString('vi-VN') : 'Tự ghi nhận khi tạo' },
-  ];
+  const readOnly = mode === 'view';
 
   return (
     <RecordFormDialog entityName="kiến thức" mode={mode} onClose={onClose} onSubmit={submit}
@@ -146,19 +119,51 @@ export function ConceptRecordDialog({ target, onClose, onSaved }: {
           <Button type="button" variant="outline" onClick={() => void detail.refetch()}>Thử lại</Button>
         </div>
       ) : <p role="status" className="text-sm text-muted-foreground">Đang tải dữ liệu kiến thức…</p>)}
-      {!waitingForRecord && <div className="grid min-w-0 grid-cols-1 gap-3 [overflow-wrap:anywhere]">
-        {fields.map(({ label, display, control, required, grouped }) => {
-          if (mode === 'view' || !control) {
-            return <DetailRow key={label} label={label}><span className="whitespace-pre-wrap break-words">{display}</span></DetailRow>;
-          }
-          if (grouped) {
-            return <fieldset key={label} className="min-w-0 space-y-1.5">
-              <legend className="mb-1.5 text-sm font-medium">{label}</legend>
-              {control}
-            </fieldset>;
-          }
-          return <FormField key={label} label={label} required={required}>{control}</FormField>;
-        })}
+      {!waitingForRecord && <div className="grid min-w-0 grid-cols-1 gap-3">
+        <FormField label="Tên kiến thức" required={!readOnly}>
+          {readOnly ? <DetailFieldValue>{name}</DetailFieldValue> : (
+            <Input value={name} onChange={(event) => edit({ name: event.target.value })} placeholder="Nhập tên kiến thức" />
+          )}
+        </FormField>
+
+        <FormField label="Mô tả">
+          {readOnly ? <DetailFieldValue>{description}</DetailFieldValue> : (
+            <Input value={description} onChange={(event) => edit({ description: event.target.value })}
+              placeholder="Nhập mô tả" />
+          )}
+        </FormField>
+
+        <FormField label="Kiến thức cha">
+          {readOnly || parent ? (
+            <DetailFieldValue>{conceptRefLabel(parent ?? concept?.parentConcept)}</DetailFieldValue>
+          ) : (
+            <ConceptSelect value={parentId} onChange={(parentId) => edit({ parentId })} placeholder="Chọn kiến thức cha" />
+          )}
+        </FormField>
+
+        <FormField label="Kiến thức tiên quyết">
+          {readOnly ? <DetailFieldValue>{names(concept?.prerequisites)}</DetailFieldValue> : (
+            <ConceptListPicker ids={prerequisites} onChange={(prerequisites) => edit({ prerequisites })} placeholder="Chọn kiến thức tiên quyết" />
+          )}
+        </FormField>
+
+        <FormField label="Kiến thức liên quan">
+          {readOnly ? <DetailFieldValue>{names(concept?.related)}</DetailFieldValue> : (
+            <ConceptListPicker ids={related} onChange={(related) => edit({ related })} placeholder="Chọn kiến thức liên quan" />
+          )}
+        </FormField>
+
+        {readOnly && <>
+          <FormField label="Thứ tự"><DetailFieldValue>{concept?.order ?? 0}</DetailFieldValue></FormField>
+          <FormField label="Trạng thái">
+            <DetailFieldValue>
+              <StatusBadge variant={active ? 'success' : 'neutral'}>{active ? 'Hoạt động' : 'Đã ngừng'}</StatusBadge>
+            </DetailFieldValue>
+          </FormField>
+          <FormField label="Tạo lúc">
+            <DetailFieldValue>{concept ? new Date(concept.createdAt).toLocaleString('vi-VN') : ''}</DetailFieldValue>
+          </FormField>
+        </>}
       </div>}
     </RecordFormDialog>
   );

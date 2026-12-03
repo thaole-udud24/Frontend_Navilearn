@@ -600,11 +600,13 @@ export function DataTablePage<T>({
                       key={cell.id}
                       className={cn(
                         'whitespace-nowrap py-2 align-middle',
-                        cell.column.id === SELECT_COL && 'sticky left-0 z-10 bg-card group-hover:bg-muted/40 group-data-[state=selected]:bg-muted',
-                        cell.column.id === INDEX_COL && 'sticky z-10 bg-card group-hover:bg-muted/40 group-data-[state=selected]:bg-muted',
+                        cell.column.id === SELECT_COL &&
+                          'sticky left-0 z-20 bg-card group-hover:bg-[color-mix(in_srgb,var(--muted)_45%,var(--card))] group-data-[state=selected]:bg-muted',
+                        cell.column.id === INDEX_COL &&
+                          'sticky z-20 bg-card group-hover:bg-[color-mix(in_srgb,var(--muted)_45%,var(--card))] group-data-[state=selected]:bg-muted',
                         cell.column.id === ACTIONS_COL &&
                           cn(
-                            'sticky right-0 z-10 bg-card group-hover:bg-muted/40 group-data-[state=selected]:bg-muted',
+                            'sticky right-0 z-20 bg-card group-hover:bg-[color-mix(in_srgb,var(--muted)_45%,var(--card))] group-data-[state=selected]:bg-muted',
                             scrolledRight && 'shadow-[-6px_0_8px_-4px_rgba(15,40,90,0.15)]',
                           ),
                       )}

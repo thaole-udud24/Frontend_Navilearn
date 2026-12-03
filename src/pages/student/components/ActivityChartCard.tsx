@@ -54,7 +54,7 @@ export function ActivityChartCard({ data }: ActivityChartCardProps) {
   const reduced = useReducedMotion();
 
   return (
-    <Card className="rounded-2xl p-5">
+    <Card className="flex h-full flex-col justify-between rounded-2xl p-5">
       <CardHeader className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
           <CardTitle>Hoạt động học tập</CardTitle>

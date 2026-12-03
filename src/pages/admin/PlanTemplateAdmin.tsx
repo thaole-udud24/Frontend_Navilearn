@@ -4,7 +4,6 @@ import { toast } from 'sonner';
 import type { ColumnDef } from '@tanstack/react-table';
 import type { ApiError } from '@/services/apiError';
 import {
-  ArrowLeft,
   BookOpen,
   CalendarClock,
   Clock,
@@ -13,7 +12,6 @@ import {
   GraduationCap,
   Info,
   ListChecks,
-  Lock,
   Map,
   Pencil,
   Sparkles,
@@ -29,14 +27,14 @@ import { Button } from '@/components/ui/button';
 import { AddButton } from '@/components/ui/add-button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { FormField } from '@/components/DialogForm';
+import { DetailFieldValue, FormField } from '@/components/DialogForm';
+import { RecordFormDialog } from '@/components/RecordFormDialog';
 import { EmptyValue } from '@/components/DetailView';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { DataTablePage, ClampLine } from '@/components/DataTablePage';
 import { PromptDialog } from '@/components/PromptDialog';
 import { StatusBadge } from '@/components/StatusBadge';
 import { SourceBadge } from '@/components/SourceBadge';
-import { Stepper, type StepperStep } from '@/components/ui/stepper';
 import { SessionBuilder } from '@/components/SessionBuilder';
 import { theoryBlockCount } from '@/lib/theoryBlocks';
 import {
@@ -88,114 +86,6 @@ const STATUS_VARIANT: Record<PlanTemplateStatus, 'success' | 'neutral' | 'warnin
   archived: 'warning',
 };
 
-/** Left column shared by Tab 2 and Tab 3 — the full list of giai đoạn with a quick "duration ·
- * question count" badge, so switching between buổi học never requires leaving the current tab. */
-function StageSidebar({
-  steps,
-  selectedIndex,
-  onSelect,
-}: {
-  steps: PlanTemplateStep[];
-  selectedIndex: number;
-  onSelect: (i: number) => void;
-}) {
-  return (
-    <div className="flex w-56 shrink-0 flex-col gap-1 overflow-y-auto border-r border-border p-3">
-      {steps.map((s, i) => (
-        <button
-          key={i}
-          type="button"
-          onClick={() => onSelect(i)}
-          className={cn(
-            'flex flex-col items-start gap-0.5 rounded-control border p-2 text-left transition-colors',
-            i === selectedIndex ? 'border-primary bg-primary/5' : 'border-transparent hover:bg-muted/60',
-          )}
-        >
-          <span className="text-xs font-semibold text-muted-foreground">
-            S{i} · Ngày {s.dayOffset}
-          </span>
-          <span className="text-sm font-medium text-foreground">{s.title || `Buổi học ${i + 1}`}</span>
-          <span className="rounded-badge bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">
-            {s.durationMin}p · {s.questions?.length ?? 0} câu
-          </span>
-        </button>
-      ))}
-    </div>
-  );
-}
-
-/** "Góc nhìn sinh viên" — a static read-only mock of the Lesson Player, so Admin can sanity-check
- * content without leaving the builder. Not interactive scoring: shows theory + every question with
- * its correct answer, matching the "Preview không ghi tiến độ" convention used elsewhere. */
-function StagePreview({
-  steps,
-  selectedStepIndex,
-  onSelectStage,
-}: {
-  steps: PlanTemplateStep[];
-  selectedStepIndex: number;
-  onSelectStage: (i: number) => void;
-}) {
-  const current = steps[selectedStepIndex];
-  return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex shrink-0 items-center gap-2 border-b border-warning/30 bg-warning/5 px-5 py-2 text-xs font-medium text-warning">
-        <Eye className="h-3.5 w-3.5" /> Chế độ xem thử — không ghi tiến độ, chỉ Admin thấy đáp án đúng.
-      </div>
-      <div className="flex min-h-0 flex-1">
-        <div className="flex w-56 shrink-0 flex-col gap-1 overflow-y-auto border-r border-border p-3">
-          {steps.map((s, i) => (
-            <button
-              key={i}
-              type="button"
-              onClick={() => onSelectStage(i)}
-              className={cn(
-                'flex items-center gap-2 rounded-control border p-2 text-left text-sm transition-colors',
-                i === selectedStepIndex
-                  ? 'border-primary bg-primary/5 font-medium'
-                  : 'border-transparent hover:bg-muted/60',
-              )}
-            >
-              {i === 0 ? (
-                <StatusBadge variant="info">Đang học</StatusBadge>
-              ) : (
-                <Lock className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-              )}
-              <span className="min-w-0 flex-1 truncate">{s.title || `Buổi học ${i + 1}`}</span>
-            </button>
-          ))}
-        </div>
-        <div className="min-w-0 flex-1 overflow-y-auto p-5">
-          {current && (
-            <div className="flex flex-col gap-3">
-              <div>
-                <p className="text-xs font-semibold uppercase text-muted-foreground">
-                  Giai đoạn S{selectedStepIndex} · Ngày {current.dayOffset} · {current.durationMin} phút
-                </p>
-                <h2 className="text-lg font-bold text-foreground">{current.title}</h2>
-                {current.objectives?.[0] && (
-                  <p className="mt-1 text-sm text-muted-foreground">{current.objectives[0]}</p>
-                )}
-              </div>
-              <div className="rounded-card border border-border bg-card p-4 shadow-card">
-                <TheoryBlockViewer raw={current.theoryContent} />
-              </div>
-              {(current.questions?.length ?? 0) > 0 && (
-                <div className="rounded-card border border-border bg-card p-4 shadow-card">
-                  <p className="mb-2 text-sm font-semibold text-foreground">
-                    Bài tập ({current.questions!.length} câu)
-                  </p>
-                  <StageQuestionBank selected={current.questions!} onChange={() => {}} readOnly />
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-      </div>
-    </div>
-  );
-}
-
 /** Styled replacement for `window.prompt()` — asks for the optional changelog note before
  * publishing, matching the rest of the app's Dialog look instead of the browser's native prompt. */
 function PublishChangeLogDialog({
@@ -228,7 +118,7 @@ function PublishChangeLogDialog({
         <FormField label="Ghi chú ngắn cho lần xuất bản này">
           <Input
             autoFocus
-            placeholder="Ví dụ: Thêm buổi ôn tập cuối kỳ (không bắt buộc)"
+            placeholder="Nhập ghi chú xuất bản"
             value={changeLog}
             onChange={(e) => setChangeLog(e.target.value)}
             onKeyDown={(e) => {
@@ -301,14 +191,18 @@ interface TemplateSeed {
   steps: PlanTemplateStep[];
 }
 
-function TemplateFormDialog({
-  template,
+type TemplateRecord =
+  | { mode: 'create'; template?: never }
+  | { mode: 'view' | 'edit'; template: PlanTemplate };
+
+function TemplateRecordDialog({
+  record,
   seed,
   initialStageJump,
   onClose,
   onSaved,
 }: {
-  template: PlanTemplate | 'new' | null;
+  record: TemplateRecord;
   /** Pre-fills a new template from an AI draft instead of starting blank (UC-PLN-TPL-04). */
   seed?: TemplateSeed | null;
   /** Opens straight into one giai đoạn's lý thuyết/bài tập tab — set from the cây lộ trình's
@@ -317,8 +211,10 @@ function TemplateFormDialog({
   onClose: () => void;
   onSaved: () => void;
 }) {
-  const isNew = template === 'new';
-  const existing = isNew ? null : template;
+  const { mode, template } = record;
+  const readOnly = mode === 'view';
+  const isNew = mode === 'create';
+  const existing = template ?? null;
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [concept, setConcept] = useState('');
@@ -328,23 +224,13 @@ function TemplateFormDialog({
   const [publishPrompt, setPublishPrompt] = useState<PlanTemplate | null>(null);
   const [publishing, setPublishing] = useState(false);
   const [activeTab, setActiveTab] = useState('info');
-  const [previewMode, setPreviewMode] = useState(false);
-  // Tab 2/3 build on the sessions defined in Tab 1, so a brand-new template blocks skipping ahead
-  // until there's a title and at least one session. Editing an existing template already has every
-  // tab populated, so there's nothing to gate — all tabs stay open.
   const tab1Valid = !isNew || (title.trim().length > 0 && steps.length > 0);
-  // Shared by Tab 2 and Tab 3 (and the quick-jump buttons on Tab 1) — one "which giai đoạn am I
-  // looking at" cursor instead of two separate ones, so jumping from Tab 1 straight into a giai
-  // đoạn's lý thuyết or bài tập always lands on the right step.
   const [selectedStepIndexRaw, setSelectedStepIndex] = useState(0);
-  // Clamp instead of storing: a step can be removed while another tab still points at it.
   const selectedStepIndex = Math.min(selectedStepIndexRaw, steps.length - 1);
   const [removingStepIndex, setRemovingStepIndex] = useState<number | null>(null);
   const totalMinutes = steps.reduce((sum, s) => sum + (s.durationMin || 0), 0);
   const totalQuestions = steps.reduce((sum, s) => sum + (s.questions?.length ?? 0), 0);
 
-  // Thư viện bài học available to link a step to — published lessons for the template's concept
-  // (or the whole library when no concept is set yet).
   const [lessons, setLessons] = useState<Lesson[]>([]);
   const [syncingStep, setSyncingStep] = useState(false);
   useEffect(() => {
@@ -373,11 +259,10 @@ function TemplateFormDialog({
     setActiveTab(tab);
   };
 
-  const load = (t: PlanTemplate | 'new' | null) => {
+  useEffect(() => {
     setActiveTab('info');
-    setPreviewMode(false);
     setSelectedStepIndex(0);
-    if (t === 'new' && seed) {
+    if (isNew && seed) {
       setTitle(seed.title);
       setDescription(seed.description);
       setConcept(seed.concept ?? '');
@@ -385,7 +270,7 @@ function TemplateFormDialog({
       setSource('ai');
       return;
     }
-    if (!t || t === 'new') {
+    if (isNew) {
       setTitle('');
       setDescription('');
       setConcept('');
@@ -393,24 +278,19 @@ function TemplateFormDialog({
       setSource('manual');
       return;
     }
-    setTitle(t.title);
-    setDescription(t.description ?? '');
-    setConcept(typeof t.concept === 'string' ? t.concept : (t.concept?._id ?? ''));
-    setSteps(t.steps.length ? t.steps : [emptyStep()]);
-    setSource('manual');
-    if (initialStageJump) {
-      setSelectedStepIndex(initialStageJump.index);
-      setActiveTab(initialStageJump.tab);
+    if (existing) {
+      setTitle(existing.title);
+      setDescription(existing.description ?? '');
+      setConcept(typeof existing.concept === 'string' ? existing.concept : (existing.concept?._id ?? ''));
+      setSteps(existing.steps.length ? existing.steps : [emptyStep()]);
+      setSource(existing.source === 'ai' ? 'ai' : 'manual');
+      if (initialStageJump) {
+        setSelectedStepIndex(initialStageJump.index);
+        setActiveTab(initialStageJump.tab);
+      }
     }
-  };
-
-  // Dialog.onOpenChange only fires for Radix-driven changes (Escape, overlay click, close button —
-  // never for `template` simply switching from null to a row via parent state), so loading had to
-  // move here: an effect keyed on the actual data that should trigger a (re)load.
-  useEffect(() => {
-    if (template) load(template);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [template, seed, initialStageJump]);
+  }, [mode, existing?._id, seed, initialStageJump]);
 
   const updateStep = (i: number, patch: Partial<PlanTemplateStep>) =>
     setSteps((prev) => prev.map((s, idx) => (idx === i ? { ...s, ...patch } : s)));
@@ -458,7 +338,6 @@ function TemplateFormDialog({
         ? await createPlanTemplate(payload)
         : existing && (await updatePlanTemplate(existing._id, payload));
       if (publishAfter && saved) {
-        // Saved as a draft already — the changelog dialog finishes the publish step next.
         setPublishPrompt(saved);
         setSaving(false);
         return;
@@ -490,347 +369,291 @@ function TemplateFormDialog({
   };
 
   const currentStep = steps[selectedStepIndex];
-  const stageLabel = (i: number) => `S${i} · Ngày ${steps[i].dayOffset}`;
-
-  // Navigation-only progress (matches the existing unlock rule: Tab 2/3 need tab1Valid) — never a
-  // fabricated "content complete" signal, just where the admin currently is in the 3-step flow.
-  const stepperSteps: StepperStep[] = [
-    { key: 'info', label: '1. Khung lộ trình', state: activeTab === 'info' ? 'current' : 'completed' },
-    {
-      key: 'theory',
-      label: '2. Lý thuyết giai đoạn',
-      state: !tab1Valid ? 'locked' : activeTab === 'theory' ? 'current' : 'completed',
-    },
-    {
-      key: 'exercise',
-      label: '3. Bài tập từng phần',
-      state: !tab1Valid ? 'locked' : activeTab === 'exercise' ? 'current' : 'completed',
-    },
-  ];
+  const stageLabel = (i: number) => `S${i} · Ngày ${steps[i]?.dayOffset ?? 0}`;
 
   return (
     <>
-      <Dialog open={!!template} onOpenChange={(v) => !v && onClose()}>
-        <DialogContent size="full" className="tw-scope flex flex-col gap-0 overflow-hidden p-0">
-          <Tabs value={activeTab} onValueChange={setActiveTab} className="flex min-h-0 flex-1 flex-col">
-            {/* Header: back + tên lộ trình + trạng thái + tổng quan — tab segmented control bên phải. */}
-            <div className="flex shrink-0 flex-col gap-3 border-b border-border py-3 pl-5 pr-12">
-              <div className="flex items-center justify-between gap-4">
-                <div className="flex min-w-0 items-center gap-3">
-                  <button
-                    type="button"
-                    onClick={onClose}
-                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-control text-muted-foreground hover:bg-muted"
-                  >
-                    <ArrowLeft className="h-4 w-4" />
-                  </button>
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <Input
-                        value={title}
-                        onChange={(e) => setTitle(e.target.value)}
-                        placeholder={isNew ? 'Tên lộ trình mới' : ''}
-                        className="h-8 min-w-[280px] border-transparent bg-transparent px-1 text-lg font-bold text-foreground shadow-none focus-visible:border-input focus-visible:bg-card"
-                      />
-                      {!isNew && existing && (
-                        <StatusBadge variant={STATUS_VARIANT[existing.status]}>
-                          {STATUS_LABEL[existing.status]}
-                          {existing.status === 'published' && ` v${existing.version}`}
-                        </StatusBadge>
-                      )}
-                      {source === 'ai' && <SourceBadge source="ai" />}
-                    </div>
-                    <p className="truncate pl-1 text-xs text-muted-foreground">
-                      {steps.length} giai đoạn · {totalMinutes} phút · {totalQuestions} câu hỏi
-                      {!isNew && existing && ` · Cập nhật lần cuối ${formatUpdatedAt(existing.updatedAt)}`}
-                    </p>
-                  </div>
-                </div>
+      <RecordFormDialog
+        entityName="lộ trình mẫu"
+        mode={mode}
+        size="lg"
+        expandable
+        onClose={onClose}
+        onSubmit={() => submit(false)}
+        submitting={saving}
+        disabled={!title.trim() || steps.length === 0}
+      >
+        <FormField label="Môn học / Học phần">
+          {readOnly ? (
+            <DetailFieldValue>{existing ? conceptName(existing.concept) : ''}</DetailFieldValue>
+          ) : (
+            <ConceptSelect
+              value={concept}
+              onChange={setConcept}
+              placeholder="Chọn môn học / học phần"
+            />
+          )}
+        </FormField>
 
-                <Stepper
-                  steps={stepperSteps}
-                  onSelect={(key) => {
-                    if (key !== 'info' && !tab1Valid) return;
-                    setActiveTab(key);
-                  }}
-                  className="shrink-0"
+        <FormField label="Tên lộ trình ôn tập" required={!readOnly}>
+          {readOnly ? (
+            <DetailFieldValue>{title}</DetailFieldValue>
+          ) : (
+            <Input
+              placeholder="Nhập tên lộ trình ôn tập"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+            />
+          )}
+        </FormField>
+
+        <FormField label="Mô tả">
+          {readOnly ? (
+            <DetailFieldValue>{description}</DetailFieldValue>
+          ) : (
+            <Input
+              placeholder="Nhập mô tả"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+            />
+          )}
+        </FormField>
+
+        <FormField label="Trạng thái">
+          <DetailFieldValue>
+            {existing ? (
+              <span className="inline-flex items-center gap-2">
+                <StatusBadge variant={STATUS_VARIANT[existing.status]}>
+                  {STATUS_LABEL[existing.status]}
+                  {existing.status === 'published' && ` (v${existing.version})`}
+                </StatusBadge>
+                {source === 'ai' && <SourceBadge source="ai" />}
+              </span>
+            ) : (
+              ''
+            )}
+          </DetailFieldValue>
+        </FormField>
+
+        <FormField label="Tổng quan giai đoạn">
+          <DetailFieldValue>
+            {`${steps.length} giai đoạn · ${totalMinutes} phút · ${totalQuestions} câu hỏi`}
+          </DetailFieldValue>
+        </FormField>
+
+        <FormField label="Cập nhật lần cuối">
+          <DetailFieldValue>{existing ? formatUpdatedAt(existing.updatedAt) : ''}</DetailFieldValue>
+        </FormField>
+
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="pt-1">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <TabsList>
+              <TabsTrigger value="info">1. Khung lộ trình</TabsTrigger>
+              <TabsTrigger value="theory" disabled={!readOnly && !tab1Valid}>
+                2. Lý thuyết giai đoạn
+              </TabsTrigger>
+              <TabsTrigger value="exercise" disabled={!readOnly && !tab1Valid}>
+                3. Bài tập từng phần
+              </TabsTrigger>
+            </TabsList>
+            {!readOnly && (
+              <Button type="button" variant="outline" size="sm" onClick={() => submit(true)} disabled={saving}>
+                <Sparkles className="h-3.5 w-3.5" /> Lưu &amp; Xuất bản
+              </Button>
+            )}
+          </div>
+
+          <TabsContent value="info" className="mt-3">
+            {readOnly ? (
+              <FormField label={`Danh sách giai đoạn (${steps.length})`}>
+                <DetailFieldValue emptyLabel="Chưa có giai đoạn nào">
+                  {steps.length > 0 ? (
+                    <div className="flex flex-col gap-2">
+                      {steps.map((s, i) => (
+                        <div
+                          key={i}
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-control border border-border bg-card px-3 py-2"
+                        >
+                          <div className="min-w-0">
+                            <p className="font-medium text-foreground">
+                              {i + 1}. {s.title || s.note || `Giai đoạn ${i + 1}`}
+                            </p>
+                            <p className="text-xs text-muted-foreground">
+                              Ngày {s.dayOffset} · {s.durationMin} phút · {theoryBlockCount(s.theoryContent)} khối lý
+                              thuyết · {s.questions?.length ?? 0} câu hỏi
+                            </p>
+                          </div>
+                          <div className="flex gap-1.5">
+                            <Button type="button" variant="outline" size="sm" onClick={() => goToStage(i, 'theory')}>
+                              Lý thuyết
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() => goToStage(i, 'exercise')}
+                            >
+                              Bài tập
+                            </Button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : null}
+                </DetailFieldValue>
+              </FormField>
+            ) : (
+              <div className="flex flex-col gap-2">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-sm font-medium text-foreground">Khung chương trình các giai đoạn</span>
+                  <AddButton variant="outline" size="sm" onClick={() => setSteps((p) => [...p, emptyStep()])}>
+                    Thêm buổi học
+                  </AddButton>
+                </div>
+                <SessionBuilder
+                  steps={steps}
+                  onUpdateStep={updateStep}
+                  onMoveStep={moveStep}
+                  onRequestRemoveStep={setRemovingStepIndex}
+                  onEditTheory={(i) => goToStage(i, 'theory')}
+                  onEditExercise={(i) => goToStage(i, 'exercise')}
                 />
               </div>
+            )}
+          </TabsContent>
 
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex gap-2">
-                  <Button type="button" variant="outline" onClick={() => submit(false)} disabled={saving}>
-                    Lưu nháp
-                  </Button>
-                  <Button type="button" onClick={() => submit(true)} disabled={saving}>
-                    <Sparkles className="h-4 w-4" /> Lưu & Xuất bản
-                  </Button>
-                </div>
+          <TabsContent value="theory" className="mt-3">
+            <div className="mb-3 flex flex-wrap gap-1.5">
+              {steps.map((s, i) => (
                 <Button
+                  key={i}
                   type="button"
-                  variant={previewMode ? 'default' : 'outline'}
-                  onClick={() => setPreviewMode((v) => !v)}
-                  disabled={!tab1Valid}
+                  size="sm"
+                  variant={i === selectedStepIndex ? 'default' : 'outline'}
+                  onClick={() => setSelectedStepIndex(i)}
                 >
-                  <Eye className="h-4 w-4" />{' '}
-                  {previewMode ? 'Đang xem trước' : 'Xem trước (góc nhìn sinh viên)'}
+                  S{i}: {s.title || `Buổi ${i + 1}`}
                 </Button>
-              </div>
+              ))}
             </div>
-
-            {previewMode ? (
-              <StagePreview
-                steps={steps}
-                selectedStepIndex={selectedStepIndex}
-                onSelectStage={setSelectedStepIndex}
-              />
-            ) : (
-              <>
-                {!tab1Valid && (
-                  <p className="px-5 pt-2 text-xs text-muted-foreground">
-                    Nhập tên lộ trình ở Tab 1 để mở khóa Tab 2 và Tab 3.
-                  </p>
-                )}
-
-                <TabsContent value="info" className="min-h-0 flex-1 overflow-y-auto p-5">
-                  <div className="flex flex-col gap-6">
-                    <div>
-                      <h3 className="mb-3 text-sm font-semibold text-foreground">Thông tin chung</h3>
-                      <div className="grid gap-4 sm:grid-cols-2">
-                        <FormField label="Môn học / Học phần">
-                          <ConceptSelect
-                            value={concept}
-                            onChange={setConcept}
-                            placeholder="Chọn môn học (không bắt buộc nếu luôn áp dụng kèm mục tiêu)"
-                          />
-                        </FormField>
-                        <FormField label="Tên lộ trình ôn tập" required>
-                          <Input
-                            placeholder="Ví dụ: Ôn thi cuối kỳ — Giải tích"
-                            value={title}
-                            onChange={(e) => setTitle(e.target.value)}
-                          />
-                        </FormField>
+            {currentStep && (
+              <div className="flex flex-col gap-3">
+                {readOnly ? (
+                  <>
+                    <FormField label={`Tiêu đề · ${stageLabel(selectedStepIndex)}`}>
+                      <DetailFieldValue>{currentStep.title || `Buổi học ${selectedStepIndex + 1}`}</DetailFieldValue>
+                    </FormField>
+                    <FormField label="Mục tiêu đầu ra của giai đoạn">
+                      <DetailFieldValue emptyLabel="Chưa có mục tiêu">
+                        {currentStep.objectives?.length ? currentStep.objectives.join('\n') : ''}
+                      </DetailFieldValue>
+                    </FormField>
+                    <FormField label="Nội dung lý thuyết">
+                      <DetailFieldValue emptyLabel="Chưa có nội dung lý thuyết">
+                        {currentStep.theoryContent ? <TheoryBlockViewer raw={currentStep.theoryContent} /> : null}
+                      </DetailFieldValue>
+                    </FormField>
+                  </>
+                ) : (
+                  <>
+                    <FormField label="Bài học trong thư viện (tuỳ chọn — dùng lại thay vì tự soạn)">
+                      <LessonPicker
+                        lessons={lessons}
+                        lessonId={currentStep.lessonId}
+                        onPick={(lesson) =>
+                          updateStep(
+                            selectedStepIndex,
+                            lesson
+                              ? {
+                                  lessonId: lesson._id,
+                                  objectives: lesson.objectives,
+                                  theoryContent: lesson.theoryContent,
+                                  questions: lesson.questions,
+                                }
+                              : { lessonId: null },
+                          )
+                        }
+                      />
+                    </FormField>
+                    {currentStep.lessonId ? (
+                      <div className="flex items-center justify-between gap-2 rounded-control border border-info/30 bg-info/5 p-2.5 text-xs text-info">
+                        <span>
+                          Đồng bộ từ bài học:{' '}
+                          <strong>
+                            {lessons.find((l) => l._id === currentStep.lessonId)?.title ?? currentStep.lessonId}
+                          </strong>
+                        </span>
+                        {existing && (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={syncingStep}
+                            onClick={() => syncStepFromLesson(selectedStepIndex)}
+                          >
+                            <RefreshCw className="h-3.5 w-3.5" /> Đồng bộ lại
+                          </Button>
+                        )}
                       </div>
-                      <FormField label="Mô tả" className="mt-4">
-                        <Input
-                          placeholder="Mô tả ngắn gọn (không bắt buộc)"
-                          value={description}
-                          onChange={(e) => setDescription(e.target.value)}
+                    ) : (
+                      <FormField label="Mục tiêu đầu ra của giai đoạn">
+                        <textarea
+                          value={currentStep.objectives?.[0] ?? ''}
+                          onChange={(e) =>
+                            updateStep(selectedStepIndex, {
+                              objectives: e.target.value ? [e.target.value] : [],
+                            })
+                          }
+                          placeholder="Nhập mục tiêu đầu ra của giai đoạn"
+                          rows={2}
+                          className="w-full rounded-control border border-input bg-card px-2.5 py-1.5 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         />
                       </FormField>
-                    </div>
-
-                    <div className="border-t border-border pt-6">
-                      <div className="mb-1 flex items-center justify-between gap-3">
-                        <div>
-                          <h3 className="text-sm font-semibold text-foreground">
-                            Khung chương trình các giai đoạn
-                          </h3>
-                          <p className="text-xs text-muted-foreground">
-                            Điều chỉnh ngày học, thời lượng và chuyển nhanh sang soạn lý thuyết hoặc bài tập
-                            của từng giai đoạn.
-                          </p>
-                        </div>
-                        <AddButton
-                          variant="outline"
-                          size="sm"
-                          onClick={() => setSteps((p) => [...p, emptyStep()])}
-                        >
-                          Thêm buổi học
-                        </AddButton>
+                    )}
+                    {currentStep.lessonId ? (
+                      <div className="rounded-card border border-border bg-muted/30 p-3">
+                        <TheoryBlockViewer raw={currentStep.theoryContent} />
                       </div>
-                      <SessionBuilder
-                        steps={steps}
-                        onUpdateStep={updateStep}
-                        onMoveStep={moveStep}
-                        onRequestRemoveStep={setRemovingStepIndex}
-                        onEditTheory={(i) => goToStage(i, 'theory')}
-                        onEditExercise={(i) => goToStage(i, 'exercise')}
+                    ) : (
+                      <TheoryBlockEditor
+                        value={currentStep.theoryContent}
+                        onChange={(theoryContent) => updateStep(selectedStepIndex, { theoryContent })}
                       />
-                    </div>
-                  </div>
-                </TabsContent>
-
-                {/* UC-PLN-TPL-03: a step is a mini-lesson — theory to read, then a quiz before "done". */}
-                <TabsContent value="theory" className="min-h-0 flex-1 overflow-hidden p-0">
-                  <div className="flex h-full min-h-0">
-                    <StageSidebar
-                      steps={steps}
-                      selectedIndex={selectedStepIndex}
-                      onSelect={setSelectedStepIndex}
-                    />
-                    <div className="min-w-0 flex-1 overflow-y-auto p-5">
-                      {currentStep && (
-                        <div className="flex flex-col gap-3">
-                          <div className="flex items-center justify-between gap-3 rounded-card border border-border bg-card p-3 shadow-card">
-                            <div className="flex items-center gap-2.5">
-                              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-control bg-primary/10 text-sm font-bold text-primary">
-                                S{selectedStepIndex}
-                              </span>
-                              <div className="min-w-0">
-                                <Input
-                                  value={currentStep.title ?? ''}
-                                  onChange={(e) => updateStep(selectedStepIndex, { title: e.target.value })}
-                                  placeholder={`Buổi học ${selectedStepIndex + 1}`}
-                                  className="h-7 border-transparent bg-transparent px-0 text-sm font-bold uppercase text-foreground shadow-none focus-visible:border-input focus-visible:bg-card focus-visible:px-2"
-                                />
-                                <p className="text-xs text-muted-foreground">
-                                  Ngày {currentStep.dayOffset} · {currentStep.durationMin} phút ·{' '}
-                                  {theoryBlockCount(currentStep.theoryContent)} khối nội dung lý thuyết
-                                </p>
-                              </div>
-                            </div>
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              onClick={() => setActiveTab('exercise')}
-                            >
-                              Chuyển sang Bài tập giai đoạn này →
-                            </Button>
-                          </div>
-
-                          <FormField label="Bài học trong thư viện (tuỳ chọn — dùng lại thay vì tự soạn)">
-                            <LessonPicker
-                              lessons={lessons}
-                              lessonId={currentStep.lessonId}
-                              onPick={(lesson) =>
-                                updateStep(selectedStepIndex, lesson
-                                  ? {
-                                      lessonId: lesson._id,
-                                      objectives: lesson.objectives,
-                                      theoryContent: lesson.theoryContent,
-                                      questions: lesson.questions,
-                                    }
-                                  : { lessonId: null })
-                              }
-                            />
-                          </FormField>
-
-                          {currentStep.lessonId ? (
-                            <div className="flex items-center justify-between gap-2 rounded-control border border-info/30 bg-info/5 p-2.5 text-xs text-info">
-                              <span>
-                                Đồng bộ từ bài học:{' '}
-                                <strong>
-                                  {lessons.find((l) => l._id === currentStep.lessonId)?.title ??
-                                    currentStep.lessonId}
-                                </strong>
-                              </span>
-                              {existing && (
-                                <Button
-                                  type="button"
-                                  variant="outline"
-                                  size="sm"
-                                  disabled={syncingStep}
-                                  onClick={() => syncStepFromLesson(selectedStepIndex)}
-                                >
-                                  <RefreshCw className="h-3.5 w-3.5" /> Đồng bộ lại
-                                </Button>
-                              )}
-                            </div>
-                          ) : (
-                            <FormField label="Mục tiêu đầu ra của giai đoạn">
-                              <textarea
-                                value={currentStep.objectives?.[0] ?? ''}
-                                onChange={(e) =>
-                                  updateStep(selectedStepIndex, {
-                                    objectives: e.target.value ? [e.target.value] : [],
-                                  })
-                                }
-                                placeholder='Ví dụ: "Nắm được định nghĩa vật chất của Lênin và quan hệ vật chất – ý thức."'
-                                rows={2}
-                                className="w-full rounded-control border border-input bg-card px-2.5 py-1.5 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                              />
-                            </FormField>
-                          )}
-
-                          {currentStep.lessonId ? (
-                            <div className="rounded-card border border-border bg-muted/30 p-3">
-                              <TheoryBlockViewer raw={currentStep.theoryContent} />
-                            </div>
-                          ) : (
-                            <TheoryBlockEditor
-                              value={currentStep.theoryContent}
-                              onChange={(theoryContent) => updateStep(selectedStepIndex, { theoryContent })}
-                            />
-                          )}
-
-                          <button
-                            type="button"
-                            onClick={() => setActiveTab('exercise')}
-                            className="flex items-center justify-between gap-2 rounded-card border border-primary/30 bg-primary/5 p-3 text-left shadow-card hover:bg-primary/10"
-                          >
-                            <span className="flex items-center gap-2 text-sm font-semibold text-foreground">
-                              <ListChecks className="h-4 w-4 text-primary" />
-                              Bài tập · {stageLabel(selectedStepIndex)}
-                              <span className="font-normal text-muted-foreground">
-                                ({currentStep.questions?.length ?? 0} câu hỏi)
-                              </span>
-                            </span>
-                            <span className="shrink-0 text-xs font-medium text-primary">Mở →</span>
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                </TabsContent>
-
-                <TabsContent value="exercise" className="min-h-0 flex-1 overflow-hidden p-0">
-                  <div className="flex h-full min-h-0">
-                    <StageSidebar
-                      steps={steps}
-                      selectedIndex={selectedStepIndex}
-                      onSelect={setSelectedStepIndex}
-                    />
-                    <div className="min-w-0 flex-1 overflow-y-auto p-5">
-                      {currentStep && (
-                        <div className="flex flex-col gap-3">
-                          <div className="flex items-center justify-between gap-3 rounded-card border border-border bg-card p-3 shadow-card">
-                            <div>
-                              <h3 className="text-sm font-bold text-foreground">
-                                Bài tập · {stageLabel(selectedStepIndex)} · {currentStep.title}
-                              </h3>
-                              <p className="text-xs text-muted-foreground">
-                                {currentStep.durationMin} phút · {currentStep.questions?.length ?? 0} câu hỏi
-                                trắc nghiệm
-                              </p>
-                            </div>
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              onClick={() => setActiveTab('theory')}
-                            >
-                              ← Về lý thuyết giai đoạn này
-                            </Button>
-                          </div>
-                          {currentStep.lessonId && (
-                            <p className="text-xs text-info">
-                              Câu hỏi được đồng bộ từ bài học trong thư viện — dùng &quot;Đồng bộ lại&quot;
-                              ở tab Lý thuyết nếu bài học đã thay đổi.
-                            </p>
-                          )}
-                          <StageQuestionBank
-                            selected={currentStep.questions ?? []}
-                            onChange={(questions) => updateStep(selectedStepIndex, { questions })}
-                            readOnly={!!currentStep.lessonId}
-                          />
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                </TabsContent>
-              </>
+                    )}
+                  </>
+                )}
+              </div>
             )}
-          </Tabs>
-        </DialogContent>
-      </Dialog>
+          </TabsContent>
+
+          <TabsContent value="exercise" className="mt-3">
+            <div className="mb-3 flex flex-wrap gap-1.5">
+              {steps.map((s, i) => (
+                <Button
+                  key={i}
+                  type="button"
+                  size="sm"
+                  variant={i === selectedStepIndex ? 'default' : 'outline'}
+                  onClick={() => setSelectedStepIndex(i)}
+                >
+                  S{i}: {s.title || `Buổi ${i + 1}`}
+                </Button>
+              ))}
+            </div>
+            {currentStep && (
+              <StageQuestionBank
+                selected={currentStep.questions ?? []}
+                onChange={(questions) => updateStep(selectedStepIndex, { questions })}
+                readOnly={readOnly || !!currentStep.lessonId}
+              />
+            )}
+          </TabsContent>
+        </Tabs>
+      </RecordFormDialog>
       <PublishChangeLogDialog
         open={!!publishPrompt}
         onOpenChange={(v) => {
           if (!v) {
-            // Content was already saved as a draft above — cancelling publish just keeps it a draft.
             setPublishPrompt(null);
             toast('Đã lưu nháp — chưa xuất bản');
             onSaved();
@@ -1111,11 +934,11 @@ function AiGenerateDialog({
         </DialogHeader>
         <div className="flex flex-col gap-3">
           <FormField label="Khái niệm (ưu tiên nếu có)">
-            <ConceptSelect value={concept} onChange={setConcept} parentConcept={null} />
+            <ConceptSelect value={concept} onChange={setConcept} parentConcept={null} placeholder="Chọn khái niệm" />
           </FormField>
           <FormField label="Hoặc chủ đề tự do">
             <Input
-              placeholder="Ví dụ: Ôn tập Giải tích 1 — Giới hạn"
+              placeholder="Nhập chủ đề tự do"
               value={topic}
               onChange={(e) => setTopic(e.target.value)}
               disabled={!!concept}
@@ -1128,6 +951,7 @@ function AiGenerateDialog({
               max={20}
               value={sessionCount}
               onChange={(e) => setSessionCount(Number(e.target.value))}
+              placeholder="Nhập số buổi học"
             />
           </FormField>
         </div>
@@ -1149,7 +973,7 @@ export default function PlanTemplateAdmin() {
   const logout = useAuthStore((s) => s.logout);
   const user = useAuthStore((s) => s.user);
   const [tableKey, setTableKey] = useState(0);
-  const [editing, setEditing] = useState<PlanTemplate | 'new' | null>(null);
+  const [record, setRecord] = useState<TemplateRecord | null>(null);
   const [editStageJump, setEditStageJump] = useState<{ index: number; tab: 'theory' | 'exercise' } | null>(
     null,
   );
@@ -1249,7 +1073,7 @@ export default function PlanTemplateAdmin() {
           <Button type="button" variant="outline" onClick={() => setAiOpen(true)}>
             <Sparkles className="h-4 w-4" /> Tạo tự động
           </Button>
-          <AddButton onClick={() => setEditing('new')}>Thêm mới</AddButton>
+          <AddButton onClick={() => setRecord({ mode: 'create' })}>Thêm mới</AddButton>
         </div>
       </div>
       <DataTablePage<PlanTemplate>
@@ -1258,12 +1082,18 @@ export default function PlanTemplateAdmin() {
         getRowId={(r) => r._id}
         searchPlaceholder="Tìm theo tên lộ trình…"
         emptyLabel="Chưa có lộ trình mẫu nào"
-        fetcher={async ({ page, pageSize }) => {
-          const res = await listPlanTemplates({ page, limit: pageSize });
-          return { data: res.data, total: res.meta?.total ?? res.data.length };
+        fetcher={async ({ page, pageSize, search }) => {
+          // shortcut: BE plan-template list has no text-search param yet — fetch one page (cap
+          // 100) and filter/paginate client-side; upgrade to a server `q` param if it grows past that.
+          const res = await listPlanTemplates({ page: 1, limit: 100 });
+          const filtered = search
+            ? res.data.filter((t) => t.title.toLowerCase().includes(search.toLowerCase()))
+            : res.data;
+          const start = (page - 1) * pageSize;
+          return { data: filtered.slice(start, start + pageSize), total: filtered.length };
         }}
         toolbarActions={[
-          { key: 'new', label: 'Lộ trình mẫu mới', onSelect: () => setEditing('new') },
+          { key: 'new', label: 'Lộ trình mẫu mới', onSelect: () => setRecord({ mode: 'create' }) },
           {
             key: 'export',
             label: 'Xuất lộ trình mẫu',
@@ -1285,8 +1115,9 @@ export default function PlanTemplateAdmin() {
           },
         ]}
         rowActions={[
+          { key: 'detail', label: 'Xem chi tiết', icon: <Eye />, onSelect: (row) => setRecord({ mode: 'view', template: row }) },
           { key: 'view', label: 'Bản đồ lộ trình', icon: <Map />, onSelect: (row) => setViewing(row) },
-          { key: 'edit', label: 'Chỉnh sửa', icon: <Pencil />, onSelect: (row) => setEditing(row) },
+          { key: 'edit', label: 'Chỉnh sửa', icon: <Pencil />, onSelect: (row) => setRecord({ mode: 'edit', template: row }) },
           {
             key: 'publish',
             label: 'Xuất bản',
@@ -1311,23 +1142,26 @@ export default function PlanTemplateAdmin() {
         ]}
       />
 
-      <TemplateFormDialog
-        template={editing}
-        seed={aiSeed}
-        initialStageJump={editStageJump}
-        onClose={() => {
-          setEditing(null);
-          setAiSeed(null);
-          setEditStageJump(null);
-        }}
-        onSaved={reload}
-      />
+      {record && (
+        <TemplateRecordDialog
+          key={`${record.mode}:${record.template?._id ?? ''}`}
+          record={record}
+          seed={aiSeed}
+          initialStageJump={editStageJump}
+          onClose={() => {
+            setRecord(null);
+            setAiSeed(null);
+            setEditStageJump(null);
+          }}
+          onSaved={reload}
+        />
+      )}
       <AiGenerateDialog
         open={aiOpen}
         onOpenChange={setAiOpen}
         onDraft={(seed) => {
           setAiSeed(seed);
-          setEditing('new');
+          setRecord({ mode: 'create' });
         }}
       />
       <RoadmapMapDialog
@@ -1336,7 +1170,7 @@ export default function PlanTemplateAdmin() {
         onEditStage={(t, index, tab) => {
           setViewing(null);
           setEditStageJump({ index, tab });
-          setEditing(t);
+          setRecord({ mode: 'edit', template: t });
         }}
       />
       <PublishChangeLogDialog

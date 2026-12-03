@@ -236,12 +236,12 @@ export function DashboardMasteryOverview() {
       </div>
 
       {/* Knowledge Status + Mastery Trend */}
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid items-stretch gap-5 lg:grid-cols-12">
         {/* Knowledge Status */}
-        <Card className="rounded-2xl p-5">
+        <Card className="flex h-full flex-col justify-between rounded-2xl p-5 lg:col-span-5">
           <div className="flex items-center justify-between">
             <h3 className="font-bold text-foreground">Trạng thái kiến thức</h3>
-            <span className="text-xs font-medium text-muted-foreground">
+            <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-semibold text-muted-foreground">
               {summary.trackedConcepts} khái niệm
             </span>
           </div>
@@ -276,7 +276,7 @@ export function DashboardMasteryOverview() {
         </Card>
 
         {/* Mastery Trend (Recharts AreaChart) */}
-        <Card className="rounded-2xl p-5">
+        <Card className="flex h-full flex-col justify-between rounded-2xl p-5 lg:col-span-7">
           <div className="flex items-center justify-between">
             <h3 className="font-bold text-foreground">Xu hướng Mastery 7 ngày</h3>
             <span className="rounded-full bg-[var(--cyan-soft)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--teal-foreground)]">
@@ -351,21 +351,24 @@ export function DashboardMasteryOverview() {
           </button>
         </div>
         {weakConcepts.length === 0 ? (
-          <p className="mt-3 text-sm text-muted-foreground">
-            Chưa có khái niệm yếu từ kết quả đánh giá.
-          </p>
+          <div className="mt-3 flex items-center gap-2.5 rounded-xl border border-dashed border-border/80 bg-muted/30 px-4 py-3 text-sm text-muted-foreground">
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--status-success)]" />
+            <span>Tuyệt vời! Chưa có khái niệm yếu từ kết quả đánh giá.</span>
+          </div>
         ) : (
           <div className="relative z-10 mt-3 grid gap-2.5 sm:grid-cols-3">
             {weakConcepts.map((item) => (
-              <div
+              <button
                 key={item.conceptId}
-                className="flex items-center justify-between gap-3 rounded-xl border border-border/80 bg-card/85 px-3.5 py-2.5 shadow-sm backdrop-blur-sm"
+                type="button"
+                onClick={() => navigate(PATHS.student.mastery)}
+                className="flex items-center justify-between gap-3 rounded-xl border border-border/80 bg-card/85 px-3.5 py-2.5 text-left shadow-sm backdrop-blur-sm transition-all duration-150 hover:-translate-y-0.5 hover:border-[var(--brand-primary)]/40 hover:shadow-md"
               >
                 <span className="min-w-0 truncate text-sm font-semibold text-foreground">{item.name}</span>
                 <span className="shrink-0 rounded-full bg-[var(--status-danger-soft)] px-2.5 py-0.5 text-xs font-bold tabular-nums text-[var(--blush-foreground)] dark:text-[var(--status-danger)]">
                   {item.score}%
                 </span>
-              </div>
+              </button>
             ))}
           </div>
         )}

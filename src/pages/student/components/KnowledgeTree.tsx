@@ -301,6 +301,8 @@ interface KnowledgeTreeProps {
    * to the Concept records Admin owns) — pass `${userId}:${subjectId}` so switching subject or user
    * never leaks one layout into another. */
   persistKey: string;
+  /** Omit inner rounded border when already wrapped inside a card container. */
+  embedded?: boolean;
 }
 
 function KnowledgeTreeCanvas({
@@ -311,6 +313,7 @@ function KnowledgeTreeCanvas({
   activeFilter,
   onSelect,
   persistKey,
+  embedded = false,
 }: KnowledgeTreeProps) {
   const storageKey = `navilearn:knowledge-map-layout:${persistKey}`;
   const rootRef = useRef<HTMLDivElement>(null);
@@ -497,10 +500,11 @@ function KnowledgeTreeCanvas({
     <div
       ref={rootRef}
       className={cn(
-        'relative overflow-hidden rounded-[18px] border border-border',
+        'relative overflow-hidden',
+        !embedded && 'rounded-[18px] border border-border',
         isFullscreen && 'bg-card',
       )}
-      style={{ height: isFullscreen ? '100vh' : '72vh', minHeight: 520 }}
+      style={{ height: isFullscreen ? '100vh' : embedded ? '100%' : '72vh', minHeight: 520 }}
     >
       {/* Floating toolbar — pan mode is the canvas default (left-drag on empty space), these just
        * cover what dragging alone can't: numeric zoom, fit/reset, lock, fullscreen. Never overlaps

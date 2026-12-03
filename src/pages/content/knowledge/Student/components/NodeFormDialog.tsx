@@ -38,12 +38,12 @@ export function NodeFormDialog({ target, nodes, submitting, onSubmit, onClose }:
   const editableFields = [
     {
       label: `Tên ${label}`, required: true, display: name,
-      control: <Input value={name} maxLength={200} autoFocus onChange={(event) => setName(event.target.value)} />,
+      control: <Input value={name} maxLength={200} autoFocus placeholder={`Nhập tên ${label}`} onChange={(event) => setName(event.target.value)} />,
     },
     {
       label: 'Mô tả', display: description.trim() ? description : <EmptyValue />,
       control: <textarea className="min-h-24 rounded-control border border-input bg-card p-3 text-sm font-normal"
-        maxLength={2000} value={description} onChange={(event) => setDescription(event.target.value)} />,
+        maxLength={2000} value={description} placeholder="Nhập mô tả" onChange={(event) => setDescription(event.target.value)} />,
     },
     {
       label: 'Trọng tâm kỳ thi', display: examFocus ? 'Có' : 'Không',

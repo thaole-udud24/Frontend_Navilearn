@@ -62,7 +62,7 @@ function useCountUp(value: number, reduced: boolean) {
     const step = (ts: number) => {
       if (start.current === null) start.current = ts;
       const progress = Math.min((ts - start.current) / duration, 1);
-      setDisplay(Math.round(value * (1 - Math.pow(1 - progress, 3))));
+      setDisplay(progress >= 1 ? value : Math.round(value * (1 - Math.pow(1 - progress, 3))));
       if (progress < 1) raf = requestAnimationFrame(step);
     };
     raf = requestAnimationFrame(step);

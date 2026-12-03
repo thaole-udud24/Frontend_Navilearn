@@ -1,21 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Maximize2, Send, X } from 'lucide-react';
+import { toast } from 'sonner';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { useAiChatStore } from '@/hooks/useAiChatStore';
 import { useSubjectStore } from '@/hooks/useSubjectStore';
+import { toApiError } from '@/services/apiError';
 import { PATHS } from '@/routes/paths';
-import { askAi } from '@/services/ai-assist';
+import { askAi, listAiAssistLogs } from '@/services/ai-assist';
 import { Mascot } from '@/components/mascot/Mascot';
-
-interface ChatMessage {
-  id: string;
-  role: 'user' | 'assistant';
-  text: string;
-}
 
 /** Cloudy, linh vật NaviLearn (bồng bềnh tại chỗ) trên mọi trang Student trừ trang AI đầy đủ —
  * bấm vào mở một khung chat nổi kiểu Messenger desktop (không rời trang), hoặc bấm "Mở trang đầy
@@ -25,14 +22,37 @@ export function MascotWidget() {
   const location = useLocation();
   const [open, setOpen] = useState(false);
   const [question, setQuestion] = useState('');
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const queryClient = useQueryClient();
   const subjectId = useSubjectStore((state) => state.selectedSubjectId);
+  const { messages, pushMessage, hydrateFromLogs } = useAiChatStore();
+
+  const { data: logsData } = useQuery({
+    queryKey: ['ai-assist-logs', 'widget-sync'],
+    queryFn: () => listAiAssistLogs({ page: 1, limit: 15 }),
+    enabled: open && messages.length === 0,
+    staleTime: 30_000,
+  });
+
+  useEffect(() => {
+    if (logsData?.data?.length) {
+      hydrateFromLogs(logsData.data);
+    }
+  }, [logsData, hydrateFromLogs]);
 
   const askMutation = useMutation({
     mutationFn: (q: string) => askAi({ question: q, subjectId: subjectId ?? undefined }),
     onSuccess: (res) => {
-      setMessages((prev) => [...prev, { id: crypto.randomUUID(), role: 'assistant', text: res.answer }]);
+      pushMessage({
+        id: crypto.randomUUID(),
+        role: 'ai',
+        text: res.answer,
+        sources: res.sources,
+      });
+      void queryClient.invalidateQueries({ queryKey: ['ai-assist-logs'] });
+    },
+    onError: (err) => {
+      toast.error(toApiError(err).message || 'Cloudy chưa trả lời được, thử lại sau.');
     },
   });
 
@@ -43,7 +63,7 @@ export function MascotWidget() {
   function send() {
     const q = question.trim();
     if (!q || askMutation.isPending) return;
-    setMessages((prev) => [...prev, { id: crypto.randomUUID(), role: 'user', text: q }]);
+    pushMessage({ id: crypto.randomUUID(), role: 'user', text: q });
     setQuestion('');
     askMutation.mutate(q);
   }
@@ -101,19 +121,22 @@ export function MascotWidget() {
                   <p className="text-sm">Hỏi Cloudy bất cứ điều gì về bài học nhé!</p>
                 </div>
               )}
-              {messages.map((m) => (
-                <div key={m.id} className={m.role === 'user' ? 'flex justify-end' : 'flex justify-start'}>
-                  <p
-                    className={
-                      m.role === 'user'
-                        ? 'max-w-[80%] rounded-2xl rounded-br-sm bg-primary px-3 py-2 text-sm text-primary-foreground'
-                        : 'max-w-[80%] rounded-2xl rounded-bl-sm bg-card px-3 py-2 text-sm text-foreground shadow-sm'
-                    }
-                  >
-                    {m.text}
-                  </p>
-                </div>
-              ))}
+              {messages.map((m) => {
+                if (m.role === 'ai-essay-form') return null;
+                return (
+                  <div key={m.id} className={m.role === 'user' ? 'flex justify-end' : 'flex justify-start'}>
+                    <p
+                      className={
+                        m.role === 'user'
+                          ? 'max-w-[80%] whitespace-pre-wrap rounded-2xl rounded-br-sm bg-primary px-3 py-2 text-sm text-primary-foreground'
+                          : 'max-w-[80%] whitespace-pre-wrap rounded-2xl rounded-bl-sm bg-card px-3 py-2 text-sm text-foreground shadow-sm'
+                      }
+                    >
+                      {m.text}
+                    </p>
+                  </div>
+                );
+              })}
               {askMutation.isPending && (
                 <div className="flex justify-start">
                   <p className="rounded-2xl rounded-bl-sm bg-card px-3 py-2 text-sm text-muted-foreground shadow-sm">

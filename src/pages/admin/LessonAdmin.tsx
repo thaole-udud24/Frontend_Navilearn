@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import type { ColumnDef } from '@tanstack/react-table';
 import type { ApiError } from '@/services/apiError';
-import { Archive, Eye, Pencil, Plus, Sparkles, Trash2 } from 'lucide-react';
+import { Archive, Eye, Pencil, Sparkles, Trash2 } from 'lucide-react';
 
 import { AppShell } from '@/layouts/AppShell';
 import { useAuthStore } from '@/hooks/useAuth';
@@ -11,8 +11,8 @@ import { PATHS } from '@/routes/paths';
 import { adminMenu } from '@/config/menu.admin';
 import { AddButton } from '@/components/ui/add-button';
 import { Input } from '@/components/ui/input';
-import { Dialog, DialogBody, DialogContent, DialogHeader } from '@/components/ui/dialog';
-import { DetailRow, FormDialogFooter, FormDialogTitle, FormField } from '@/components/DialogForm';
+import { DetailFieldValue, FormField } from '@/components/DialogForm';
+import { RecordFormDialog } from '@/components/RecordFormDialog';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { DataTablePage } from '@/components/DataTablePage';
 import { StatusBadge } from '@/components/StatusBadge';
@@ -45,43 +45,30 @@ const STATUS_VARIANT: Record<LessonStatus, 'success' | 'neutral' | 'warning'> = 
   archived: 'warning',
 };
 
-function LessonFormDialog({
-  lesson,
+type LessonRecord =
+  | { mode: 'create'; lesson?: never }
+  | { mode: 'view' | 'edit'; lesson: Lesson };
+
+function LessonRecordDialog({
+  record,
   onClose,
   onSaved,
 }: {
-  lesson: Lesson | 'new' | null;
+  record: LessonRecord;
   onClose: () => void;
   onSaved: () => void;
 }) {
-  const isNew = lesson === 'new';
-  const existing = isNew ? null : lesson;
-  const [title, setTitle] = useState('');
-  const [concept, setConcept] = useState('');
-  const [objectives, setObjectives] = useState<string[]>([]);
-  const [theoryContent, setTheoryContent] = useState('');
-  const [questions, setQuestions] = useState<string[]>([]);
-  const [estimatedMinutes, setEstimatedMinutes] = useState(30);
+  const { mode, lesson } = record;
+  const readOnly = mode === 'view';
+  const [title, setTitle] = useState(lesson?.title ?? '');
+  const [concept, setConcept] = useState(
+    lesson ? (typeof lesson.concept === 'string' ? lesson.concept : lesson.concept._id) : '',
+  );
+  const [objectives, setObjectives] = useState<string[]>(lesson?.objectives ?? []);
+  const [theoryContent, setTheoryContent] = useState(lesson?.theoryContent ?? '');
+  const [questions, setQuestions] = useState<string[]>(lesson?.questions ?? []);
+  const [estimatedMinutes, setEstimatedMinutes] = useState(lesson?.estimatedMinutes ?? 30);
   const [saving, setSaving] = useState(false);
-
-  useEffect(() => {
-    if (!lesson) return;
-    if (lesson === 'new') {
-      setTitle('');
-      setConcept('');
-      setObjectives([]);
-      setTheoryContent('');
-      setQuestions([]);
-      setEstimatedMinutes(30);
-      return;
-    }
-    setTitle(lesson.title);
-    setConcept(typeof lesson.concept === 'string' ? lesson.concept : lesson.concept._id);
-    setObjectives(lesson.objectives);
-    setTheoryContent(lesson.theoryContent ?? '');
-    setQuestions(lesson.questions);
-    setEstimatedMinutes(lesson.estimatedMinutes);
-  }, [lesson]);
 
   const submit = async () => {
     if (!title.trim() || !concept) {
@@ -98,9 +85,9 @@ function LessonFormDialog({
         questions,
         estimatedMinutes,
       };
-      if (isNew) await createLesson(payload);
-      else if (existing) await updateLesson(existing._id, payload);
-      toast.success(isNew ? 'Đã tạo bài học' : 'Đã cập nhật bài học');
+      if (mode === 'create') await createLesson(payload);
+      else if (lesson) await updateLesson(lesson._id, payload);
+      toast.success(mode === 'create' ? 'Đã tạo bài học' : 'Đã cập nhật bài học');
       onSaved();
       onClose();
     } catch (err) {
@@ -111,88 +98,103 @@ function LessonFormDialog({
   };
 
   return (
-    <Dialog open={!!lesson} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent expandable size="lg" className="tw-scope flex max-h-[85vh] flex-col">
-        <DialogHeader>
-          <FormDialogTitle icon={isNew ? Plus : Pencil}>
-            {isNew ? 'Thêm bài học' : 'Chỉnh sửa bài học'}
-          </FormDialogTitle>
-        </DialogHeader>
-        <DialogBody>
-          <div className="flex flex-col gap-3">
-            <FormField label="Tên bài học" required>
-              <Input
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                placeholder="Ví dụ: Biến và kiểu dữ liệu"
-              />
-            </FormField>
-            <FormField label="Môn học / kiến thức" required>
-              <ConceptSelect value={concept} onChange={setConcept} />
-            </FormField>
-            <FormField label="Thời lượng ước tính (phút)">
-              <Input
-                type="number"
-                min={5}
-                max={480}
-                value={estimatedMinutes}
-                onChange={(e) => setEstimatedMinutes(Number(e.target.value))}
-                className="w-28"
-              />
-            </FormField>
-            <ObjectivesEditor value={objectives} onChange={setObjectives} />
-            <TheoryBlockEditor value={theoryContent} onChange={setTheoryContent} />
-            <QuestionPicker concept={concept} selected={questions} onChange={setQuestions} />
-          </div>
-        </DialogBody>
-        <FormDialogFooter
-          onCancel={onClose}
-          submitLabel={isNew ? 'Thêm mới' : 'Lưu lại'}
-          onSubmit={submit}
-          submitting={saving}
-        />
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function ViewLessonDialog({ lesson, onClose }: { lesson: Lesson | null; onClose: () => void }) {
-  return (
-    <Dialog open={!!lesson} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent size="lg" className="tw-scope flex max-h-[85vh] flex-col">
-        <DialogHeader>
-          <FormDialogTitle icon={Eye}>Chi tiết bài học</FormDialogTitle>
-        </DialogHeader>
-        {lesson && (
-          <DialogBody>
-            <div className="flex flex-col gap-3 text-sm">
-              <DetailRow label="Tên bài học">{lesson.title}</DetailRow>
-              <DetailRow label="Môn học">{conceptName(lesson.concept)}</DetailRow>
-              <div className="flex items-center gap-2">
-                <StatusBadge variant={STATUS_VARIANT[lesson.status]}>
-                  {STATUS_LABEL[lesson.status]}
-                </StatusBadge>
-                {lesson.source === 'ai' && <SourceBadge source="ai" />}
-              </div>
-              {lesson.objectives.length > 0 && (
-                <div>
-                  <p className="mb-0.5 text-xs font-semibold uppercase text-muted-foreground">
-                    Sau bài này bạn có thể
-                  </p>
-                  <ul className="flex flex-col gap-0.5">
-                    {lesson.objectives.map((o, i) => (
-                      <li key={i}>• {o}</li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-              {lesson.theoryContent && <TheoryBlockViewer raw={lesson.theoryContent} />}
-              <DetailRow label="Số câu hỏi">{lesson.questions.length}</DetailRow>
-            </div>
-          </DialogBody>
+    <RecordFormDialog
+      entityName="bài học"
+      mode={mode}
+      size="lg"
+      expandable
+      onClose={onClose}
+      onSubmit={submit}
+      submitting={saving}
+      disabled={!title.trim() || !concept}
+    >
+      <FormField label="Tên bài học" required={!readOnly}>
+        {readOnly ? (
+          <DetailFieldValue>{title}</DetailFieldValue>
+        ) : (
+          <Input
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder="Nhập tên bài học"
+          />
         )}
-      </DialogContent>
-    </Dialog>
+      </FormField>
+
+      <FormField label="Môn học / kiến thức" required={!readOnly}>
+        {readOnly ? (
+          <DetailFieldValue>{lesson ? conceptName(lesson.concept) : ''}</DetailFieldValue>
+        ) : (
+          <ConceptSelect value={concept} onChange={setConcept} placeholder="Chọn môn học / kiến thức" />
+        )}
+      </FormField>
+
+      <FormField label="Thời lượng ước tính (phút)">
+        {readOnly ? (
+          <DetailFieldValue>{estimatedMinutes}</DetailFieldValue>
+        ) : (
+          <Input
+            type="number"
+            min={5}
+            max={480}
+            value={estimatedMinutes}
+            onChange={(e) => setEstimatedMinutes(Number(e.target.value))}
+            placeholder="Nhập thời lượng ước tính"
+            className="w-28"
+          />
+        )}
+      </FormField>
+
+      <FormField label="Trạng thái">
+        <DetailFieldValue>
+          {lesson ? (
+            <span className="inline-flex items-center gap-2">
+              <StatusBadge variant={STATUS_VARIANT[lesson.status]}>
+                {STATUS_LABEL[lesson.status]}
+              </StatusBadge>
+              {lesson.source === 'ai' && <SourceBadge source="ai" />}
+            </span>
+          ) : (
+            ''
+          )}
+        </DetailFieldValue>
+      </FormField>
+
+      <FormField label="Sau bài này bạn có thể">
+        {readOnly ? (
+          <DetailFieldValue emptyLabel="Chưa có mục tiêu">
+            {objectives.length > 0 ? (
+              <ul className="flex flex-col gap-1">
+                {objectives.map((o, i) => (
+                  <li key={i}>• {o}</li>
+                ))}
+              </ul>
+            ) : null}
+          </DetailFieldValue>
+        ) : (
+          <ObjectivesEditor value={objectives} onChange={setObjectives} />
+        )}
+      </FormField>
+
+      <FormField label="Nội dung lý thuyết">
+        {readOnly ? (
+          <DetailFieldValue emptyLabel="Chưa có nội dung lý thuyết">
+            {theoryContent ? <TheoryBlockViewer raw={theoryContent} /> : null}
+          </DetailFieldValue>
+        ) : (
+          <TheoryBlockEditor value={theoryContent} onChange={setTheoryContent} />
+        )}
+      </FormField>
+
+      <FormField label={`Câu hỏi luyện tập (${questions.length})`}>
+        {readOnly ? (
+          <DetailFieldValue>
+            {questions.length > 0 ? `${questions.length} câu hỏi` : 'Chưa có câu hỏi'}
+          </DetailFieldValue>
+        ) : (
+          <QuestionPicker concept={concept} selected={questions} onChange={setQuestions} />
+        )}
+      </FormField>
+    </RecordFormDialog>
   );
 }
 
@@ -201,8 +203,7 @@ export default function LessonAdmin() {
   const logout = useAuthStore((s) => s.logout);
   const user = useAuthStore((s) => s.user);
   const [tableKey, setTableKey] = useState(0);
-  const [editing, setEditing] = useState<Lesson | 'new' | null>(null);
-  const [viewing, setViewing] = useState<Lesson | null>(null);
+  const [record, setRecord] = useState<LessonRecord | null>(null);
   const [deleting, setDeleting] = useState<Lesson | null>(null);
 
   const reload = () => setTableKey((k) => k + 1);
@@ -252,7 +253,7 @@ export default function LessonAdmin() {
     >
       <div className="mb-4 flex items-center justify-between">
         <h1 className="text-xl font-bold text-foreground">Thư viện bài học</h1>
-        <AddButton onClick={() => setEditing('new')}>Thêm bài học</AddButton>
+        <AddButton onClick={() => setRecord({ mode: 'create' })}>Thêm bài học</AddButton>
       </div>
       <DataTablePage<Lesson>
         key={tableKey}
@@ -260,13 +261,19 @@ export default function LessonAdmin() {
         getRowId={(r) => r._id}
         searchPlaceholder="Tìm theo tên bài học…"
         emptyLabel="Chưa có bài học nào"
-        fetcher={async ({ page, pageSize }) => {
-          const res = await listLessons({ page, limit: pageSize });
-          return { data: res.data, total: res.meta?.total ?? res.data.length };
+        fetcher={async ({ page, pageSize, search }) => {
+          // shortcut: BE lesson list has no text-search param yet — fetch one page (cap 100) and
+          // filter/paginate client-side; upgrade to a server `q` param if the bank grows past that.
+          const res = await listLessons({ page: 1, limit: 100 });
+          const filtered = search
+            ? res.data.filter((l) => l.title.toLowerCase().includes(search.toLowerCase()))
+            : res.data;
+          const start = (page - 1) * pageSize;
+          return { data: filtered.slice(start, start + pageSize), total: filtered.length };
         }}
         rowActions={[
-          { key: 'view', label: 'Xem chi tiết', icon: <Eye />, onSelect: (row) => setViewing(row) },
-          { key: 'edit', label: 'Chỉnh sửa', icon: <Pencil />, onSelect: (row) => setEditing(row) },
+          { key: 'view', label: 'Xem chi tiết', icon: <Eye />, onSelect: (row) => setRecord({ mode: 'view', lesson: row }) },
+          { key: 'edit', label: 'Chỉnh sửa', icon: <Pencil />, onSelect: (row) => setRecord({ mode: 'edit', lesson: row }) },
           {
             key: 'publish',
             label: 'Xuất bản',
@@ -299,8 +306,14 @@ export default function LessonAdmin() {
         ]}
       />
 
-      <LessonFormDialog lesson={editing} onClose={() => setEditing(null)} onSaved={reload} />
-      <ViewLessonDialog lesson={viewing} onClose={() => setViewing(null)} />
+      {record && (
+        <LessonRecordDialog
+          key={`${record.mode}:${record.lesson?._id ?? ''}`}
+          record={record}
+          onClose={() => setRecord(null)}
+          onSaved={reload}
+        />
+      )}
       <ConfirmDialog
         open={!!deleting}
         onOpenChange={(v) => !v && setDeleting(null)}

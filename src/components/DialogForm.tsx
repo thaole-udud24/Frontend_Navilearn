@@ -89,6 +89,33 @@ export function FormField({
   );
 }
 
+/** Read-only field value box matching Tài liệu nguồn's RecordFormDialog view layout. */
+export function DetailFieldValue({
+  children,
+  emptyLabel,
+  className,
+}: {
+  children?: ReactNode;
+  emptyLabel?: string;
+  className?: string;
+}) {
+  const isEmpty =
+    children === undefined ||
+    children === null ||
+    children === '' ||
+    (typeof children === 'number' && Number.isNaN(children));
+  return (
+    <span
+      className={cn(
+        'min-h-9 whitespace-pre-wrap rounded-control border border-border bg-muted/40 px-3 py-2 text-sm font-normal text-foreground [overflow-wrap:anywhere]',
+        className,
+      )}
+    >
+      {isEmpty ? <EmptyValue label={emptyLabel} /> : children}
+    </span>
+  );
+}
+
 /** One label/value row inside a Chi tiết (view) dialog — consistent spacing/typography everywhere.
  * Auto-detects an empty value (null/undefined/''/NaN) and shows EmptyValue's "Chưa có" placeholder
  * instead of a caller having to remember `|| '—'` at every call site — never treats `0`/`false` as

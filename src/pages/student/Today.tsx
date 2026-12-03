@@ -20,8 +20,14 @@ import { SessionQuizDialog } from './components/SessionQuizDialog';
 import { STATUS_STYLE } from './components/RoadmapTree';
 import type { ApiError } from '@/services/apiError';
 
-// ISO date (YYYY-MM-DD) in the server's day convention (UTC midnight — see planning.service.dayRange).
-const toDateParam = (d: Date) => d.toISOString().slice(0, 10);
+// Format YYYY-MM-DD in the user's local calendar day so it matches the displayed heading
+// (never use toISOString(), which shifts back 1 day between 00:00 and 06:59 in UTC+7).
+const toDateParam = (d: Date) => {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+};
 
 /** B8 "Hôm nay": a focused checklist of today's tasks, derived from the active plan(s)' sessions —
  * same execution actions as "Lộ trình & kế hoạch", just grouped by calendar day instead of by plan. */
@@ -70,7 +76,8 @@ export default function TodayPage() {
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold text-foreground">
-            Hôm nay — {date.toLocaleDateString('vi-VN', { weekday: 'long', day: '2-digit', month: '2-digit' })}
+            {dayOffset === 0 ? 'Hôm nay' : dayOffset === 1 ? 'Ngày mai' : dayOffset === -1 ? 'Hôm qua' : 'Lịch học'} —{' '}
+            {date.toLocaleDateString('vi-VN', { weekday: 'long', day: '2-digit', month: '2-digit' })}
           </h1>
           <p className="mt-0.5 text-sm text-muted-foreground">
             Hoàn thành các phiên học trong ngày để giữ vững chuỗi học tập.
