@@ -59,9 +59,9 @@ it('keeps the same record fields and standardized actions in every mode', async 
     );
     expect(orderedLabels).toEqual(labels);
     expect(
-      screen.getByText(
+      screen.getByRole('heading', { name:
         `${mode === 'view' ? 'Xem chi tiết' : mode === 'create' ? 'Thêm mới' : 'Chỉnh sửa'} Quy tắc nghiệp vụ`,
-      ),
+      }),
     ).toBeTruthy();
     expect(screen.getAllByRole('button', { name: mode === 'view' ? 'Đóng' : 'Hủy' }).length).toBeGreaterThan(
       0,

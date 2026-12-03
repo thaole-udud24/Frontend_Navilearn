@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 
-import { EntityDialog, type EntityDialogMode } from '@/components/EntityDialog';
+import { RecordFormDialog, type RecordDialogMode } from '@/components/RecordFormDialog';
 import { FormField } from '@/components/DialogForm';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -46,7 +46,7 @@ function RuleFields({
   reason,
   setReason,
 }: {
-  mode: EntityDialogMode;
+  mode: RecordDialogMode;
   form: RuleForm;
   setForm: (value: RuleForm) => void;
   reason: string;
@@ -159,7 +159,7 @@ export function BusinessRuleDialog({
   onClose,
   onSaved,
 }: {
-  mode: EntityDialogMode;
+  mode: RecordDialogMode;
   rule: BusinessRule | null;
   onClose: () => void;
   onSaved: () => void;
@@ -237,9 +237,10 @@ export function BusinessRuleDialog({
     }
   };
 
+  if (!open) return null;
+
   return (
-    <EntityDialog
-      open={open}
+    <RecordFormDialog
       onClose={onClose}
       mode={mode}
       entityName="Quy tắc nghiệp vụ"
@@ -247,6 +248,6 @@ export function BusinessRuleDialog({
       submitting={submitting}
     >
       <RuleFields mode={mode} form={form} setForm={setForm} reason={reason} setReason={setReason} />
-    </EntityDialog>
+    </RecordFormDialog>
   );
 }

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Copy } from 'lucide-react';
 import { toast } from 'sonner';
 
-import { Dialog, DialogContent, DialogHeader } from '@/components/ui/dialog';
+import { Dialog, DialogBody, DialogContent, DialogHeader } from '@/components/ui/dialog';
 import { ConceptSelect } from '@/components/ConceptSelect';
 import { FormDialogFooter, FormDialogTitle, FormField } from '@/components/DialogForm';
 import { toApiError } from '@/services/apiError';
@@ -47,12 +47,14 @@ function CopyForm({
       <DialogHeader>
         <FormDialogTitle icon={Copy}>Sao chép cấu trúc mẫu</FormDialogTitle>
       </DialogHeader>
-      <p className="text-sm text-muted-foreground">
-        Sao chép cấu trúc đang sử dụng của <strong>{concept.name}</strong> sang một môn dùng chung chưa có cấu trúc mẫu.
-      </p>
-      <FormField label="Môn đích" required>
-        <ConceptSelect value={targetId} onChange={setTargetId} parentConcept={null} placeholder="Chọn môn dùng chung" />
-      </FormField>
+      <DialogBody className="space-y-3">
+        <p className="break-words text-sm text-muted-foreground">
+          Sao chép cấu trúc đang sử dụng của <strong>{concept.name}</strong> sang một môn dùng chung chưa có cấu trúc mẫu.
+        </p>
+        <FormField label="Môn đích" required>
+          <ConceptSelect value={targetId} onChange={setTargetId} parentConcept={null} placeholder="Chọn môn dùng chung" />
+        </FormField>
+      </DialogBody>
       <FormDialogFooter
         onCancel={onCancel}
         submitLabel="Sao chép"
@@ -68,7 +70,7 @@ function CopyForm({
 export function CopyStructureDialog({ concept, onOpenChange, onCopied }: CopyStructureDialogProps) {
   return (
     <Dialog open={!!concept} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg">
+      <DialogContent size="md" expandable={false} className="tw-scope flex max-h-[calc(100dvh-2rem)] min-w-0 flex-col">
         {concept && <CopyForm concept={concept} onCopied={onCopied} onCancel={() => onOpenChange(false)} />}
       </DialogContent>
     </Dialog>

@@ -28,7 +28,7 @@ import { PATHS } from '@/routes/paths';
 import { studentMenu } from '@/config/menu.student';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { EntityDialog } from '@/components/EntityDialog';
+import { RecordFormDialog } from '@/components/RecordFormDialog';
 import { FormField } from '@/components/DialogForm';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
@@ -382,7 +382,7 @@ export default function MasteryPage() {
         />
       </div>
 
-      <EntityDialog open={!!goalTarget} onClose={() => setGoalTarget(null)} mode="edit" entityName="Mục tiêu thành thạo" size="sm" onSubmit={submitGoal}>
+      {goalTarget && <RecordFormDialog onClose={() => setGoalTarget(null)} mode="edit" entityName="Mục tiêu thành thạo" size="sm" onSubmit={submitGoal}>
         <div className="grid gap-4">
           <FormField label="Kiến thức">
             <Input value={goalTarget ? conceptName(goalTarget.concept) : ''} disabled />
@@ -398,9 +398,9 @@ export default function MasteryPage() {
             />
           </FormField>
         </div>
-      </EntityDialog>
+      </RecordFormDialog>}
 
-      <EntityDialog open={!!trendTarget} onClose={() => setTrendTarget(null)} mode="view" entityName="Xu hướng thành thạo">
+      {trendTarget && <RecordFormDialog onClose={() => setTrendTarget(null)} mode="view" entityName="Xu hướng thành thạo">
         <div className="mb-4 grid gap-4">
           <FormField label="Kiến thức">
             <Input value={trendTarget ? conceptName(trendTarget.concept) : ''} disabled />
@@ -427,7 +427,7 @@ export default function MasteryPage() {
           ) : (
             <p className="text-sm text-muted-foreground">Chưa có đủ dữ liệu lịch sử để vẽ xu hướng.</p>
           )}
-      </EntityDialog>
+      </RecordFormDialog>}
     </AppShell>
   );
 }

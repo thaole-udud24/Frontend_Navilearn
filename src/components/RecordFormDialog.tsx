@@ -1,0 +1,86 @@
+import { Eye, Loader2, Pencil, Plus } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { FormDialogTitle } from '@/components/DialogForm';
+import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  type DialogSize,
+} from '@/components/ui/dialog';
+
+export type RecordDialogMode = 'view' | 'create' | 'edit';
+
+const modeLabels = {
+  view: { title: 'Xem chi tiết', action: 'Đóng', icon: Eye },
+  create: { title: 'Thêm mới', action: 'Thêm mới', icon: Plus },
+  edit: { title: 'Chỉnh sửa', action: 'Lưu lại', icon: Pencil },
+} as const;
+
+interface RecordFormDialogProps {
+  entityName: string;
+  mode: RecordDialogMode;
+  onClose: () => void;
+  onSubmit?: () => void;
+  submitting?: boolean;
+  disabled?: boolean;
+  size?: DialogSize;
+  description?: string;
+  children: ReactNode;
+}
+
+export function RecordFormDialog({
+  entityName, mode, onClose, onSubmit, submitting = false, disabled = false, size = 'md', description, children,
+}: RecordFormDialogProps) {
+  const labels = modeLabels[mode];
+  const view = mode === 'view';
+  const canSubmit = !view && !disabled && !submitting && Boolean(onSubmit);
+
+  return (
+    <Dialog open onOpenChange={(open) => { if (!open && !submitting) onClose(); }}>
+      <DialogContent
+        size={size}
+        expandable={false}
+        showClose={false}
+        className="tw-scope flex max-h-[calc(100dvh-2rem)] min-w-0 flex-col"
+        onEscapeKeyDown={(event) => { if (submitting) event.preventDefault(); }}
+        onInteractOutside={(event) => { if (submitting) event.preventDefault(); }}
+      >
+        <DialogHeader className="pr-0 text-left">
+          <FormDialogTitle icon={labels.icon}>
+            <span className="min-w-0 break-words leading-snug">{labels.title} {entityName}</span>
+          </FormDialogTitle>
+          <DialogDescription className={description ? undefined : 'sr-only'}>
+            {description ?? `${labels.title} ${entityName}`}
+          </DialogDescription>
+        </DialogHeader>
+        <form
+          noValidate
+          className="flex min-h-0 flex-col gap-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (canSubmit) onSubmit?.();
+          }}
+        >
+          <DialogBody className="space-y-4 overflow-x-hidden pb-1">{children}</DialogBody>
+          <DialogFooter className="gap-2 sm:space-x-0">
+            {view ? (
+              <Button type="button" onClick={onClose}>{labels.action}</Button>
+            ) : (
+              <>
+                <Button type="button" variant="outline" disabled={submitting} onClick={onClose}>Hủy</Button>
+                <Button type="submit" disabled={!canSubmit}>
+                  {submitting && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+                  {labels.action}
+                </Button>
+              </>
+            )}
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}

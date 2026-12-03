@@ -12,7 +12,7 @@ import { adminMenu } from '@/config/menu.admin';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogHeader } from '@/components/ui/dialog';
-import { EntityDialog } from '@/components/EntityDialog';
+import { RecordFormDialog } from '@/components/RecordFormDialog';
 import { FormDialogFooter, FormDialogTitle, FormField } from '@/components/DialogForm';
 import { BusinessRuleDialog } from './components/BusinessRuleDialog';
 import { CATEGORY_LABEL, formatRuleValue } from './components/businessRuleDialogConfig';
@@ -118,8 +118,10 @@ function HistoryDialog({ rule, onClose }: { rule: BusinessRule | null; onClose: 
     };
   }, [ruleId]);
 
+  if (!rule) return null;
+
   return (
-    <EntityDialog open={!!rule} onClose={onClose} mode="view" entityName="Lịch sử quy tắc nghiệp vụ">
+    <RecordFormDialog onClose={onClose} mode="view" entityName="Lịch sử quy tắc nghiệp vụ">
         <p className="text-sm text-muted-foreground">{rule?.ruleCode}</p>
         <div className="max-h-[380px] overflow-y-auto py-2">
           {loading ? (
@@ -159,7 +161,7 @@ function HistoryDialog({ rule, onClose }: { rule: BusinessRule | null; onClose: 
             </div>
           )}
         </div>
-    </EntityDialog>
+    </RecordFormDialog>
   );
 }
 

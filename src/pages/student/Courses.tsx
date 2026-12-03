@@ -14,6 +14,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
+  Eye,
   Flag,
   GraduationCap,
   History,
@@ -48,6 +49,8 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { FormField } from '@/components/DialogForm';
+import { RecordFormDialog } from '@/components/RecordFormDialog';
 import { ConceptSelect } from '@/components/ConceptSelect';
 import { DataTablePage } from '@/components/DataTablePage';
 import type { RowAction } from '@/components/DataTablePage/types';
@@ -67,6 +70,7 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { getOpenDraft, listGoals, listPlans } from '@/services/planning';
 import { planningKeys } from '@/services/planning/queryKeys';
 import { exportMasteryReport } from '@/services/mastery';
+import { getConcept, knowledgeKeys } from '@/services/knowledge';
 import {
   addStudentSubject,
   deleteStudentSubjectPermanently,
@@ -147,6 +151,7 @@ function CourseCard({
   motifIndex = 0,
   onCta,
   onViewRoadmap,
+  onView,
   onRemove,
   onArchive,
   onEdit,
@@ -161,6 +166,7 @@ function CourseCard({
   motifIndex?: number;
   onCta: () => void;
   onViewRoadmap: () => void;
+  onView: () => void;
   onRemove: () => void;
   onArchive: () => void;
   onEdit: () => void;
@@ -216,9 +222,12 @@ function CourseCard({
               </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent className="tw-scope w-48" align="end">
-              <DropdownMenuItem onSelect={onEdit}>
-                <Pencil className="h-4 w-4" /> Đổi tên / mô tả
+              <DropdownMenuItem onSelect={onView}>
+                <Eye className="h-4 w-4" /> Xem chi tiết
               </DropdownMenuItem>
+              {data.isCustom && <DropdownMenuItem onSelect={onEdit}>
+                <Pencil className="h-4 w-4" /> Chỉnh sửa
+              </DropdownMenuItem>}
               <DropdownMenuItem disabled={!canMoveUp} onSelect={onMoveUp}>
                 <ArrowUp className="h-4 w-4" /> Chuyển lên
               </DropdownMenuItem>
@@ -305,239 +314,129 @@ function CourseCard({
   );
 }
 
-// ST-01: "+ Thêm môn ▾ › Chọn từ danh mục chung" — pick an existing shared top-level Concept.
-function CatalogSubjectDialog({
-  open,
-  onOpenChange,
-  excludeIds,
-  onAdded,
-}: {
-  open: boolean;
-  onOpenChange: (v: boolean) => void;
-  excludeIds: string[];
-  onAdded: () => void;
-}) {
-  const [concept, setConcept] = useState('');
-
-  const mutation = useMutation({
-    mutationFn: () => addStudentSubject({ concept }),
-    onSuccess: () => {
-      toast.success('Đã thêm môn học');
-      setConcept('');
-      onOpenChange(false);
-      onAdded();
-    },
-    onError: () => toast.error('Thêm môn học thất bại — có thể bạn đã thêm môn này rồi'),
-  });
-
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent size="sm" className="tw-scope">
-        <DialogHeader>
-          <DialogTitle>Chọn từ danh mục chung</DialogTitle>
-        </DialogHeader>
-        <ConceptSelect
-          value={concept}
-          onChange={setConcept}
-          parentConcept={null}
-          placeholder="Chọn môn học"
-        />
-        {excludeIds.length > 0 && (
-          <p className="text-xs text-muted-foreground">Môn đã có trong danh sách sẽ không hiện lại ở đây.</p>
-        )}
-        <DialogFooter>
-          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-            Hủy
-          </Button>
-          <Button type="button" disabled={!concept || mutation.isPending} onClick={() => mutation.mutate()}>
-            Thêm môn
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-const CUSTOM_COLORS: { value: string; className: string }[] = [
-  { value: 'blue', className: 'bg-primary' },
-  { value: 'mint', className: 'bg-mint-foreground' },
-  { value: 'amber', className: 'bg-amber-foreground' },
-  { value: 'blush', className: 'bg-blush-foreground' },
-  { value: 'teal', className: 'bg-teal-foreground' },
-  { value: 'lavender', className: 'bg-lavender-foreground' },
+const CUSTOM_COLORS = [
+  { value: 'blue', label: 'Xanh dương', className: 'bg-primary' },
+  { value: 'mint', label: 'Xanh bạc hà', className: 'bg-mint-foreground' },
+  { value: 'amber', label: 'Vàng', className: 'bg-amber-foreground' },
+  { value: 'blush', label: 'Hồng', className: 'bg-blush-foreground' },
+  { value: 'teal', label: 'Xanh ngọc', className: 'bg-teal-foreground' },
+  { value: 'lavender', label: 'Tím', className: 'bg-lavender-foreground' },
 ];
 
-// ST-01: "+ Thêm môn ▾ › Tạo môn của riêng tôi" — a personal label, no shared Concept behind it,
-// so it carries no lộ trình/Mastery (see CourseCard's `isCustom` branch).
-function CustomSubjectDialog({
-  open,
-  onOpenChange,
-  onAdded,
-}: {
-  open: boolean;
-  onOpenChange: (v: boolean) => void;
-  onAdded: () => void;
-}) {
-  const [title, setTitle] = useState('');
-  const [description, setDescription] = useState('');
-  const [color, setColor] = useState(CUSTOM_COLORS[0].value);
+type PersonalSubjectRecord =
+  | { mode: 'create'; source: 'catalog' | 'custom'; subject?: never }
+  | { mode: 'view' | 'edit'; source?: never; subject: StudentSubject };
 
-  const reset = () => {
-    setTitle('');
-    setDescription('');
-    setColor(CUSTOM_COLORS[0].value);
-  };
-
-  const mutation = useMutation({
-    mutationFn: () =>
-      addStudentSubject({
-        customTitle: title.trim(),
-        customDescription: description.trim(),
-        customColor: color,
-      }),
-    onSuccess: () => {
-      toast.success('Đã tạo môn học của bạn');
-      reset();
-      onOpenChange(false);
-      onAdded();
-    },
-    onError: () => toast.error('Tạo môn học thất bại — có thể bạn đã có môn cùng tên'),
-  });
-
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent size="sm" className="tw-scope">
-        <DialogHeader>
-          <DialogTitle>Tạo môn của riêng tôi</DialogTitle>
-        </DialogHeader>
-        <div className="flex flex-col gap-3">
-          <label className="flex flex-col gap-1 text-sm">
-            <span className="font-medium text-foreground">Tên môn *</span>
-            <input
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="VD: Tự học Photoshop"
-              className="h-10 rounded-control border border-input bg-card px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            />
-          </label>
-          <label className="flex flex-col gap-1 text-sm">
-            <span className="font-medium text-foreground">Mô tả</span>
-            <textarea
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              rows={2}
-              placeholder="Mô tả ngắn (không bắt buộc)"
-              className="rounded-control border border-input bg-card px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            />
-          </label>
-          <div className="flex flex-col gap-1 text-sm">
-            <span className="font-medium text-foreground">Màu</span>
-            <div className="flex gap-2">
-              {CUSTOM_COLORS.map((c) => (
-                <button
-                  key={c.value}
-                  type="button"
-                  aria-label={`Màu ${c.value}`}
-                  onClick={() => setColor(c.value)}
-                  className={cn(
-                    'h-7 w-7 rounded-full ring-offset-2 ring-offset-card transition-shadow',
-                    c.className,
-                    color === c.value && 'ring-2 ring-primary',
-                  )}
-                />
-              ))}
-            </div>
-          </div>
-        </div>
-        <DialogFooter>
-          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-            Hủy
-          </Button>
-          <Button
-            type="button"
-            disabled={!title.trim() || mutation.isPending}
-            onClick={() => mutation.mutate()}
-          >
-            Tạo
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-// Rename/redescribe a self-made subject's custom* label (concept-backed subjects keep the shared
-// Concept's name, so this only changes anything for `isCustom` subjects — see `name` in `cards`).
-function EditSubjectDialog({
-  open,
-  onOpenChange,
-  subject,
-  onSaved,
-}: {
-  open: boolean;
-  onOpenChange: (v: boolean) => void;
-  subject: StudentSubject | null;
+function PersonalSubjectDialog({ record, enrolledConceptIds, onClose, onSaved }: {
+  record: PersonalSubjectRecord;
+  enrolledConceptIds: string[];
+  onClose: () => void;
   onSaved: () => void;
 }) {
-  const [title, setTitle] = useState('');
-  const [description, setDescription] = useState('');
-
-  useEffect(() => {
-    if (subject) {
-      setTitle(subject.customTitle ?? '');
-      setDescription(subject.customDescription ?? '');
-    }
-  }, [subject]);
-
+  const { mode, subject } = record;
+  const sharedConcept = subject && conceptOf(subject);
+  const readOnly = mode === 'view';
+  const pickCatalog = mode === 'create' && record.source === 'catalog';
+  const [catalogId, setCatalogId] = useState('');
+  const [title, setTitle] = useState(sharedConcept?.name ?? subject?.customTitle ?? '');
+  const [description, setDescription] = useState(sharedConcept?.description ?? subject?.customDescription ?? '');
+  const [color, setColor] = useState(subject?.customColor ?? (mode === 'create' ? CUSTOM_COLORS[0].value : ''));
+  const savedColor = CUSTOM_COLORS.find((option) => option.value === color);
+  const alreadyAdded = enrolledConceptIds.includes(catalogId);
+  const catalogConcept = useQuery({
+    queryKey: knowledgeKeys.detail(catalogId),
+    queryFn: () => getConcept(catalogId),
+    enabled: pickCatalog && Boolean(catalogId),
+  });
   const mutation = useMutation({
-    mutationFn: () =>
-      updateStudentSubject(subject!._id, {
-        customTitle: title.trim(),
-        customDescription: description.trim(),
-      }),
+    mutationFn: () => {
+      const fields = { customTitle: title.trim(), customDescription: description.trim() };
+      if (pickCatalog) return addStudentSubject({ concept: catalogId });
+      if (mode === 'create') return addStudentSubject({ ...fields, customColor: color });
+      if (mode === 'edit' && !subject.concept) {
+        return updateStudentSubject(subject._id, {
+          ...fields,
+          ...(color !== (subject.customColor ?? '') ? { customColor: color } : {}),
+        });
+      }
+      throw new Error('Không thể chỉnh sửa môn học này');
+    },
     onSuccess: () => {
-      toast.success('Đã lưu thay đổi');
-      onOpenChange(false);
+      toast.success(pickCatalog ? 'Đã thêm môn học' : mode === 'create' ? 'Đã tạo môn học của bạn' : 'Đã lưu thay đổi');
+      onClose();
       onSaved();
     },
-    onError: () => toast.error('Lưu thay đổi thất bại'),
+    onError: () => {
+      if (pickCatalog) toast.error('Thêm môn học thất bại — có thể bạn đã thêm môn này rồi');
+      else if (mode === 'create') toast.error('Tạo môn học thất bại — có thể bạn đã có môn cùng tên');
+      else toast.error('Lưu thay đổi thất bại');
+    },
   });
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent size="sm" className="tw-scope">
-        <DialogHeader>
-          <DialogTitle>Đổi tên / mô tả môn học</DialogTitle>
-        </DialogHeader>
-        <div className="flex flex-col gap-3">
-          <label className="flex flex-col gap-1 text-sm">
-            <span className="font-medium text-foreground">Tên môn *</span>
-            <input
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              className="h-10 rounded-control border border-input bg-card px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            />
-          </label>
-          <label className="flex flex-col gap-1 text-sm">
-            <span className="font-medium text-foreground">Mô tả</span>
-            <textarea
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              rows={2}
-              className="rounded-control border border-input bg-card px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            />
-          </label>
-        </div>
-        <DialogFooter>
-          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-            Hủy
-          </Button>
-          <Button type="button" disabled={!title.trim() || mutation.isPending} onClick={() => mutation.mutate()}>
-            Lưu
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <RecordFormDialog
+      entityName="môn học"
+      size="sm"
+      mode={mode}
+      description={pickCatalog ? 'Chọn môn từ danh mục chung để thêm vào danh sách của bạn.' : undefined}
+      onClose={onClose}
+      onSubmit={() => mutation.mutate()}
+      submitting={mutation.isPending}
+      disabled={pickCatalog ? !catalogId || alreadyAdded : !title.trim()}
+    >
+      <FormField label="Tên môn học" required={!readOnly}>
+        {pickCatalog ? <ConceptSelect
+          value={catalogId}
+          onChange={setCatalogId}
+          parentConcept={null}
+          placeholder="Chọn môn học"
+        /> : <Input
+          value={title}
+          readOnly={readOnly}
+          onChange={(event) => setTitle(event.target.value)}
+          placeholder={readOnly ? '—' : 'VD: Tự học Photoshop'}
+        />}
+      </FormField>
+      {alreadyAdded && <p role="status" className="text-xs text-muted-foreground">Môn này đã có trong danh sách.</p>}
+      <FormField label="Mô tả">
+        <textarea
+          value={pickCatalog ? catalogConcept.data?.description ?? '' : description}
+          readOnly={pickCatalog || readOnly}
+          onChange={(event) => setDescription(event.target.value)}
+          rows={2}
+          placeholder={pickCatalog || readOnly ? '—' : 'Mô tả ngắn (không bắt buộc)'}
+          className="w-full rounded-control border border-input bg-card px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        />
+      </FormField>
+      {pickCatalog || readOnly ? (
+        <FormField label="Màu">
+          <span className="flex min-h-10 items-center gap-2 rounded-control border border-input px-3 font-normal">
+            {!pickCatalog && savedColor && <span aria-hidden="true" className={cn('h-4 w-4 shrink-0 rounded-full', savedColor.className)} />}
+            {pickCatalog ? '—' : savedColor?.label ?? (color || '—')}
+          </span>
+        </FormField>
+      ) : (
+        <fieldset className="min-w-0">
+          <legend className="mb-1.5 text-sm font-medium">Màu</legend>
+          <div className="flex flex-wrap gap-2">
+            {CUSTOM_COLORS.map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                aria-label={'Màu ' + option.label}
+                aria-pressed={color === option.value}
+                onClick={() => setColor(option.value)}
+                className={cn(
+                  'h-8 w-8 rounded-full ring-offset-2 ring-offset-card transition-shadow',
+                  option.className,
+                  color === option.value && 'ring-2 ring-primary',
+                )}
+              />
+            ))}
+          </div>
+        </fieldset>
+      )}
+    </RecordFormDialog>
   );
 }
 
@@ -836,12 +735,10 @@ export default function CoursesPage() {
   const logout = useAuthStore((s) => s.logout);
   const user = useAuthStore((s) => s.user);
   const queryClient = useQueryClient();
-  const [catalogOpen, setCatalogOpen] = useState(false);
-  const [customOpen, setCustomOpen] = useState(false);
+  const [subjectRecord, setSubjectRecord] = useState<PersonalSubjectRecord | null>(null);
   const [trashOpen, setTrashOpen] = useState(false);
   const [archivedOpen, setArchivedOpen] = useState(false);
   const [archiving, setArchiving] = useState<StudentSubject | null>(null);
-  const [editing, setEditing] = useState<StudentSubject | null>(null);
   const [removing, setRemoving] = useState<StudentSubject | null>(null);
   const [deleteConfirm, setDeleteConfirm] = useState('');
   const [search, setSearch] = useState('');
@@ -1120,8 +1017,8 @@ export default function CoursesPage() {
           </Button>
           <AddSubjectMenu
             label="Thêm môn"
-            onPickCatalog={() => setCatalogOpen(true)}
-            onPickCustom={() => setCustomOpen(true)}
+            onPickCatalog={() => setSubjectRecord({ mode: 'create', source: 'catalog' })}
+            onPickCustom={() => setSubjectRecord({ mode: 'create', source: 'custom' })}
           />
         </div>
       </div>
@@ -1168,8 +1065,8 @@ export default function CoursesPage() {
           </p>
           <AddSubjectMenu
             label="Thêm môn đầu tiên"
-            onPickCatalog={() => setCatalogOpen(true)}
-            onPickCustom={() => setCustomOpen(true)}
+            onPickCatalog={() => setSubjectRecord({ mode: 'create', source: 'catalog' })}
+            onPickCustom={() => setSubjectRecord({ mode: 'create', source: 'custom' })}
           />
         </div>
       ) : (
@@ -1316,11 +1213,17 @@ export default function CoursesPage() {
                   onSelect: (c) => pinMutation.mutate({ id: c.subject._id, pinned: !c.subject.pinned }),
                 },
                 {
+                  key: 'view',
+                  label: 'Xem chi tiết',
+                  icon: <Eye className="h-4 w-4" />,
+                  onSelect: (c) => setSubjectRecord({ mode: 'view', subject: c.subject }),
+                },
+                {
                   key: 'edit',
                   label: 'Chỉnh sửa',
                   icon: <Pencil className="h-4 w-4" />,
                   hidden: (c) => !c.isCustom,
-                  onSelect: (c) => setEditing(c.subject),
+                  onSelect: (c) => setSubjectRecord({ mode: 'edit', subject: c.subject }),
                 },
                 {
                   key: 'archive',
@@ -1356,7 +1259,8 @@ export default function CoursesPage() {
                   onViewRoadmap={() => navigate(PATHS.student.goalRoadmap)}
                   onRemove={() => askDelete(c.subject)}
                   onArchive={() => setArchiving(c.subject)}
-                  onEdit={() => setEditing(c.subject)}
+                  onView={() => setSubjectRecord({ mode: 'view', subject: c.subject })}
+                  onEdit={() => setSubjectRecord({ mode: 'edit', subject: c.subject })}
                   onTogglePin={() => pinMutation.mutate({ id: c.subject._id, pinned: !c.subject.pinned })}
                   onMoveUp={() => moveSubject(c.subject, -1)}
                   onMoveDown={() => moveSubject(c.subject, 1)}
@@ -1489,21 +1393,15 @@ export default function CoursesPage() {
         </>
       )}
 
-      <CatalogSubjectDialog
-        open={catalogOpen}
-        onOpenChange={setCatalogOpen}
-        excludeIds={allSubjects
+      {subjectRecord && <PersonalSubjectDialog
+        key={`${subjectRecord.mode}:${subjectRecord.subject?._id ?? subjectRecord.source ?? ''}`}
+        record={subjectRecord}
+        enrolledConceptIds={allSubjects
           .map((s) => toConceptId(s.concept))
           .filter((id): id is string => !!id)}
-        onAdded={invalidate}
-      />
-      <CustomSubjectDialog open={customOpen} onOpenChange={setCustomOpen} onAdded={invalidate} />
-      <EditSubjectDialog
-        open={!!editing}
-        onOpenChange={(v) => !v && setEditing(null)}
-        subject={editing}
+        onClose={() => setSubjectRecord(null)}
         onSaved={invalidate}
-      />
+      />}
       <RecoverSubjectsDialog open={trashOpen} onOpenChange={setTrashOpen} archived={false} onRestored={invalidate} />
       <RecoverSubjectsDialog open={archivedOpen} onOpenChange={setArchivedOpen} archived onRestored={invalidate} />
       <ConfirmDialog

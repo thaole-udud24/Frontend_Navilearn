@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
 import {
   Download,
+  Eye,
   FileClock,
   History,
   KeyRound,
@@ -26,8 +27,7 @@ import { PATHS } from '@/routes/paths';
 import { toApiError } from '@/services/apiError';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { FormDialogFooter, FormDialogTitle, FormField } from '@/components/DialogForm';
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { DataTablePage } from '@/components/DataTablePage';
 import type { FetchParams, RowAction } from '@/components/DataTablePage/types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -35,7 +35,6 @@ import { StatCard } from '@/components/StatCard';
 import { StatusBadge } from '@/components/StatusBadge';
 import { EmptyValue } from '@/components/DetailView';
 import {
-  createUser,
   exportUsers,
   listAuditLogs,
   listLoginLogs,
@@ -44,13 +43,10 @@ import {
   removeUser,
   sendResetLink,
   unlockUser,
-  updateUser,
 } from '@/services/account/account.admin.api';
 import type { AdminUser, AdminUserStatus } from '@/services/account/account.admin.types';
 import type { Role } from '@/constants/enums';
-
-type UserForm = { email: string; fullName: string; role: Role; password: string };
-const EMPTY_FORM: UserForm = { email: '', fullName: '', role: 'student', password: '' };
+import AccountDialog, { type AccountDialogSelection } from './AccountDialog';
 
 function UserStatus({ user }: { user: AdminUser }) {
   if (!user.isActive) return <StatusBadge variant="danger">Đã khóa</StatusBadge>;
@@ -105,9 +101,7 @@ export default function AdminAccountPage() {
   const [tableKey, setTableKey] = useState(0);
   const [items, setItems] = useState<AdminUser[]>([]);
   const [total, setTotal] = useState(0);
-  const [formOpen, setFormOpen] = useState(false);
-  const [editing, setEditing] = useState<AdminUser | null>(null);
-  const [form, setForm] = useState<UserForm>(EMPTY_FORM);
+  const [accountDialog, setAccountDialog] = useState<AccountDialogSelection | null>(null);
   const [logUser, setLogUser] = useState<AdminUser | null>(null);
   const [loginPage, setLoginPage] = useState(1);
   const [auditOpen, setAuditOpen] = useState(false);
@@ -139,39 +133,14 @@ export default function AdminAccountPage() {
   }, [role, status]);
   const refresh = () => setTableKey((k) => k + 1);
 
-  const openCreate = () => {
-    setEditing(null);
-    setForm(EMPTY_FORM);
-    setFormOpen(true);
-  };
-  const openEdit = (item: AdminUser) => {
-    setEditing(item);
-    setForm({ email: item.email, fullName: item.fullName, role: item.role, password: '' });
-    setFormOpen(true);
-  };
-  const saveUser = async () => {
-    if (!form.fullName.trim() || !form.email.trim() || (!editing && !form.password)) {
-      toast.error('Vui lòng nhập đủ thông tin bắt buộc');
-      return;
-    }
-    try {
-      if (editing)
-        await updateUser(editing.id, { email: form.email, fullName: form.fullName, role: form.role });
-      else await createUser(form);
-      toast.success(editing ? 'Đã cập nhật tài khoản' : 'Đã tạo tài khoản');
-      setFormOpen(false);
-      refresh();
-    } catch (error) {
-      toast.error(toApiError(error).message);
-    }
-  };
   const signOut = () => {
     logout();
     navigate(PATHS.login);
   };
 
   const userRowActions: RowAction<AdminUser>[] = [
-    { key: 'edit', label: 'Chỉnh sửa', icon: <Pencil />, onSelect: (r) => openEdit(r) },
+    { key: 'view', label: 'Xem chi tiết', icon: <Eye />, onSelect: (account) => setAccountDialog({ mode: 'view', account }) },
+    { key: 'edit', label: 'Chỉnh sửa', icon: <Pencil />, onSelect: (account) => setAccountDialog({ mode: 'edit', account }) },
     {
       key: 'logins', label: 'Lịch sử đăng nhập', icon: <History />,
       onSelect: (r) => {
@@ -303,7 +272,7 @@ export default function AdminAccountPage() {
               <Download />
               Xuất CSV
             </Button>
-            <Button onClick={openCreate}>
+            <Button onClick={() => setAccountDialog({ mode: 'create' })}>
               <Plus />
               Thêm tài khoản
             </Button>
@@ -382,58 +351,16 @@ export default function AdminAccountPage() {
         </div>
       </div>
 
-      <Dialog open={formOpen} onOpenChange={setFormOpen}>
-        <DialogContent className="flex max-h-[90dvh] flex-col">
-          <DialogHeader>
-            <FormDialogTitle icon={editing ? Pencil : Plus}>
-              {editing ? 'Chỉnh sửa Tài khoản' : 'Thêm mới Tài khoản'}
-            </FormDialogTitle>
-          </DialogHeader>
-          <DialogBody className="space-y-4">
-            <FormField label="Họ tên" required>
-              <Input
-                value={form.fullName}
-                onChange={(e) => setForm({ ...form, fullName: e.target.value })}
-                placeholder="Nguyễn Văn A"
-              />
-            </FormField>
-            <FormField label="Email" required>
-              <Input
-                type="email"
-                value={form.email}
-                onChange={(e) => setForm({ ...form, email: e.target.value })}
-                placeholder="user@example.com"
-              />
-            </FormField>
-            <FormField label="Vai trò" required>
-              <Select value={form.role} onValueChange={(value) => setForm({ ...form, role: value as Role })}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="student">Sinh viên</SelectItem>
-                  <SelectItem value="admin">Quản trị viên</SelectItem>
-                </SelectContent>
-              </Select>
-            </FormField>
-            {!editing && (
-              <FormField label="Mật khẩu ban đầu" required>
-                <Input
-                  type="password"
-                  value={form.password}
-                  onChange={(e) => setForm({ ...form, password: e.target.value })}
-                  placeholder="Tối thiểu 8 ký tự"
-                />
-              </FormField>
-            )}
-          </DialogBody>
-          <FormDialogFooter
-            onCancel={() => setFormOpen(false)}
-            submitLabel={editing ? 'Lưu lại' : 'Thêm mới'}
-            onSubmit={() => void saveUser()}
-          />
-        </DialogContent>
-      </Dialog>
+      {accountDialog && (
+        <AccountDialog
+          selection={accountDialog}
+          onClose={() => setAccountDialog(null)}
+          onSaved={() => {
+            setAccountDialog(null);
+            refresh();
+          }}
+        />
+      )}
 
       <Dialog open={!!lockTarget} onOpenChange={(open) => !open && setLockTarget(null)}>
         <DialogContent>
