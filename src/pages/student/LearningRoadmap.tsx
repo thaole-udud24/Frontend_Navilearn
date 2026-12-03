@@ -549,7 +549,7 @@ function TheoryReaderDialog({
 
   return (
     <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent size="lg" className="tw-scope flex max-h-[85vh] flex-col">
+      <DialogContent expandable size="lg" className="tw-scope flex max-h-[85dvh] flex-col">
         <DialogHeader>
           <DialogTitle>{session.title || 'Nội dung bài học'}</DialogTitle>
         </DialogHeader>

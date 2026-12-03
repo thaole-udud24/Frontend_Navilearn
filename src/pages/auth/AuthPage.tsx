@@ -8,11 +8,13 @@ import {
   useSpring,
   useTransform,
 } from 'framer-motion';
-import { ArrowLeft, GraduationCap, Moon, Sun } from 'lucide-react';
+import { ArrowLeft, GraduationCap } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { cn } from '@/lib/utils';
 import { cardEntrance, popIn, springTransition, textLineReveal } from '@/lib/motion';
+import { useTheme } from '@/utils/theme';
+import { ThemeToggle } from '@/components/ThemeToggle';
 import { APP_FOOTER_TEXT } from '@/constants/app';
 import { ROLES } from '@/constants/enums';
 import { PATHS } from '@/routes/paths';
@@ -28,6 +30,7 @@ import { ForgotPasswordView } from './ForgotPasswordView';
 import { ResetPasswordView } from './ResetPasswordView';
 import { OtpView } from './OtpView';
 import { OtpOverlayPanel } from './OtpOverlayPanel';
+import { MascotTransitionOverlay } from '@/components/mascot/MascotTransitionOverlay';
 
 // AnimatedBackground is particle/canvas-only decoration — lazy-load it and show a plain CSS
 // gradient (rendered unconditionally below, in the same spot) while its chunk is loading so
@@ -73,8 +76,9 @@ export default function AuthPage() {
   const [view, setView] = useState<View>(() =>
     new URLSearchParams(window.location.search).get('mode') === 'register' ? 'register' : 'login',
   );
-  const [dark, setDark] = useState(false);
+  const dark = useTheme() === 'dark';
   const [revealing, setRevealing] = useState(false);
+  const [welcomeName, setWelcomeName] = useState<string | undefined>();
   const [resetEmail, setResetEmail] = useState('');
   const [verifyEmailAddress, setVerifyEmailAddress] = useState('');
   const [resetToken, setResetToken] = useState('');
@@ -82,13 +86,22 @@ export default function AuthPage() {
   const authInProgress = useRef(false);
 
   // An admin-sent reset link looks like /login?resetToken=...: jump straight to the new-password step.
+  // An email-verification CTA link looks like /login?verifyEmail=...: open the OTP step for that email.
   useEffect(() => {
     const token = searchParams.get('resetToken');
-    if (!token) return;
-    setResetToken(token);
-    setResetEmail('');
-    setView('reset');
-    setSearchParams({}, { replace: true });
+    if (token) {
+      setResetToken(token);
+      setResetEmail('');
+      setView('reset');
+      setSearchParams({}, { replace: true });
+      return;
+    }
+    const verifyEmail = searchParams.get('verifyEmail');
+    if (verifyEmail) {
+      setVerifyEmailAddress(verifyEmail);
+      setView('verify');
+      setSearchParams({}, { replace: true });
+    }
   }, [searchParams, setSearchParams]);
 
   useEffect(() => {
@@ -123,6 +136,7 @@ export default function AuthPage() {
 
   async function completeAuth(result: LoginResponse) {
     startSession(result);
+    setWelcomeName(result.user.fullName?.trim().split(/\s+/).pop());
     setRevealing(true);
     redirectTimerRef.current = window.setTimeout(() => {
       navigate(result.user.role === ROLES.ADMIN ? PATHS.admin.root : PATHS.student.root);
@@ -203,9 +217,9 @@ export default function AuthPage() {
         <span>Về trang chủ</span>
       </Link>
 
-      <ThemeToggle dark={dark} onToggle={() => setDark((d) => !d)} />
+      <ThemeToggle className="absolute right-4 top-4 z-20 h-9 w-9 bg-card/85 backdrop-blur" />
 
-      <div className="relative z-10 min-h-screen w-full">
+      <div className="relative z-10 min-h-screen w-full pt-14 md:pt-0">
         <AnimatePresence mode="wait">
           {view === 'login' || view === 'register' ? (
             <motion.div
@@ -316,16 +330,7 @@ export default function AuthPage() {
         </AnimatePresence>
       </div>
 
-      <AnimatePresence>
-        {revealing && (
-          <motion.div
-            initial={{ clipPath: 'circle(0% at 50% 100%)' }}
-            animate={{ clipPath: 'circle(150% at 50% 100%)' }}
-            transition={{ duration: 0.6, ease: 'easeInOut' }}
-            className="fixed inset-0 z-[100] bg-primary"
-          />
-        )}
-      </AnimatePresence>
+      <MascotTransitionOverlay visible={revealing} mode="welcome" name={welcomeName} />
     </div>
   );
 
@@ -338,7 +343,11 @@ export default function AuthPage() {
         onSwitchToRegister={() => setView('register')}
       />
     ) : (
-      <RegisterForm onSubmit={handleRegisterSubmit} onSwitchToLogin={() => setView('login')} />
+      <RegisterForm
+        onSubmit={handleRegisterSubmit}
+        onGoogleSignIn={visibleLayout && !revealing ? handleGoogleSignIn : undefined}
+        onSwitchToLogin={() => setView('login')}
+      />
     );
   }
 
@@ -402,79 +411,6 @@ function Logo() {
   );
 }
 
-function ThemeToggle({ dark, onToggle }: { dark: boolean; onToggle: () => void }) {
-  // Material/iOS-style "theme ripple": a solid circle in the *target* theme's background grows
-  // from the button to cover the screen, the real `dark` class flips while fully hidden behind
-  // it, then the same circle shrinks away again to reveal the page already in its new theme.
-  const [ripple, setRipple] = useState<{ x: number; y: number; toDark: boolean } | null>(null);
-
-  function handleClick(e: React.MouseEvent<HTMLButtonElement>) {
-    const rect = e.currentTarget.getBoundingClientRect();
-    const x = rect.left + rect.width / 2;
-    const y = rect.top + rect.height / 2;
-    setRipple({ x, y, toDark: !dark });
-    window.setTimeout(onToggle, 320);
-    window.setTimeout(() => setRipple(null), 640);
-  }
-
-  const maxRadius = typeof window !== 'undefined' ? Math.hypot(window.innerWidth, window.innerHeight) : 2000;
-
-  return (
-    <>
-      <button
-        type="button"
-        onClick={handleClick}
-        aria-label={dark ? 'Chuyển sang chế độ sáng' : 'Chuyển sang chế độ tối'}
-        className="absolute right-4 top-4 z-20 flex h-9 w-9 items-center justify-center rounded-full bg-card/80 text-foreground shadow-card backdrop-blur transition-colors hover:bg-card"
-      >
-        <AnimatePresence mode="wait" initial={false}>
-          {dark ? (
-            <motion.span
-              key="sun"
-              initial={{ rotate: -90, opacity: 0 }}
-              animate={{ rotate: 0, opacity: 1 }}
-              exit={{ rotate: 90, opacity: 0 }}
-            >
-              <Sun className="h-4 w-4" />
-            </motion.span>
-          ) : (
-            <motion.span
-              key="moon"
-              initial={{ rotate: 90, opacity: 0 }}
-              animate={{ rotate: 0, opacity: 1 }}
-              exit={{ rotate: -90, opacity: 0 }}
-            >
-              <Moon className="h-4 w-4" />
-            </motion.span>
-          )}
-        </AnimatePresence>
-      </button>
-
-      <AnimatePresence>
-        {ripple && (
-          <motion.div
-            key="theme-ripple"
-            className={cn(
-              'fixed inset-0 z-[90] pointer-events-none',
-              ripple.toDark ? 'bg-[#0f1629]' : 'bg-[#f7faff]',
-            )}
-            initial={{ clipPath: `circle(0px at ${ripple.x}px ${ripple.y}px)` }}
-            animate={{
-              clipPath: [
-                `circle(0px at ${ripple.x}px ${ripple.y}px)`,
-                `circle(${maxRadius}px at ${ripple.x}px ${ripple.y}px)`,
-                `circle(0px at ${ripple.x}px ${ripple.y}px)`,
-              ],
-            }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.64, times: [0, 0.5, 1], ease: 'easeInOut' }}
-          />
-        )}
-      </AnimatePresence>
-    </>
-  );
-}
-
 function MobileModeSwitch({ mode, onChange }: { mode: Mode; onChange: (mode: Mode) => void }) {
   return (
     <div className="relative flex rounded-control bg-muted p-1">
@@ -514,7 +450,7 @@ function Background({
   const y = useTransform(springY, (v) => v);
 
   return (
-    <div className="absolute inset-0 overflow-hidden bg-[linear-gradient(135deg,#eef1f8,#e6eaf2)]">
+    <div className="absolute inset-0 overflow-hidden bg-[linear-gradient(135deg,#eef1f8,#e6eaf2)] dark:bg-[linear-gradient(135deg,#151e30,#19263a)]">
       {!reduced && (
         <>
           <motion.div

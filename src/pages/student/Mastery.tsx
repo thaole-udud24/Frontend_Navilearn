@@ -27,6 +27,7 @@ import { useSelectedSubject } from '@/hooks/useSubjectStore';
 import { PATHS } from '@/routes/paths';
 import { studentMenu } from '@/config/menu.student';
 import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
@@ -162,8 +163,8 @@ export default function MasteryPage() {
       </div>
 
       <div className="flex flex-col gap-5">
-        <section className="rounded-card border border-border bg-card p-5 shadow-card">
-          <h2 className="mb-3 text-base font-semibold text-foreground">Phân tích tiến độ, điểm mạnh và điểm yếu</h2>
+        <Card className="p-5">
+          <h2 className="relative z-10 mb-3 text-base font-semibold text-foreground">Phân tích tiến độ, điểm mạnh và điểm yếu</h2>
           {analysisLoading ? (
             <p className="text-sm text-muted-foreground">Đang tải phân tích…</p>
           ) : analysisError ? (
@@ -198,10 +199,10 @@ export default function MasteryPage() {
               </div>
             </>
           )}
-        </section>
+        </Card>
         {/* Mức sẵn sàng thi */}
-        <section className="rounded-card border border-border bg-card p-5 shadow-card">
-          <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2">
+        <Card tone="achievement" artwork="medal" className="p-5">
+          <div className="relative z-10 mb-3.5 flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-base font-semibold text-foreground">Mức sẵn sàng thi</h2>
             <p className="text-xs text-muted-foreground">
               Ba chỉ số riêng biệt — không phải điểm dự đoán kết quả thi thật.
@@ -244,11 +245,11 @@ export default function MasteryPage() {
               </span>
             </div>
           </div>
-        </section>
+        </Card>
 
         {/* Tiến độ theo kiến thức */}
-        <section className="rounded-card border border-border bg-card p-5 shadow-card">
-          <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2">
+        <Card className="p-5">
+          <div className="relative z-10 mb-3.5 flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-base font-semibold text-foreground">Tiến độ theo kiến thức</h2>
             <span className="text-xs font-medium text-muted-foreground">
               {items.length} chủ đề · Trung bình {avgMastery}%
@@ -291,7 +292,7 @@ export default function MasteryPage() {
               Chưa có dữ liệu thành thạo cho môn học này.
             </div>
           )}
-        </section>
+        </Card>
 
         {/* Bảng chi tiết kiến thức */}
         <DataTablePage<Mastery>

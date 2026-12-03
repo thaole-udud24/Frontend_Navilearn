@@ -32,13 +32,16 @@ export function GoalCard({ title, description, percent, segments, onViewDetail }
   });
 
   return (
-    <div className="relative flex flex-1 items-center gap-4 overflow-hidden rounded-card bg-gradient-to-br from-primary to-primary-hover p-4 text-white shadow-card">
+    <div
+      style={{ background: 'var(--dash-banner-bg)' }}
+      className="group relative flex flex-1 items-center gap-4 overflow-hidden rounded-card p-5 text-white shadow-card transition-transform duration-200 hover:-translate-y-0.5"
+    >
       <span
-        className="pointer-events-none absolute -left-10 -top-10 h-32 w-32 rounded-full bg-white/10"
+        className="pointer-events-none absolute -left-10 -top-10 h-32 w-32 rounded-full bg-white/12"
         aria-hidden
       />
       <span
-        className="pointer-events-none absolute -bottom-8 right-10 h-20 w-20 rotate-12 rounded-2xl bg-white/10"
+        className="pointer-events-none absolute -bottom-8 right-10 h-24 w-24 rotate-12 rounded-2xl border border-white/20 bg-white/10"
         aria-hidden
       />
 

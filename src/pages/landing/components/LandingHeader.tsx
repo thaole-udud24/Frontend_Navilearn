@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { Menu, X, ArrowUpRight } from 'lucide-react';
+import { ThemeToggle } from '@/components/ThemeToggle';
 import { Brand } from './Brand';
 import { useAuthNavigate } from '../hooks/useAuthNavigate';
 import { MOTION_EASE } from '../motionSystem';
 
 // ============================================================================
-// SECTION 01: HEADER (SCROLL-AWARE + ACTIVE SECTION SPY)
+// SECTION 01: HEADER (SCROLL-AWARE + ACTIVE SECTION SPY + THEME TOGGLE)
 // ============================================================================
 
 const NAV_ITEMS = [
@@ -53,28 +54,26 @@ export function LandingHeader() {
 
   return (
     <header
-      className={`sticky top-0 z-40 border-b backdrop-blur-md transition-all duration-300 ${
-        scrolled
-          ? 'border-[#172b4d]/12 bg-white/95 shadow-sm'
-          : 'border-[#172b4d]/8 bg-white/85'
+      className={`sticky top-0 z-40 border-b-[1.5px] border-[var(--section-divider)] bg-[var(--bg-header)] backdrop-blur-md transition-all duration-300 ${
+        scrolled ? 'shadow-sm' : ''
       }`}
     >
-      <div className="mx-auto flex max-w-[1180px] items-center justify-between px-5 py-4 sm:px-8 lg:px-12">
+      <div className="mx-auto flex max-w-[1180px] items-center justify-between gap-3 px-5 py-4 sm:px-8 lg:px-12">
         <a href="#top" className="shrink-0">
           <Brand />
         </a>
 
-        <nav aria-label="Điều hướng chính" className="hidden items-center gap-1 md:flex">
+        <nav aria-label="Điều hướng chính" className="hidden items-center gap-1 lg:flex">
           {NAV_ITEMS.map((item) => {
             const isActive = activeSection === item.id;
             return (
               <a
                 key={item.href}
                 href={item.href}
-                className={`group relative rounded-lg px-3.5 py-2 text-sm font-medium transition-colors duration-200 ${
+                className={`group relative whitespace-nowrap rounded-lg px-2.5 py-2 text-sm font-medium transition-colors duration-200 lg:px-3.5 ${
                   isActive
-                    ? 'text-[#4e88d9]'
-                    : 'text-[#172b4d]/75 hover:bg-[#eaf2ff]/70 hover:text-[#4e88d9]'
+                    ? 'text-[var(--accent-primary)]'
+                    : 'text-[var(--text-primary)]/80 hover:bg-[var(--bg-tertiary)] hover:text-[var(--accent-primary)]'
                 }`}
               >
                 {item.label}
@@ -82,7 +81,7 @@ export function LandingHeader() {
                   <motion.span
                     layoutId={reduced ? undefined : 'headerActiveUnderline'}
                     transition={{ duration: 0.28, ease: MOTION_EASE }}
-                    className="absolute inset-x-3 -bottom-0.5 h-0.5 rounded-full bg-[#4e88d9]"
+                    className="absolute inset-x-3 -bottom-0.5 h-0.5 rounded-full bg-[var(--accent-primary)]"
                   />
                 )}
               </a>
@@ -90,33 +89,37 @@ export function LandingHeader() {
           })}
         </nav>
 
-        <div className="hidden items-center gap-4 md:flex">
+        <div className="hidden shrink-0 items-center gap-3 lg:flex lg:gap-4">
+          <ThemeToggle className="h-9 w-9 border-[var(--border-primary)] bg-[var(--surface-card)] text-[var(--text-primary)] shadow-none hover:bg-[var(--bg-tertiary)]" />
           <button
             type="button"
             onClick={() => goToAuth('login')}
-            className="rounded-lg px-3.5 py-2 text-sm font-semibold text-[#172b4d] transition-colors duration-200 hover:bg-[#eaf2ff] hover:text-[#4e88d9] active:scale-[0.98]"
+            className="whitespace-nowrap rounded-lg px-3 py-2 text-sm font-semibold text-[var(--text-primary)] transition-colors duration-200 hover:bg-[var(--bg-tertiary)] hover:text-[var(--accent-primary)] active:scale-[0.98] lg:px-3.5"
           >
             Đăng nhập
           </button>
           <button
             type="button"
             onClick={() => goToAuth('register')}
-            className="group inline-flex items-center gap-2 rounded-xl bg-[#4e88d9] px-5 py-2 text-sm font-semibold text-white shadow-sm shadow-[#4e88d9]/20 transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#3c74c4] hover:shadow-md active:scale-[0.98]"
+            className="group inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-xl bg-gradient-to-r from-[#4e88d9] to-[#3b74c8] px-4 py-2 text-sm font-semibold text-white shadow-[0_6px_16px_rgba(78,136,217,0.26)] transition-all duration-200 hover:-translate-y-0.5 hover:brightness-110 hover:shadow-md active:scale-[0.98] lg:px-5"
           >
             <span>Bắt đầu</span>
             <ArrowUpRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
           </button>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setDrawerOpen((v) => !v)}
-          aria-label="Mở menu điều hướng"
-          aria-expanded={drawerOpen}
-          className="rounded-lg border border-[#172b4d]/10 bg-white p-2 text-[#172b4d] shadow-sm transition-colors hover:bg-[#eaf2ff] md:hidden"
-        >
-          {drawerOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-        </button>
+        <div className="flex items-center gap-2 lg:hidden">
+          <ThemeToggle className="h-9 w-9 border-[var(--border-primary)] bg-[var(--surface-card)] text-[var(--text-primary)] shadow-none hover:bg-[var(--bg-tertiary)]" />
+          <button
+            type="button"
+            onClick={() => setDrawerOpen((v) => !v)}
+            aria-label="Mở menu điều hướng"
+            aria-expanded={drawerOpen}
+            className="rounded-lg border border-[var(--border-primary)] bg-[var(--surface-card)] p-2 text-[var(--text-primary)] shadow-sm transition-colors hover:bg-[var(--bg-tertiary)]"
+          >
+            {drawerOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+          </button>
+        </div>
       </div>
 
       <AnimatePresence>
@@ -126,7 +129,7 @@ export function LandingHeader() {
             animate={{ opacity: 1, height: 'auto' }}
             exit={reduced ? undefined : { opacity: 0, height: 0 }}
             transition={{ duration: 0.24, ease: MOTION_EASE }}
-            className="overflow-hidden border-t border-[#172b4d]/8 bg-white px-5 shadow-sm md:hidden"
+            className="overflow-hidden border-t border-[var(--border-primary)] bg-[var(--bg-primary)] px-5 shadow-sm lg:hidden"
           >
             <div className="flex flex-col space-y-2 py-5">
               {NAV_ITEMS.map((item) => {
@@ -136,8 +139,10 @@ export function LandingHeader() {
                     key={item.href}
                     href={item.href}
                     onClick={() => setDrawerOpen(false)}
-                    className={`rounded-lg border-b border-[#172b4d]/8 px-3 py-2.5 text-base font-medium transition-colors ${
-                      isActive ? 'bg-[#eaf2ff] text-[#4e88d9]' : 'text-[#172b4d] hover:bg-[#f7f9fc]'
+                    className={`rounded-lg border-b border-[var(--border-primary)] px-3 py-2.5 text-base font-medium transition-colors ${
+                      isActive
+                        ? 'bg-[var(--bg-tertiary)] text-[var(--accent-primary)]'
+                        : 'text-[var(--text-primary)] hover:bg-[var(--bg-secondary)]'
                     }`}
                   >
                     {item.label}
@@ -151,7 +156,7 @@ export function LandingHeader() {
                     setDrawerOpen(false);
                     goToAuth('login');
                   }}
-                  className="w-full rounded-lg border border-[#172b4d]/10 py-3 text-center text-sm font-semibold text-[#172b4d] transition-colors hover:bg-[#f7f9fc]"
+                  className="w-full rounded-lg border border-[var(--border-primary)] py-3 text-center text-sm font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-secondary)]"
                 >
                   Đăng nhập
                 </button>

@@ -25,7 +25,7 @@ export default function App() {
   };
 
   return (
-    <div className="tw-scope nl-editorial min-h-screen selection:bg-[#eaf2ff] selection:text-[#172b4d]">
+    <div className="tw-scope nl-editorial min-h-screen selection:bg-[#eaf2ff] selection:text-[#172b4d] dark:selection:bg-[#1c2b4a] dark:selection:text-[#f1f5fc]">
       <style>{EDITORIAL_STYLES}</style>
 
       <LandingHeader />
@@ -33,16 +33,17 @@ export default function App() {
       <main className="overflow-x-hidden">
         <HeroSection onJumpToEcosystem={handleJumpToEcosystem} />
         <ProblemSection />
-        <SectionSeam from="white" to="grid" />
+        <SectionSeam from="deep" to="grid" variant="dual-stagger" />
         <EcosystemSection externalBranchId={ecosystemBranch} />
-        <SectionSeam from="grid" to="white" />
+        <SectionSeam from="grid" to="deep" variant="right-tab" />
         <JourneySection />
-        <SectionSeam from="white" to="grid" />
+        <SectionSeam from="deep" to="grid" variant="triple-wave" />
         <LearningExperienceSection />
-        <SectionSeam from="grid" to="white" />
+        <SectionSeam from="grid" to="deep" variant="soft-dip" />
         <MasterySection />
-        <SectionSeam from="white" to="grid" />
+        <SectionSeam from="deep" to="elevated" variant="left-tab" />
         <FinalCTASection />
+        <SectionSeam from="elevated" to="footer" variant="right-tab" />
       </main>
 
       <LandingFooter />

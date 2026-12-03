@@ -49,22 +49,22 @@ export function EditorialHeader({
         className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-semibold tracking-wider uppercase ${
           dark
             ? 'border-white/20 bg-white/10 text-[#eaf2ff]'
-            : 'border-[#4e88d9]/25 bg-[#eaf2ff] text-[#172b4d]'
+            : 'border-[var(--accent-primary)]/25 bg-[var(--bg-tertiary)] text-[var(--text-primary)]'
         }`}
       >
-        <span className="text-[#4e88d9]">{index}</span>
+        <span className="text-[var(--accent-primary)]">{index}</span>
         <span className="opacity-40">//</span>
         <span>{eyebrow}</span>
       </div>
       <h2
         className={`font-['Space_Grotesk',sans-serif] text-2xl font-bold tracking-tight sm:text-4xl sm:leading-[1.15] ${
-          dark ? 'text-white' : 'text-[#172b4d]'
+          dark ? 'text-white' : 'text-[var(--text-primary)]'
         }`}
       >
         {title}
       </h2>
       {subtitle && (
-        <p className={`text-base leading-relaxed sm:text-lg ${dark ? 'text-[#c9dcf7]' : 'text-[#4c6188]'}`}>
+        <p className={`text-base leading-relaxed sm:text-lg ${dark ? 'text-[#c9dcf7]' : 'text-[var(--text-secondary)]'}`}>
           {subtitle}
         </p>
       )}

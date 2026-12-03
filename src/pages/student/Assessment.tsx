@@ -30,6 +30,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { DataTablePage } from '@/components/DataTablePage';
 import { ConceptSelect } from '@/components/ConceptSelect';
 import { StatusBadge } from '@/components/StatusBadge';
+import { EmptyValue } from '@/components/DetailView';
 import {
   compareAttempts,
   getScoreHistory,
@@ -370,14 +371,15 @@ export default function AssessmentPage() {
     {
       accessorKey: 'score',
       header: 'Điểm',
-      cell: ({ row }) => (row.original.status === 'submitted' ? `${row.original.score}%` : '—'),
+      cell: ({ row }) =>
+        row.original.status === 'submitted' ? `${row.original.score}%` : <EmptyValue label="Chưa nộp" />,
     },
     {
       id: 'result',
       header: 'Kết quả',
       cell: ({ row }) =>
         row.original.status !== 'submitted' ? (
-          '—'
+          <EmptyValue label="Chưa nộp" />
         ) : row.original.passed ? (
           <StatusBadge variant="success">Đạt</StatusBadge>
         ) : (
@@ -389,7 +391,7 @@ export default function AssessmentPage() {
       header: 'Nộp lúc',
       cell: ({ getValue }) => {
         const v = getValue<string | null>();
-        return v ? new Date(v).toLocaleString('vi-VN') : '—';
+        return v ? new Date(v).toLocaleString('vi-VN') : <EmptyValue label="Chưa nộp" />;
       },
     },
   ];

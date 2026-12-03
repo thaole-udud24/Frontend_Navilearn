@@ -11,6 +11,7 @@ import { PATHS } from '@/routes/paths';
 import { studentMenu } from '@/config/menu.student';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import type { ArtworkVariant, CardTone } from '@/components/CardArtwork';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
 import { getCardStateStats } from '@/services/card-state';
@@ -70,72 +71,86 @@ export default function PracticeHubPage() {
     onError: (err) => toast.error((err as ApiError)?.message || 'Chưa có câu hỏi nhanh khả dụng'),
   });
 
-  const modes: Array<ModeCard & { cta: string; icon: typeof BookOpen; tone: string }> = [
-    {
-      key: 'p1',
-      title: 'Luyện theo chương / chủ đề',
-      description: 'Ôn tập tập trung từng phần kiến thức đang cần củng cố.',
-      chip: `${needPracticeCount} chủ đề`,
-      cta: 'Chọn chủ đề',
-      icon: BookOpen,
-      tone: 'bg-primary/10 text-primary',
-      path: PATHS.student.practice,
-      available: true,
-    },
-    {
-      key: 'p2',
-      title: 'Thẻ ghi nhớ',
-      description: 'Ôn thẻ đến hạn hôm nay theo lịch lặp lại ngắt quãng.',
-      chip: `${cardStats?.due ?? 0} thẻ`,
-      cta: 'Ôn thẻ ngay',
-      icon: Layers,
-      tone: 'bg-primary/10 text-primary',
-      path: PATHS.student.flashcardReview,
-      available: true,
-    },
-    {
-      key: 'p3',
-      title: 'Làm lại câu sai',
-      description: 'Luyện lại đúng các câu bạn đã trả lời sai trước đây.',
-      chip: `${wrongOpenCount} câu`,
-      cta: 'Sửa câu sai',
-      icon: XCircle,
-      tone: 'bg-danger/10 text-danger',
-      path: PATHS.student.wrongItems,
-      available: true,
-    },
-    {
-      key: 'p4',
-      title: 'Ôn tập ưu tiên',
-      description: 'Hàng đợi kiến thức yếu & gấp xếp hạng theo quy tắc BR-40.',
-      chip: `${priorityQueue.length} mục`,
-      cta: 'Ôn ưu tiên',
-      icon: AlertCircle,
-      tone: 'bg-muted text-foreground',
-      available: true,
-    },
-    {
-      key: 'p5',
-      title: 'Câu hỏi nhanh',
-      description: 'Làm nhanh 5 câu trắc nghiệm ngẫu nhiên để kiểm tra phản xạ.',
-      chip: '5 câu',
-      cta: 'Làm nhanh 5 câu',
-      icon: Zap,
-      tone: 'bg-primary/10 text-primary',
-      available: true,
-    },
-    {
-      key: 'p6',
-      title: 'Câu hỏi AI sinh',
-      description: 'Tạo câu hỏi luyện tập theo chủ đề bạn chọn để tự kiểm tra.',
-      chip: 'AI',
-      cta: 'Tạo câu hỏi AI',
-      icon: Sparkles,
-      tone: 'bg-primary/10 text-primary',
-      path: PATHS.student.aiAssist,
-      available: true,
-    },
-  ];
+  const modes: Array<
+    ModeCard & { cta: string; icon: typeof BookOpen; tone: string; cardTone: CardTone; artwork: ArtworkVariant }
+  > = [
+      {
+        key: 'p1',
+        title: 'Luyện theo chương / chủ đề',
+        description: 'Ôn tập tập trung từng phần kiến thức đang cần củng cố.',
+        chip: `${needPracticeCount} chủ đề`,
+        cta: 'Chọn chủ đề',
+        icon: BookOpen,
+        tone: 'bg-gradient-to-br from-[#3D78C8] to-[#48BBD0] text-white shadow-sm',
+        cardTone: 'learning',
+        artwork: 'books',
+        path: PATHS.student.practice,
+        available: true,
+      },
+      {
+        key: 'p2',
+        title: 'Thẻ ghi nhớ',
+        description: 'Ôn thẻ đến hạn hôm nay theo lịch lặp lại ngắt quãng.',
+        chip: `${cardStats?.due ?? 0} thẻ`,
+        cta: 'Ôn thẻ ngay',
+        icon: Layers,
+        tone: 'bg-gradient-to-br from-[#5863C4] to-[#7D85D8] text-white shadow-sm',
+        cardTone: 'knowledge',
+        artwork: 'flashcards',
+        path: PATHS.student.flashcardReview,
+        available: true,
+      },
+      {
+        key: 'p3',
+        title: 'Làm lại câu sai',
+        description: 'Luyện lại đúng các câu bạn đã trả lời sai trước đây.',
+        chip: `${wrongOpenCount} câu`,
+        cta: 'Sửa câu sai',
+        icon: XCircle,
+        tone: 'bg-gradient-to-br from-[#CC5B63] to-[#E67E84] text-white shadow-sm',
+        cardTone: 'danger',
+        artwork: 'target',
+        path: PATHS.student.wrongItems,
+        available: true,
+      },
+      {
+        key: 'p4',
+        title: 'Ôn tập ưu tiên',
+        description: 'Hàng đợi kiến thức yếu & gấp xếp hạng theo quy tắc BR-40.',
+        chip: `${priorityQueue.length} mục`,
+        cta: 'Ôn ưu tiên',
+        icon: AlertCircle,
+        tone: 'bg-gradient-to-br from-[#CF8726] to-[#EAA944] text-white shadow-sm',
+        cardTone: 'warning',
+        artwork: 'checklist',
+        available: true,
+      },
+      {
+        key: 'p5',
+        title: 'Câu hỏi nhanh',
+        description: 'Làm nhanh 5 câu trắc nghiệm ngẫu nhiên để kiểm tra phản xạ.',
+        chip: '5 câu',
+        cta: 'Làm nhanh 5 câu',
+        icon: Zap,
+        tone: 'bg-gradient-to-br from-[#2389A8] to-[#5EA2EE] text-white shadow-sm',
+        cardTone: 'progress',
+        artwork: 'lightbulb',
+        available: true,
+      },
+      {
+        key: 'p6',
+        title: 'Câu hỏi AI sinh',
+        description: 'Tạo câu hỏi luyện tập theo chủ đề bạn chọn để tự kiểm tra.',
+        chip: 'AI',
+        cta: 'Tạo câu hỏi AI',
+        icon: Sparkles,
+        tone: 'bg-gradient-to-br from-[#244F8C] to-[#4E88D9] text-white shadow-sm',
+        cardTone: 'overview',
+        artwork: 'network',
+        path: PATHS.student.aiAssist,
+        available: true,
+      },
+    ];
 
   return (
     <AppShell
@@ -162,7 +177,7 @@ export default function PracticeHubPage() {
 
       <div className="mb-6 grid grid-cols-1 gap-4 lg:grid-cols-[1.6fr_1fr]">
         <NextBestActionCard />
-        <Card className="flex flex-col justify-between rounded-card border border-border bg-card p-5 shadow-card">
+        <Card className="flex flex-col justify-between p-5">
           <h2 className="mb-3 text-base font-bold text-foreground">Cần xử lý hôm nay</h2>
           <div className="flex flex-col gap-2.5">
             <button
@@ -219,18 +234,20 @@ export default function PracticeHubPage() {
             <Card
               key={m.key}
               interactive={m.available}
-              className="flex flex-col justify-between gap-4 rounded-card border border-border bg-card p-5 shadow-card"
+              tone={m.cardTone}
+              artwork={m.artwork}
+              className="flex flex-col justify-between gap-4 p-5"
             >
-              <div>
+              <div className="relative z-10">
                 <div className="mb-3 flex items-center justify-between gap-2">
-                  <span className={cn('flex h-9 w-9 items-center justify-center rounded-xl', m.tone)}>
-                    <ModeIcon className="h-4 w-4" />
+                  <span className={cn('flex h-10 w-10 items-center justify-center rounded-xl', m.tone)}>
+                    <ModeIcon className="h-5 w-5" />
                   </span>
                   {m.chip && (
                     <span
                       className={cn(
-                        'rounded-full px-2.5 py-0.5 text-xs font-semibold',
-                        isDanger ? 'bg-danger/10 text-danger' : 'bg-muted text-foreground',
+                        'rounded-full border border-border/70 bg-card/85 px-2.5 py-0.5 text-xs font-semibold backdrop-blur-sm',
+                        isDanger ? 'text-[var(--blush-foreground)] dark:text-[var(--status-danger)]' : 'text-foreground',
                       )}
                     >
                       {m.chip}
@@ -245,7 +262,7 @@ export default function PracticeHubPage() {
                 size="sm"
                 variant="outline"
                 disabled={!m.available || (m.key === 'p5' && quickQuizMutation.isPending)}
-                className="w-full"
+                className="relative z-10 w-full bg-card/85 backdrop-blur-sm hover:bg-card"
                 onClick={() => {
                   if (m.key === 'p4') setPriorityOpen(true);
                   else if (m.key === 'p5') quickQuizMutation.mutate();

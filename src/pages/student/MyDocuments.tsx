@@ -18,6 +18,7 @@ import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { StatusBadge } from '@/components/StatusBadge';
 import { DocumentPreviewDialog } from '@/components/DocumentPreviewDialog';
 import { DataTablePage, ClampLine } from '@/components/DataTablePage';
+import { EmptyValue } from '@/components/DetailView';
 import type { FetchParams } from '@/components/DataTablePage/types';
 import {
   analyzeStudentDocument,
@@ -433,7 +434,7 @@ export default function MyDocumentsPage() {
         const course = courses.find((item) => item._id === row.original.studentSubject);
         const node = row.original.knowledgeNode;
         return <div>
-          {course ? courseName(course) : conceptName(row.original.concept) ?? '—'}
+          {course ? courseName(course) : conceptName(row.original.concept) || <EmptyValue />}
           {node && typeof node !== 'string' && <p className="text-xs text-muted-foreground">{NODE_LABEL[node.level]} · {node.name}</p>}
         </div>;
       },
@@ -441,7 +442,10 @@ export default function MyDocumentsPage() {
     {
       accessorKey: 'description',
       header: 'Mô tả',
-      cell: ({ getValue }) => <ClampLine text={getValue<string>() || '—'} />,
+      cell: ({ getValue }) => {
+        const v = getValue<string>();
+        return v?.trim() ? <ClampLine text={v} /> : <EmptyValue />;
+      },
     },
     {
       id: 'tags',
@@ -456,7 +460,7 @@ export default function MyDocumentsPage() {
             ))}
           </span>
         ) : (
-          '—'
+          <EmptyValue />
         ),
     },
     {
