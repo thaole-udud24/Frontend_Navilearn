@@ -28,7 +28,8 @@ import { PATHS } from '@/routes/paths';
 import { studentMenu } from '@/config/menu.student';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { EntityDialog } from '@/components/EntityDialog';
+import { FormField } from '@/components/DialogForm';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import { exportMasteryReport, getMasteryProgressAnalysis, getMasteryTrend, listMasteries, setMasteryGoal } from '@/services/mastery';
@@ -110,14 +111,18 @@ export default function MasteryPage() {
   const submitGoal = async () => {
     if (!goalTarget) return;
     const value = Number(goalValue);
-    if (Number.isNaN(value) || value < 0 || value > 100) {
+    if (goalValue.trim() === '' || !Number.isFinite(value) || value < 0 || value > 100) {
       toast('Mục tiêu phải là số từ 0 đến 100');
       return;
     }
-    await setMasteryGoal(goalTarget._id, value);
-    toast('Đã đặt mục tiêu Mastery');
-    setGoalTarget(null);
-    refetch();
+    try {
+      await setMasteryGoal(goalTarget._id, value);
+      toast('Đã đặt mục tiêu Mastery');
+      setGoalTarget(null);
+      refetch();
+    } catch {
+      toast.error('Không thể lưu mục tiêu thành thạo');
+    }
   };
 
   const handleExport = async () => {
@@ -377,35 +382,30 @@ export default function MasteryPage() {
         />
       </div>
 
-      <Dialog open={!!goalTarget} onOpenChange={(v) => !v && setGoalTarget(null)}>
-        <DialogContent size="sm" className="tw-scope">
-          <DialogHeader>
-            <DialogTitle>Đặt mục tiêu Mastery — {goalTarget && conceptName(goalTarget.concept)}</DialogTitle>
-          </DialogHeader>
-          <Input
-            type="number"
-            min={0}
-            max={100}
-            value={goalValue}
-            onChange={(e) => setGoalValue(e.target.value)}
-            placeholder="Mục tiêu (%)"
-          />
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setGoalTarget(null)}>
-              Hủy
-            </Button>
-            <Button type="button" onClick={submitGoal}>
-              Lưu mục tiêu
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <EntityDialog open={!!goalTarget} onClose={() => setGoalTarget(null)} mode="edit" entityName="Mục tiêu thành thạo" size="sm" onSubmit={submitGoal}>
+        <div className="grid gap-4">
+          <FormField label="Kiến thức">
+            <Input value={goalTarget ? conceptName(goalTarget.concept) : ''} disabled />
+          </FormField>
+          <FormField label="Mục tiêu (%)" required>
+            <Input
+              type="number"
+              min={0}
+              max={100}
+              value={goalValue}
+              onChange={(e) => setGoalValue(e.target.value)}
+              placeholder="Mục tiêu (%)"
+            />
+          </FormField>
+        </div>
+      </EntityDialog>
 
-      <Dialog open={!!trendTarget} onOpenChange={(v) => !v && setTrendTarget(null)}>
-        <DialogContent size="md" className="tw-scope">
-          <DialogHeader>
-            <DialogTitle>Xu hướng Mastery — {trendTarget && conceptName(trendTarget.concept)}</DialogTitle>
-          </DialogHeader>
+      <EntityDialog open={!!trendTarget} onClose={() => setTrendTarget(null)} mode="view" entityName="Xu hướng thành thạo">
+        <div className="mb-4 grid gap-4">
+          <FormField label="Kiến thức">
+            <Input value={trendTarget ? conceptName(trendTarget.concept) : ''} disabled />
+          </FormField>
+        </div>
           {trend && trend.points.length > 0 ? (
             <div className="h-64">
               <ResponsiveContainer>
@@ -427,8 +427,7 @@ export default function MasteryPage() {
           ) : (
             <p className="text-sm text-muted-foreground">Chưa có đủ dữ liệu lịch sử để vẽ xu hướng.</p>
           )}
-        </DialogContent>
-      </Dialog>
+      </EntityDialog>
     </AppShell>
   );
 }

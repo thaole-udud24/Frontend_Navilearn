@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import type { ColumnDef } from '@tanstack/react-table';
 import type { ApiError } from '@/services/apiError';
-import { Braces, Eye, History, Pencil, Plus, RotateCcw, Trash2 } from 'lucide-react';
+import { History, Pencil, Plus, RotateCcw, Trash2 } from 'lucide-react';
 
 import { AppShell } from '@/layouts/AppShell';
 import { useAuthStore } from '@/hooks/useAuth';
@@ -11,116 +11,24 @@ import { PATHS } from '@/routes/paths';
 import { adminMenu } from '@/config/menu.admin';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Dialog, DialogContent, DialogFooter, DialogHeader } from '@/components/ui/dialog';
-import { DetailRow, FormDialogFooter, FormDialogTitle, FormField } from '@/components/DialogForm';
+import { Dialog, DialogContent, DialogHeader } from '@/components/ui/dialog';
+import { EntityDialog } from '@/components/EntityDialog';
+import { FormDialogFooter, FormDialogTitle, FormField } from '@/components/DialogForm';
+import { BusinessRuleDialog } from './components/BusinessRuleDialog';
+import { CATEGORY_LABEL, formatRuleValue } from './components/businessRuleDialogConfig';
 import { EmptyValue } from '@/components/DetailView';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { DataTablePage, ClampLine } from '@/components/DataTablePage';
 import { toLabeledOptions } from '@/constants/enumLabels';
 import { StatusBadge } from '@/components/StatusBadge';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import {
   listBusinessRules,
-  createBusinessRule,
-  updateBusinessRule,
   resetBusinessRule,
   removeBusinessRule,
   exportBusinessRules,
   getBusinessRuleHistory,
 } from '@/services/business-rule';
 import type { BusinessRule, RuleCategory, RuleHistoryEntry } from '@/services/business-rule/types';
-
-const CATEGORY_LABEL: Record<RuleCategory, string> = {
-  AI: 'Trợ lý AI (BR-15)',
-  RISK: 'Cảnh báo rủi ro (BR-17)',
-  REVISION: 'Chu kỳ ôn tập (BR-16)',
-  MASTERY: 'Năng lực & Trọng số (BR-05, BR-12)',
-  GENERAL: 'Chung',
-};
-
-const formatValue = (v: unknown) => (typeof v === 'object' && v !== null ? JSON.stringify(v) : String(v));
-
-function EditRuleDialog({
-  rule,
-  onClose,
-  onSaved,
-}: {
-  rule: BusinessRule | null;
-  onClose: () => void;
-  onSaved: () => void;
-}) {
-  const [valueStr, setValueStr] = useState('');
-  const [reason, setReason] = useState('');
-
-  const load = (r: BusinessRule | null) => {
-    setValueStr(r ? formatValue(r.value) : '');
-    setReason('');
-  };
-
-  const submit = async () => {
-    if (!rule) return;
-    if (!reason.trim()) {
-      toast.error('Vui lòng nhập lý do thay đổi quy tắc');
-      return;
-    }
-    let parsedValue: unknown = valueStr;
-    try {
-      if (valueStr.startsWith('{') || valueStr.startsWith('[')) parsedValue = JSON.parse(valueStr);
-      else if (valueStr.trim() !== '' && !Number.isNaN(Number(valueStr))) parsedValue = Number(valueStr);
-    } catch {
-      toast.error('Giá trị nhập vào không đúng định dạng JSON/Số');
-      return;
-    }
-    try {
-      await updateBusinessRule(rule._id, { value: parsedValue, reason: reason.trim() });
-      toast.success(`Đã cập nhật quy tắc ${rule.ruleCode}`);
-      onSaved();
-      onClose();
-    } catch (err) {
-      toast.error((err as ApiError)?.message || 'Cập nhật quy tắc thất bại');
-    }
-  };
-
-  return (
-    <Dialog
-      open={!!rule}
-      onOpenChange={(v) => {
-        if (v) load(rule);
-        if (!v) onClose();
-      }}
-    >
-      <DialogContent size="md" className="tw-scope">
-        <DialogHeader>
-          <FormDialogTitle icon={Pencil}>Chỉnh sửa Quy tắc nghiệp vụ</FormDialogTitle>
-        </DialogHeader>
-        <div className="flex flex-col gap-4 py-2">
-          <DetailRow label="Mã quy tắc">{rule?.ruleCode}</DetailRow>
-          <DetailRow label="Tên quy tắc">{rule?.name}</DetailRow>
-          <FormField label={`Giá trị áp dụng mới ${rule?.unit ? `(${rule.unit})` : ''}`} required>
-            <Input
-              value={valueStr}
-              onChange={(e) => setValueStr(e.target.value)}
-              placeholder="Số, chuỗi hoặc JSON…"
-              className="font-mono"
-            />
-          </FormField>
-          <p className="-mt-2 text-xs text-muted-foreground">
-            Giá trị mặc định ban đầu:{' '}
-            <span className="font-mono">{rule ? formatValue(rule.defaultValue) : ''}</span>
-          </p>
-          <FormField label="Lý do thay đổi" required>
-            <Input
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-              placeholder="vd: Nâng ngưỡng theo chỉ đạo học vụ…"
-            />
-          </FormField>
-        </div>
-        <FormDialogFooter onCancel={onClose} submitLabel="Lưu lại" onSubmit={submit} />
-      </DialogContent>
-    </Dialog>
-  );
-}
 
 function ResetRuleDialog({
   rule,
@@ -165,7 +73,7 @@ function ResetRuleDialog({
             <strong className="font-mono text-primary">{rule?.ruleCode}</strong> về giá trị mặc định:
           </p>
           <div className="rounded-control border border-border bg-muted p-3 font-mono text-sm">
-            {rule ? formatValue(rule.defaultValue) : ''} {rule?.unit}
+            {rule ? formatRuleValue(rule.defaultValue) : ''} {rule?.unit}
           </div>
           <FormField label="Lý do khôi phục">
             <Input
@@ -211,16 +119,8 @@ function HistoryDialog({ rule, onClose }: { rule: BusinessRule | null; onClose: 
   }, [ruleId]);
 
   return (
-    <Dialog
-      open={!!rule}
-      onOpenChange={(v) => {
-        if (!v) onClose();
-      }}
-    >
-      <DialogContent size="md" className="tw-scope">
-        <DialogHeader>
-          <FormDialogTitle icon={History}>Lịch sử thay đổi — {rule?.ruleCode}</FormDialogTitle>
-        </DialogHeader>
+    <EntityDialog open={!!rule} onClose={onClose} mode="view" entityName="Lịch sử quy tắc nghiệp vụ">
+        <p className="text-sm text-muted-foreground">{rule?.ruleCode}</p>
         <div className="max-h-[380px] overflow-y-auto py-2">
           {loading ? (
             <p className="py-6 text-center text-sm text-muted-foreground">Đang tải lịch sử...</p>
@@ -246,11 +146,11 @@ function HistoryDialog({ rule, onClose }: { rule: BusinessRule | null; onClose: 
                   </div>
                   <div className="my-1 flex items-center gap-2 font-mono">
                     <span className="rounded bg-danger/10 px-1.5 py-0.5 text-danger line-through">
-                      {formatValue(h.oldValue)}
+                      {formatRuleValue(h.oldValue)}
                     </span>
                     <span>→</span>
                     <span className="rounded bg-success/10 px-1.5 py-0.5 font-bold text-success">
-                      {formatValue(h.newValue)}
+                      {formatRuleValue(h.newValue)}
                     </span>
                   </div>
                   <p className="italic text-muted-foreground">Lý do: &quot;{h.reason}&quot;</p>
@@ -259,178 +159,7 @@ function HistoryDialog({ rule, onClose }: { rule: BusinessRule | null; onClose: 
             </div>
           )}
         </div>
-        <DialogFooter>
-          <Button type="button" variant="outline" onClick={onClose}>
-            Đóng
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function CreateRuleDialog({
-  open,
-  onClose,
-  onSaved,
-}: {
-  open: boolean;
-  onClose: () => void;
-  onSaved: () => void;
-}) {
-  const [ruleCode, setRuleCode] = useState('');
-  const [name, setName] = useState('');
-  const [category, setCategory] = useState<RuleCategory>('GENERAL');
-  const [valueStr, setValueStr] = useState('');
-  const [unit, setUnit] = useState('');
-  const [description, setDescription] = useState('');
-
-  const reset = () => {
-    setRuleCode('');
-    setName('');
-    setCategory('GENERAL');
-    setValueStr('');
-    setUnit('');
-    setDescription('');
-  };
-
-  const submit = async () => {
-    if (!ruleCode.trim() || !name.trim() || !valueStr.trim()) {
-      toast.error('Cần nhập mã quy tắc, tên và giá trị');
-      return;
-    }
-    let value: unknown = valueStr;
-    try {
-      if (valueStr.startsWith('{') || valueStr.startsWith('[')) value = JSON.parse(valueStr);
-      else if (!Number.isNaN(Number(valueStr))) value = Number(valueStr);
-    } catch {
-      toast.error('Giá trị nhập vào không đúng định dạng JSON/Số');
-      return;
-    }
-    try {
-      await createBusinessRule({
-        ruleCode: ruleCode.trim().toUpperCase(),
-        name: name.trim(),
-        category,
-        value,
-        defaultValue: value,
-        unit: unit.trim() || undefined,
-        description: description.trim() || undefined,
-      });
-      toast.success(`Đã tạo quy tắc ${ruleCode.trim().toUpperCase()}`);
-      onSaved();
-      onClose();
-      reset();
-    } catch (err) {
-      toast.error((err as ApiError)?.message || 'Tạo quy tắc thất bại — kiểm tra lại mã quy tắc có bị trùng không');
-    }
-  };
-
-  return (
-    <Dialog
-      open={open}
-      onOpenChange={(v) => {
-        if (!v) {
-          onClose();
-          reset();
-        }
-      }}
-    >
-      <DialogContent size="md" className="tw-scope">
-        <DialogHeader>
-          <FormDialogTitle icon={Plus}>Thêm mới Quy tắc nghiệp vụ</FormDialogTitle>
-        </DialogHeader>
-        <div className="flex flex-col gap-4 py-2">
-          <FormField label="Mã quy tắc" required>
-            <Input
-              value={ruleCode}
-              onChange={(e) => setRuleCode(e.target.value)}
-              placeholder="Vd: BR-20-CUSTOM"
-              className="font-mono"
-            />
-          </FormField>
-          <FormField label="Tên quy tắc" required>
-            <Input
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Tên hiển thị của quy tắc"
-            />
-          </FormField>
-          <FormField label="Danh mục">
-            <Select value={category} onValueChange={(v) => setCategory(v as RuleCategory)}>
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent className="tw-scope">
-                {Object.entries(CATEGORY_LABEL).map(([v, label]) => (
-                  <SelectItem key={v} value={v}>
-                    {label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </FormField>
-          <div className="flex gap-2">
-            <FormField label="Giá trị" required className="flex-1">
-              <Input
-                value={valueStr}
-                onChange={(e) => setValueStr(e.target.value)}
-                placeholder="Số, chuỗi hoặc JSON"
-                className="font-mono"
-              />
-            </FormField>
-            <FormField label="Đơn vị" className="w-28">
-              <Input value={unit} onChange={(e) => setUnit(e.target.value)} placeholder="vd: %" />
-            </FormField>
-          </div>
-          <FormField label="Mô tả">
-            <Input
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="Mô tả ngắn gọn (không bắt buộc)"
-            />
-          </FormField>
-        </div>
-        <FormDialogFooter onCancel={onClose} submitLabel="Thêm mới" onSubmit={submit} />
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function ValueCell({ rule }: { rule: BusinessRule }) {
-  const [open, setOpen] = useState(false);
-  const isObject = typeof rule.value === 'object' && rule.value !== null;
-  const summary = formatValue(rule.value);
-
-  return (
-    <>
-      <div className="flex items-center gap-1.5">
-        <span className="min-w-0 truncate font-mono text-sm" title={summary}>
-          {summary}
-        </span>
-        {rule.unit && <span className="shrink-0 text-xs text-muted-foreground">({rule.unit})</span>}
-        {isObject && (
-          <button
-            type="button"
-            aria-label="Xem đầy đủ giá trị JSON"
-            onClick={() => setOpen(true)}
-            className="shrink-0 rounded-control p-1 text-muted-foreground hover:bg-muted hover:text-primary"
-          >
-            <Braces className="h-3.5 w-3.5" />
-          </button>
-        )}
-      </div>
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent size="md" className="tw-scope">
-          <DialogHeader>
-            <FormDialogTitle icon={Eye}>Giá trị đầy đủ — {rule.ruleCode}</FormDialogTitle>
-          </DialogHeader>
-          <pre className="max-h-[50vh] overflow-auto rounded-control border border-border bg-muted p-3 font-mono text-xs leading-relaxed text-foreground">
-            {JSON.stringify(rule.value, null, 2)}
-          </pre>
-        </DialogContent>
-      </Dialog>
-    </>
+    </EntityDialog>
   );
 }
 
@@ -439,6 +168,7 @@ export default function BusinessRuleAdmin() {
   const logout = useAuthStore((s) => s.logout);
   const user = useAuthStore((s) => s.user);
   const [tableKey, setTableKey] = useState(0);
+  const [viewingRule, setViewingRule] = useState<BusinessRule | null>(null);
   const [editingRule, setEditingRule] = useState<BusinessRule | null>(null);
   const [resettingRule, setResettingRule] = useState<BusinessRule | null>(null);
   const [historyRule, setHistoryRule] = useState<BusinessRule | null>(null);
@@ -514,7 +244,7 @@ export default function BusinessRuleAdmin() {
       id: 'value',
       header: 'Giá trị hiện hành',
       size: 220,
-      cell: ({ row }) => <ValueCell rule={row.original} />,
+      cell: ({ row }) => <span className="block max-w-64 truncate font-mono text-sm" title={formatRuleValue(row.original.value)}>{formatRuleValue(row.original.value)}</span>,
     },
     {
       id: 'state',
@@ -564,6 +294,7 @@ export default function BusinessRuleAdmin() {
           { key: 'export', label: 'Xuất CSV', onSelect: handleExport },
         ]}
         rowActions={[
+          { key: 'view', label: 'Xem chi tiết', onSelect: (row) => setViewingRule(row) },
           { key: 'edit', label: 'Chỉnh sửa', icon: <Pencil />, onSelect: (row) => setEditingRule(row) },
           { key: 'history', label: 'Xem lịch sử', icon: <History />, onSelect: (row) => setHistoryRule(row) },
           {
@@ -583,8 +314,9 @@ export default function BusinessRuleAdmin() {
         ]}
       />
 
-      <CreateRuleDialog open={createOpen} onClose={() => setCreateOpen(false)} onSaved={reload} />
-      <EditRuleDialog rule={editingRule} onClose={() => setEditingRule(null)} onSaved={reload} />
+      {createOpen && <BusinessRuleDialog mode="create" rule={null} onClose={() => setCreateOpen(false)} onSaved={reload} />}
+      <BusinessRuleDialog mode="view" rule={viewingRule} onClose={() => setViewingRule(null)} onSaved={reload} />
+      <BusinessRuleDialog mode="edit" rule={editingRule} onClose={() => setEditingRule(null)} onSaved={reload} />
       <ResetRuleDialog rule={resettingRule} onClose={() => setResettingRule(null)} onSaved={reload} />
       <HistoryDialog rule={historyRule} onClose={() => setHistoryRule(null)} />
       <ConfirmDialog
