@@ -159,7 +159,7 @@ export function DashboardOverview({ days, onDaysChange, onRefresh }: {
         <Panel title="Việc cần xử lý">
           <ul className="space-y-2 text-sm">
             <li><Link className="text-primary hover:underline" to={PATHS.admin.questionIssueReports}>Báo lỗi câu hỏi · {data.pending.questions}</Link></li>
-            <li><Link className="text-primary hover:underline" to={PATHS.admin.monitoringItems}>Báo cáo câu trả lời AI · {data.pending.ai}</Link></li>
+            <li><Link className="text-primary hover:underline" to={PATHS.admin.aiOperations}>Báo cáo câu trả lời AI · {data.pending.ai}</Link></li>
             <li><Link className="text-primary hover:underline" to={PATHS.admin.adminReportItems}>Phản hồi người dùng · {data.pending.feedback}</Link></li>
           </ul>
         </Panel>
