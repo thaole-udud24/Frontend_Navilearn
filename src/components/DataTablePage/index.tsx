@@ -20,13 +20,17 @@ import {
   RefreshCw,
   Search,
 } from 'lucide-react';
+import { toast } from 'sonner';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { getEnumLabel } from '@/constants/enumLabels';
+import type { FilterOption } from './types';
 import { useDebounce } from '@/hooks/useDebounce';
+import { toCsv } from '@/utils/csv';
 import { cn } from '@/lib/utils';
 import { Toolbar } from './Toolbar';
 import { Pagination } from './Pagination';
@@ -250,15 +254,23 @@ export function DataTablePage<T>({
     reloadToken.current,
   ]);
 
+  const tableData = isManual ? remoteRows : (staticData ?? []);
+  const hasAnyRowAction =
+    Boolean(rowActions?.length) &&
+    (tableData.length === 0 || tableData.some((row) => rowActions!.some((a) => !a.hidden?.(row))));
+
   const fullColumnOrder = useMemo(
-    () => [SELECT_COL, INDEX_COL, ...userColumnOrder, ACTIONS_COL],
-    [userColumnOrder],
+    () =>
+      hasAnyRowAction
+        ? [SELECT_COL, INDEX_COL, ...userColumnOrder, ACTIONS_COL]
+        : [SELECT_COL, INDEX_COL, ...userColumnOrder],
+    [userColumnOrder, hasAnyRowAction],
   );
 
   const tableColumns = useMemo<ColumnDef<T>[]>(() => {
     const wrapped = columns.map((col) => {
       const label = typeof col.header === 'string' ? col.header : undefined;
-      const meta = col.meta as { enableColumnSearch?: boolean; filterOptions?: string[] } | undefined;
+      const meta = col.meta as { enableColumnSearch?: boolean; filterOptions?: FilterOption[] } | undefined;
       const hasChrome = !!meta?.enableColumnSearch || !!meta?.filterOptions?.length;
       // A caller that doesn't size its column (most don't) used to get a flat 200px regardless of
       // whether the header says "Vai trò" or "Đăng nhập gần nhất" — estimate from the label's own
@@ -339,10 +351,8 @@ export function DataTablePage<T>({
       },
     };
 
-    return [selectCol, indexCol, ...wrapped, actionsCol];
-  }, [columns, rowActions, isManual]);
-
-  const tableData = isManual ? remoteRows : (staticData ?? []);
+    return hasAnyRowAction ? [selectCol, indexCol, ...wrapped, actionsCol] : [selectCol, indexCol, ...wrapped];
+  }, [columns, rowActions, isManual, hasAnyRowAction]);
 
   const table = useReactTable({
     data: tableData,
@@ -412,6 +422,35 @@ export function DataTablePage<T>({
     setColumnSizing({});
   };
 
+  const handleDefaultExportCsv = () => {
+    const exportRows = isManual ? table.getRowModel().rows : table.getFilteredRowModel().rows;
+    if (exportRows.length === 0) {
+      toast.info('Không có dữ liệu để xuất');
+      return;
+    }
+    const exportCols = table
+      .getVisibleLeafColumns()
+      .filter((col) => col.id !== SELECT_COL && col.id !== INDEX_COL && col.id !== ACTIONS_COL)
+      .map((col) => ({
+        header: typeof col.columnDef.header === 'string' ? col.columnDef.header : col.id,
+        value: (row: (typeof exportRows)[number]) => {
+          const v = row.getValue(col.id);
+          if (v === null || v === undefined) return '';
+          if (typeof v === 'object') return JSON.stringify(v);
+          return v;
+        },
+      }));
+    const csv = toCsv(exportRows, exportCols);
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `navilearn-export-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success(`Đã xuất ${exportRows.length} dòng ra tệp CSV`);
+  };
+
   return (
     <div className="min-w-0 rounded-card border border-border bg-card shadow-card">
       <div className="p-3">
@@ -435,7 +474,7 @@ export function DataTablePage<T>({
           isFetching={isFetching}
           onRefresh={reload}
           toolbarActions={toolbarActions}
-          onExportCsv={onExportCsv ? () => onExportCsv(globalFilter) : undefined}
+          onExportCsv={onExportCsv ? () => onExportCsv(globalFilter) : handleDefaultExportCsv}
           isExportingCsv={isExportingCsv}
           selectedRows={selectedRows}
           bulkActions={bulkActions}
@@ -474,7 +513,11 @@ export function DataTablePage<T>({
                     <TableHead
                       key={header.id}
                       className={cn(
-                        'relative h-14 whitespace-nowrap border-r border-border/70 text-[14px] font-semibold text-foreground last:border-r-0',
+                        'relative h-14 whitespace-nowrap text-[14px] font-semibold text-foreground last:border-r-0',
+                        // Only columns with a real drag handle (below) get the "looks resizable"
+                        // border — a fixed-width column (checkbox/TT/Thao tác) showing the exact
+                        // same divider was confusing people into trying to drag it for nothing.
+                        isFixedCol ? 'border-r border-border/30' : 'border-r border-border/70',
                         header.column.id === SELECT_COL && 'sticky left-0 z-30 bg-muted',
                         header.column.id === INDEX_COL && `sticky z-30 bg-muted`,
                         header.column.id === ACTIONS_COL &&
@@ -612,7 +655,7 @@ function ColumnHeaderCell({
 }: {
   label: string;
   column: ColumnHeaderCellColumn;
-  meta?: { enableColumnSearch?: boolean; filterOptions?: string[] };
+  meta?: { enableColumnSearch?: boolean; filterOptions?: FilterOption[] };
 }) {
   const [searchOpen, setSearchOpen] = useState(false);
   const filterValue = (column.getFilterValue() as { search?: string; values?: string[] }) ?? {};
@@ -659,32 +702,53 @@ function ColumnHeaderCell({
               type="button"
               aria-label={`Lọc theo ${label}`}
               className={cn(
-                'rounded-badge p-0.5 hover:bg-border/60',
-                filterValue.values?.length && 'text-primary',
+                'inline-flex items-center gap-1 rounded-badge px-1 py-0.5 transition-colors hover:bg-border/60',
+                filterValue.values?.length && 'bg-primary/10 text-primary',
               )}
             >
               <Filter className="h-3.5 w-3.5" />
+              {!!filterValue.values?.length && (
+                <span className="text-[10px] font-bold leading-none">{filterValue.values.length}</span>
+              )}
             </button>
           </PopoverTrigger>
-          <PopoverContent className="tw-scope w-56" align="start">
-            <ul className="space-y-1">
+          <PopoverContent className="tw-scope w-60 p-2.5" align="start">
+            <ul className="max-h-60 space-y-0.5 overflow-y-auto">
               {meta.filterOptions.map((opt) => {
-                const checked = filterValue.values?.includes(opt) ?? false;
+                const value = typeof opt === 'string' ? opt : opt.value;
+                const optLabel = typeof opt === 'string' ? getEnumLabel(opt) : opt.label;
+                const checked = filterValue.values?.includes(value) ?? false;
                 return (
-                  <li key={opt} className="flex items-center gap-2">
-                    <Checkbox
-                      checked={checked}
-                      onCheckedChange={(v) => {
-                        const current = filterValue.values ?? [];
-                        const values = v ? [...current, opt] : current.filter((x) => x !== opt);
-                        column.setFilterValue({ ...filterValue, values });
-                      }}
-                    />
-                    <span className="text-sm">{opt}</span>
+                  <li key={value}>
+                    <label className="flex cursor-pointer items-center gap-2 rounded-badge px-1.5 py-1.5 text-sm text-foreground transition-colors hover:bg-muted">
+                      <Checkbox
+                        checked={checked}
+                        onCheckedChange={(v) => {
+                          const current = filterValue.values ?? [];
+                          const values = v ? [...current, value] : current.filter((x) => x !== value);
+                          column.setFilterValue({ ...filterValue, values });
+                        }}
+                      />
+                      <span className="min-w-0 flex-1 truncate">{optLabel}</span>
+                    </label>
                   </li>
                 );
               })}
             </ul>
+            {!!filterValue.values?.length && (
+              <div className="mt-2 flex items-center justify-between border-t border-border pt-2">
+                <span className="text-xs text-muted-foreground">
+                  Đã chọn {filterValue.values.length}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => column.setFilterValue({ ...filterValue, values: [] })}
+                  className="text-xs font-semibold text-primary hover:underline"
+                >
+                  Xóa lọc
+                </button>
+              </div>
+            )}
           </PopoverContent>
         </Popover>
       )}

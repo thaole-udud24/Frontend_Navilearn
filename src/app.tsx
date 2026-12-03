@@ -1,48 +1,13 @@
-import { useEffect, useState } from 'react';
-import { ConfigProvider } from 'antd';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider } from 'react-router-dom';
 import { queryClient } from '@/services/queryClient';
 import { router } from '@/routes';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { Toaster } from '@/components/ui/sonner';
-import { useAuthStore } from '@/hooks/useAuth';
-import { me } from '@/services/account/account.auth.api';
-import { STORAGE_KEYS } from '@/constants/storageKeys';
+import { AuthProvider, useAuthContext } from '@/contexts/AuthContext';
 
-// Entry composition only — attaches providers, no business logic.
-export function App() {
-  const setUser = useAuthStore((state) => state.setUser);
-  const [authReady, setAuthReady] = useState(false);
-
-  useEffect(() => {
-    let active = true;
-    const hasSession = Boolean(
-      localStorage.getItem(STORAGE_KEYS.ACCESS_TOKEN) || localStorage.getItem(STORAGE_KEYS.REFRESH_TOKEN),
-    );
-
-    if (!hasSession) {
-      setAuthReady(true);
-      return () => {
-        active = false;
-      };
-    }
-
-    me()
-      .then((user) => {
-        if (active) setUser(user);
-      })
-      .catch(() => {
-        if (active) setUser(null);
-      })
-      .finally(() => {
-        if (active) setAuthReady(true);
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [setUser]);
+function AppProviders() {
+  const { authReady } = useAuthContext();
 
   if (!authReady) {
     return (
@@ -54,12 +19,19 @@ export function App() {
 
   return (
     <ErrorBoundary>
-      <ConfigProvider>
-        <QueryClientProvider client={queryClient}>
-          <RouterProvider router={router} />
-          <Toaster position="top-right" />
-        </QueryClientProvider>
-      </ConfigProvider>
+      <QueryClientProvider client={queryClient}>
+        <RouterProvider router={router} />
+        <Toaster position="top-right" />
+      </QueryClientProvider>
     </ErrorBoundary>
+  );
+}
+
+// Entry composition only — AuthProvider owns the login state and session restore.
+export function App() {
+  return (
+    <AuthProvider>
+      <AppProviders />
+    </AuthProvider>
   );
 }

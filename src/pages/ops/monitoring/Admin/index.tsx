@@ -13,6 +13,7 @@ import { DataTablePage } from '@/components/DataTablePage';
 import { Card, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { StatusBadge } from '@/components/StatusBadge';
+import { EmptyValue } from '@/components/DetailView';
 import type { ApiError } from '@/services/apiError';
 import { getAiAssistAdminOverview } from '@/services/ai-assist';
 import type { AiAssistAdminOverview } from '@/services/ai-assist/types';
@@ -70,13 +71,12 @@ export default function AdminMonitoringItemsPage() {
       {
         id: 'owner',
         header: 'Người yêu cầu',
-        accessorFn: (r) => r.owner?.fullName || r.owner?.email || '—',
+        accessorFn: (r) => r.owner?.fullName || r.owner?.email || 'Chưa có',
         size: 200,
-        cell: ({ row }) => (
-          <span className="text-muted-foreground">
-            {row.original.owner?.fullName || row.original.owner?.email || '—'}
-          </span>
-        ),
+        cell: ({ row }) => {
+          const label = row.original.owner?.fullName || row.original.owner?.email;
+          return label ? <span className="text-muted-foreground">{label}</span> : <EmptyValue />;
+        },
       },
       {
         id: 'status',

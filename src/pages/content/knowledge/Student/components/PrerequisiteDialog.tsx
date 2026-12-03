@@ -5,6 +5,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogHeader } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { FormDialogFooter, FormDialogTitle } from '@/components/DialogForm';
+import { EmptyValue } from '@/components/DetailView';
 import type { KnowledgeNode } from '@/services/knowledge/types';
 import { pathOf, transitiveDependents } from '../treeUtils';
 
@@ -35,9 +36,11 @@ function PrerequisiteForm({
   const [search, setSearch] = useState('');
   // A concept that already depends on this one cannot also be its prerequisite (it would form a loop).
   const blocked = transitiveDependents(node.id, nodes);
-  const candidates = nodes
-    .filter((n) => n.level === 'concept' && n.status === 'active' && n.id !== node.id)
-    .filter((n) => n.name.toLowerCase().includes(search.trim().toLowerCase()));
+  const available = nodes.filter((n) => n.level === 'concept' && n.status === 'active' && n.id !== node.id);
+  const availableIds = new Set(available.map(({ id }) => id));
+  const namesById = new Map(nodes.map(({ id, name }) => [id, name]));
+  const unavailable = [...selected].filter((id) => !availableIds.has(id));
+  const candidates = available.filter((n) => n.name.toLowerCase().includes(search.trim().toLowerCase()));
 
   const toggle = (id: string, checked: boolean) =>
     setSelected((old) => {
@@ -55,6 +58,20 @@ function PrerequisiteForm({
       <p className="text-sm text-muted-foreground">
         Chọn các khái niệm cần học trước «<strong>{node.name}</strong>».
       </p>
+      {unavailable.length > 0 && (
+        <div className="space-y-1 text-sm">
+          <p className="text-muted-foreground">Bỏ các tiên quyết đã ngừng sử dụng trước khi lưu.</p>
+          <ul className="max-h-24 space-y-1 overflow-y-auto">
+            {unavailable.map((id) => (
+              <li key={id}>
+                <button type="button" className="text-left font-medium text-primary underline" onClick={() => toggle(id, false)}>
+                  Bỏ tiên quyết {namesById.get(id) ?? 'không khả dụng'}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       <label className="relative block">
         <span className="sr-only">Tìm khái niệm</span>
         <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -78,7 +95,7 @@ function PrerequisiteForm({
                 <span className="min-w-0">
                   <span className="block font-medium">{candidate.name}</span>
                   <span className="block truncate text-xs text-muted-foreground">
-                    {pathOf(candidate, nodes).join(' › ') || '—'}
+                    {pathOf(candidate, nodes).join(' › ') || <EmptyValue label="Kiến thức gốc" />}
                     {disabled && ' · đang phụ thuộc vào khái niệm này'}
                   </span>
                 </span>
@@ -91,6 +108,7 @@ function PrerequisiteForm({
         onCancel={onCancel}
         submitLabel={`Lưu (${selected.size})`}
         submitting={submitting}
+        disabled={unavailable.length > 0}
         onSubmit={() => onSave([...selected])}
       />
     </>
@@ -101,7 +119,7 @@ function PrerequisiteForm({
 export function PrerequisiteDialog({ node, nodes, submitting, onOpenChange, onSave }: PrerequisiteDialogProps) {
   return (
     <Dialog open={!!node} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className="max-w-lg overflow-y-auto">
         {node && (
           <PrerequisiteForm
             node={node}

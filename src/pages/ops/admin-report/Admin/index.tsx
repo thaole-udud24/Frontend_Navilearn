@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ClampLine, DataTablePage } from '@/components/DataTablePage';
 import { StatusBadge } from '@/components/StatusBadge';
+import { EmptyValue } from '@/components/DetailView';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   listAdminReportItems,
@@ -108,7 +109,7 @@ export default function AdminReportItemsAdminPage() {
     {
       accessorKey: 'issueType',
       header: 'Loại sự cố',
-      cell: ({ getValue }) => ISSUE_TYPE_LABEL[getValue<AdminReportIssueType>()] ?? '—',
+      cell: ({ getValue }) => ISSUE_TYPE_LABEL[getValue<AdminReportIssueType>()] ?? <EmptyValue label="Không xác định" />,
     },
     {
       accessorKey: 'status',

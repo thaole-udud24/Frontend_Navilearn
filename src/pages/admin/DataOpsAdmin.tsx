@@ -7,6 +7,7 @@ import { useAuthStore } from '@/hooks/useAuth';
 import { PATHS } from '@/routes/paths';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { Input } from '@/components/ui/input';
 import { toApiError } from '@/services/apiError';
 import {
@@ -31,6 +32,7 @@ export default function DataOpsAdmin() {
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [restoreTarget, setRestoreTarget] = useState<BackupRecord | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -74,13 +76,15 @@ export default function DataOpsAdmin() {
     finally { setBusy(false); }
   };
 
-  const restore = async (backup: BackupRecord) => {
-    if (!window.confirm('Khôi phục bản sao vào cơ sở dữ liệu riêng? Dữ liệu đang dùng sẽ không bị ghi đè.')) return;
+  const restore = (backup: BackupRecord) => setRestoreTarget(backup);
+
+  const confirmRestore = async () => {
+    if (!restoreTarget) return;
     setBusy(true);
-    try { const result = await restoreBackup(backup._id); setRestoredDatabase(result.targetDatabase); setRestoredUploadDir(result.targetUploadDir);
+    try { const result = await restoreBackup(restoreTarget._id); setRestoredDatabase(result.targetDatabase); setRestoredUploadDir(result.targetUploadDir);
       toast.success('Đã khôi phục dữ liệu vào cơ sở dữ liệu riêng'); }
     catch (error) { toast.error(toApiError(error).message); }
-    finally { setBusy(false); }
+    finally { setBusy(false); setRestoreTarget(null); }
   };
 
   return <AppShell menu={adminMenu} title="Sao lưu và lưu giữ" breadcrumb={['Trang chủ', 'Dữ liệu', 'Sao lưu và lưu giữ']}
@@ -125,5 +129,14 @@ export default function DataOpsAdmin() {
           <p>Bản sao: {storage.backups.count} bản / {bytes(storage.backups.sizeBytes)}</p></div>}
       </Card>
     </div>
+    <ConfirmDialog
+      open={Boolean(restoreTarget)}
+      onOpenChange={(open) => { if (!open) setRestoreTarget(null); }}
+      title="Khôi phục bản sao lưu"
+      description="Khôi phục bản sao vào cơ sở dữ liệu riêng? Dữ liệu đang dùng sẽ không bị ghi đè."
+      confirmLabel="Khôi phục"
+      destructive={false}
+      onConfirm={() => void confirmRestore()}
+    />
   </AppShell>;
 }

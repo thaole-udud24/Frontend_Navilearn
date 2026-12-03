@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -18,6 +18,8 @@ import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { StatusBadge } from '@/components/StatusBadge';
 import { DocumentPreviewDialog } from '@/components/DocumentPreviewDialog';
 import { DataTablePage, ClampLine } from '@/components/DataTablePage';
+import { EmptyValue } from '@/components/DetailView';
+import type { FetchParams } from '@/components/DataTablePage/types';
 import {
   analyzeStudentDocument,
   listStudentDocuments,
@@ -30,7 +32,7 @@ import { DOCUMENT_ROLES } from '@/services/student-document/types';
 import type { DocumentRole, StudentDocument, UpdateStudentDocumentInput } from '@/services/student-document/types';
 import { ENDPOINTS } from '@/services/endpoints';
 import { getKnowledgeTree } from '@/services/knowledge';
-import { listAllStudentSubjects, type StudentSubject } from '@/services/student-subject';
+import type { StudentSubject } from '@/services/student-subject';
 import { toCsv } from '@/utils/csv';
 import { saveBlob } from '@/utils/download';
 import type { ApiError } from '@/services/apiError';
@@ -320,12 +322,10 @@ export default function MyDocumentsPage() {
   const user = useAuthStore((s) => s.user);
   const [tableKey, setTableKey] = useState(0);
   const [searchContent, setSearchContent] = useState(false);
-  const { selectedSubjectId } = useSelectedSubject();
-  const { data: courseData } = useQuery({ queryKey: ['document-courses'], queryFn: listAllStudentSubjects });
-  const courses = courseData ?? [];
+  const { selectedSubjectId, selectedSubject, subjects: courses, loaded: coursesLoaded, error: courseError, reload: reloadCourses } = useSelectedSubject();
   const [courseSelection, setCourseSelection] = useState<string>();
-  const subjectFilter = courseSelection ?? courses.find((course) =>
-    (typeof course.concept === 'string' ? course.concept : course.concept?._id) === selectedSubjectId)?._id ?? '';
+  const subjectFilter = courseSelection ?? selectedSubject?._id ?? '';
+  const scopePending = courseSelection === undefined && Boolean(selectedSubjectId) && !selectedSubject;
   const [preview, setPreview] = useState<StudentDocument | null>(null);
   const [analysis, setAnalysis] = useState<StudentDocument | null>(null);
   const [uploadOpen, setUploadOpen] = useState(false);
@@ -337,6 +337,22 @@ export default function MyDocumentsPage() {
   const [deleting, setDeleting] = useState<StudentDocument | null>(null);
   const [analyzedDoc, setAnalyzedDoc] = useState<StudentDocument | null>(null);
   const [exportingCsv, setExportingCsv] = useState(false);
+
+  const fetchDocuments = useCallback(async ({ page, pageSize, search }: FetchParams) => {
+    const studentSubject = subjectFilter || undefined;
+    if (!searchContent && search.trim()) {
+      const filtered = await loadMatchingDocuments(studentSubject, search);
+      const start = (page - 1) * pageSize;
+      return { data: filtered.slice(start, start + pageSize), total: filtered.length };
+    }
+    const result = await listStudentDocuments({
+      page,
+      limit: pageSize,
+      studentSubject,
+      ...(searchContent ? { contentSearch: search.trim().slice(0, 200) || undefined } : {}),
+    });
+    return { data: result.data, total: result.meta?.total ?? result.data.length };
+  }, [searchContent, subjectFilter]);
 
   const reload = () => setTableKey((k) => k + 1);
 
@@ -418,7 +434,7 @@ export default function MyDocumentsPage() {
         const course = courses.find((item) => item._id === row.original.studentSubject);
         const node = row.original.knowledgeNode;
         return <div>
-          {course ? courseName(course) : conceptName(row.original.concept) ?? '—'}
+          {course ? courseName(course) : conceptName(row.original.concept) || <EmptyValue />}
           {node && typeof node !== 'string' && <p className="text-xs text-muted-foreground">{NODE_LABEL[node.level]} · {node.name}</p>}
         </div>;
       },
@@ -426,7 +442,10 @@ export default function MyDocumentsPage() {
     {
       accessorKey: 'description',
       header: 'Mô tả',
-      cell: ({ getValue }) => <ClampLine text={getValue<string>() || '—'} />,
+      cell: ({ getValue }) => {
+        const v = getValue<string>();
+        return v?.trim() ? <ClampLine text={v} /> : <EmptyValue />;
+      },
     },
     {
       id: 'tags',
@@ -441,7 +460,7 @@ export default function MyDocumentsPage() {
             ))}
           </span>
         ) : (
-          '—'
+          <EmptyValue />
         ),
     },
     {
@@ -480,17 +499,34 @@ export default function MyDocumentsPage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <CourseSelect courses={courses} value={subjectFilter} onChange={setCourseSelection} empty="Tất cả môn học" />
+          <CourseSelect
+            courses={courses}
+            value={subjectFilter}
+            onChange={setCourseSelection}
+            empty={scopePending ? 'Môn học đã chọn' : 'Tất cả môn học'}
+            disabled={!coursesLoaded}
+          />
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" checked={searchContent} onChange={(event) => setSearchContent(event.target.checked)} />
             Tìm trong nội dung
           </label>
-          <Button type="button" onClick={() => setUploadOpen(true)}>
+          <Button type="button" disabled={scopePending} onClick={() => setUploadOpen(true)}>
             <Upload className="h-4 w-4" /> Tải lên
           </Button>
         </div>
       </div>
-      <DataTablePage<StudentDocument>
+      {courseError && (!coursesLoaded || scopePending) && (
+        <div className="mb-4 flex flex-wrap items-center gap-3">
+          <p role="alert" className="text-sm text-danger">
+            {scopePending ? 'Không tải được môn học đã chọn.' : 'Không tải được danh sách môn học.'}
+          </p>
+          <Button type="button" variant="outline" onClick={() => void reloadCourses()}>Thử lại</Button>
+        </div>
+      )}
+      {scopePending && !courseError && (
+        <p role="status" className="text-sm text-muted-foreground">Đang tải môn học đã chọn…</p>
+      )}
+      {!scopePending && <DataTablePage<StudentDocument>
         key={`${tableKey}:${subjectFilter}:${searchContent}`}
         columns={columns}
         getRowId={(r) => r._id}
@@ -498,25 +534,7 @@ export default function MyDocumentsPage() {
         emptyLabel="Bạn chưa tải lên tài liệu nào"
         onExportCsv={exportCsv}
         isExportingCsv={exportingCsv}
-        fetcher={async ({ page, pageSize, search }) => {
-          const studentSubject = subjectFilter || undefined;
-          if (searchContent) {
-            const result = await listStudentDocuments({
-              page,
-              limit: pageSize,
-              studentSubject,
-              contentSearch: search.trim().slice(0, 200) || undefined,
-            });
-            return { data: result.data, total: result.meta?.total ?? result.data.length };
-          }
-          if (search.trim()) {
-            const filtered = await loadMatchingDocuments(studentSubject, search);
-            const start = (page - 1) * pageSize;
-            return { data: filtered.slice(start, start + pageSize), total: filtered.length };
-          }
-          const res = await listStudentDocuments({ page, limit: pageSize, studentSubject });
-          return { data: res.data, total: res.meta?.total ?? res.data.length };
-        }}
+        fetcher={fetchDocuments}
         rowActions={[
           { key: 'analysis', label: 'Xem kết quả AI', icon: <Sparkles />, onSelect: setAnalysis },
           {
@@ -544,7 +562,7 @@ export default function MyDocumentsPage() {
           },
           { key: 'delete', label: 'Xoá', icon: <Trash2 />, danger: true, onSelect: (row) => setDeleting(row) },
         ]}
-      />
+      />}
 
       <Dialog open={!!analyzedDoc} onOpenChange={(v) => !v && setAnalyzedDoc(null)}>
         <DialogContent size="md" className="tw-scope">

@@ -17,7 +17,6 @@ import TodayPage from '@/pages/student/Today';
 import ResourcesPage from '@/pages/student/Resources';
 import MyDocumentsPage from '@/pages/student/MyDocuments';
 import CourseResourcesPage from '@/pages/student/CourseResources';
-import TemplateItemsPage from '@/pages/_template/Student';
 import StudentAccountItemsPage from '@/pages/accounts/account/Student';
 import StudentRiskItemsPage from '@/pages/planning/risk/Student';
 import StudentProfilePage from '@/pages/accounts/account/Student/Profile';
@@ -73,6 +72,3 @@ export const studentShellRoutes = [
   { path: 'profile', element: createElement(StudentProfilePage) },
   { path: 'change-password', element: createElement(StudentChangePasswordPage) },
 ];
-
-// Kept as a live reference for scaffolding new modules the same way; not linked from the sidebar.
-export const studentLegacyRoutes = [{ path: 'template-items', element: createElement(TemplateItemsPage) }];

@@ -14,6 +14,7 @@ import { listAssets } from '@/services/asset';
 import type { Asset } from '@/services/asset/types';
 import { ENDPOINTS } from '@/services/endpoints';
 import { DocumentPreviewDialog } from '@/components/DocumentPreviewDialog';
+import { EmptyValue } from '@/components/DetailView';
 
 const conceptName = (c: Asset['concept']) => (!c ? '' : typeof c === 'string' ? c : c.name);
 const conceptId = (c: Asset['concept']) => (!c ? null : typeof c === 'string' ? c : c._id);
@@ -37,7 +38,7 @@ const columns: ColumnDef<Asset>[] = [
       </span>
     ),
   },
-  { id: 'concept', header: 'Môn học', cell: ({ row }) => conceptName(row.original.concept) || '—' },
+  { id: 'concept', header: 'Môn học', cell: ({ row }) => conceptName(row.original.concept) || <EmptyValue /> },
   {
     id: 'format',
     header: 'Định dạng',

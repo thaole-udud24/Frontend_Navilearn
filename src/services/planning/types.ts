@@ -1,4 +1,5 @@
-export type PlanStatus = 'proposed' | 'active' | 'superseded';
+// WP-12/14: + 'rejected'/'expired' (vòng đời đề xuất), 'paused' (cascade theo mục tiêu tạm dừng).
+export type PlanStatus = 'proposed' | 'active' | 'superseded' | 'paused' | 'rejected' | 'expired';
 export type SessionStatus = 'planned' | 'done' | 'missed' | 'cancelled';
 /** Chặng (stage) lock state, computed by the BE from the plan's sessions — never set by the client. */
 export type StageStatus = 'locked' | 'available' | 'completed';
@@ -57,6 +58,10 @@ export interface Plan {
   coverage?: PlanCoverage | null;
   replaces: string | null;
   sessions: PlanSession[];
+  // WP-14 (BR-N06.2/3): cấp "reschedule" tự áp dụng — autoApplied=true trong lúc còn trong hạn
+  // undoUntil cho nút "Hoàn tác" trên FE.
+  autoApplied?: boolean;
+  undoUntil?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -109,6 +114,10 @@ export interface Goal {
   /** "Điểm mong muốn" — a 0-10 exam score (Phase C), not a mastery %. */
   targetScore?: number | null;
   examName?: string | null;
+  // WP-06 (BR-N09): nay có ô chọn trên wizard (LUONG_E2E_DON_GIAN việc 1).
+  examType?: 'midterm' | 'final' | 'retake' | 'other' | null;
+  name?: string | null;
+  nameIsCustom?: boolean;
   startDate?: string | null;
   studyDays?: number | null;
   minutesPerDay?: number | null;
@@ -125,6 +134,12 @@ export interface Goal {
   pauseReason?: string | null;
   examResultScore?: number | null;
   closingNote?: string | null;
+  // WP-13 (BR-N10.4): bản tổng kết khi completed/expired — snapshot, không tính lại ở FE.
+  summary?: {
+    averageScore: number | null;
+    weakConcepts: { conceptId: string; name: string; score: number }[];
+    generatedAt: string | null;
+  } | null;
   activatedAt?: string | null;
   pausedAt?: string | null;
   closedAt?: string | null;
@@ -155,6 +170,7 @@ export interface CreateGoalInput {
   importance?: number;
   targetScore?: number;
   examName?: string;
+  examType?: 'midterm' | 'final' | 'retake' | 'other';
   startDate?: string;
   studyDays?: number;
   minutesPerDay?: number;

@@ -3,11 +3,11 @@ import { cn } from '@/lib/utils';
 export type StatusBadgeVariant = 'success' | 'warning' | 'danger' | 'info' | 'neutral';
 
 const VARIANT_CLASS: Record<StatusBadgeVariant, string> = {
-  success: 'bg-success/10 text-success',
-  warning: 'bg-warning/10 text-warning',
-  danger: 'bg-danger/10 text-danger',
-  info: 'bg-info/10 text-info',
-  neutral: 'bg-muted-foreground/10 text-muted-foreground',
+  success: 'bg-[var(--status-success-soft)] text-[var(--mint-foreground)] dark:text-[var(--status-success)]',
+  warning: 'bg-[var(--status-warning-soft)] text-[var(--amber-foreground)] dark:text-[var(--status-warning)]',
+  danger: 'bg-[var(--status-danger-soft)] text-[var(--blush-foreground)] dark:text-[var(--status-danger)]',
+  info: 'bg-[var(--status-info-soft)] text-[var(--brand-deep)] dark:text-[var(--brand-primary)]',
+  neutral: 'bg-muted text-muted-foreground',
 };
 
 interface StatusBadgeProps {

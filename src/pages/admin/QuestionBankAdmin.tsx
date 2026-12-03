@@ -33,7 +33,11 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogBody, DialogContent, DialogHeader } from '@/components/ui/dialog';
 import { DetailRow, FormDialogFooter, FormDialogTitle, FormField } from '@/components/DialogForm';
+import { EmptyValue } from '@/components/DetailView';
 import { ClampLine, DataTablePage } from '@/components/DataTablePage';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { PromptDialog } from '@/components/PromptDialog';
+import { getEnumLabel } from '@/constants/enumLabels';
 import { StatusBadge } from '@/components/StatusBadge';
 import { SourceBadge } from '@/components/SourceBadge';
 import { StatCard } from '@/components/StatCard';
@@ -333,7 +337,7 @@ function ViewQuestionDialog({ question, onClose }: { question: Question | null; 
                   </div>
                 </DetailRow>
               ) : (
-                <DetailRow label="Đáp án tham khảo">{question.referenceAnswer || '—'}</DetailRow>
+                <DetailRow label="Đáp án tham khảo">{question.referenceAnswer}</DetailRow>
               )}
             </div>
           </DialogBody>
@@ -544,7 +548,7 @@ function QualityStatsPanel() {
       header: 'Tỉ lệ đúng',
       cell: ({ getValue }) => {
         const v = getValue<number | null>();
-        return v == null ? '—' : `${v}%`;
+        return v == null ? <EmptyValue label="Chưa có lượt làm" /> : `${v}%`;
       },
     },
     { accessorKey: 'openIssueCount', header: 'Báo lỗi đang mở' },
@@ -672,6 +676,8 @@ export default function QuestionBankAdmin() {
   const initialGenConcept = searchParams.get('genConcept') ?? undefined;
   const [aiDraftOpen, setAiDraftOpen] = useState(!!initialGenConcept);
   const [viewing, setViewing] = useState<Question | null>(null);
+  const [importOpen, setImportOpen] = useState(false);
+  const [regradeTarget, setRegradeTarget] = useState<{ question: Question; affectedCount: number } | null>(null);
   const [stats, setStats] = useState({ total: 0, mcq: 0, essay: 0, archived: 0 });
 
   useEffect(() => {
@@ -709,6 +715,7 @@ export default function QuestionBankAdmin() {
       accessorKey: 'difficulty',
       header: 'Độ khó',
       meta: { filterOptions: ['easy', 'medium', 'hard'] },
+      cell: ({ getValue }) => getEnumLabel(getValue<string>()),
     },
     { accessorKey: 'points', header: 'Điểm' },
     {
@@ -824,20 +831,7 @@ export default function QuestionBankAdmin() {
               {
                 key: 'import',
                 label: 'Nhập câu hỏi (dán JSON)',
-                onSelect: async () => {
-                  const raw = window.prompt(
-                    'Dán danh sách câu hỏi dạng JSON (mảng object concept/type/text/options...)',
-                  );
-                  if (!raw) return;
-                  try {
-                    const items = JSON.parse(raw);
-                    const res = await importQuestions(items);
-                    toast(`Đã nhập ${res.createdCount} câu hỏi, ${res.errorCount} lỗi`);
-                    reload();
-                  } catch (err) {
-                    toast.error((err as ApiError)?.message || 'JSON không hợp lệ hoặc nhập câu hỏi thất bại');
-                  }
-                },
+                onSelect: () => setImportOpen(true),
               },
             ]}
             rowActions={[
@@ -894,14 +888,7 @@ export default function QuestionBankAdmin() {
                     toast('Không có bài làm nào bị ảnh hưởng');
                     return;
                   }
-                  if (
-                    window.confirm(
-                      `Có ${preview.affectedAttemptsCount} bài làm sẽ được chấm lại theo nội dung câu hỏi hiện tại. Xác nhận?`,
-                    )
-                  ) {
-                    const result = await confirmRegrade(row._id);
-                    toast(`Đã chấm lại ${result.regradedCount} bài làm`);
-                  }
+                  setRegradeTarget({ question: row, affectedCount: preview.affectedAttemptsCount });
                 },
               },
               {
@@ -945,6 +932,46 @@ export default function QuestionBankAdmin() {
         initialConcept={initialGenConcept}
       />
       <ViewQuestionDialog question={viewing} onClose={() => setViewing(null)} />
+      <PromptDialog
+        open={importOpen}
+        onOpenChange={setImportOpen}
+        title="Nhập câu hỏi (JSON)"
+        description="Dán danh sách câu hỏi dạng JSON (mảng object concept, type, text, options...)."
+        label="Dữ liệu JSON"
+        placeholder='[{"concept": "...", "type": "mcq", "text": "..."}]'
+        multiline
+        rows={6}
+        required
+        confirmLabel="Nhập câu hỏi"
+        onConfirm={async (raw) => {
+          try {
+            const items = JSON.parse(raw);
+            const res = await importQuestions(items);
+            toast.success(`Đã nhập ${res.createdCount} câu hỏi, ${res.errorCount} lỗi`);
+            reload();
+          } catch (err) {
+            throw new Error((err as ApiError)?.message || 'JSON không hợp lệ hoặc nhập câu hỏi thất bại');
+          }
+        }}
+      />
+      <ConfirmDialog
+        open={Boolean(regradeTarget)}
+        onOpenChange={(open) => { if (!open) setRegradeTarget(null); }}
+        title="Xác nhận chấm lại bài làm"
+        description={
+          regradeTarget
+            ? `Có ${regradeTarget.affectedCount} bài làm sẽ được chấm lại theo nội dung câu hỏi hiện tại. Bạn có chắc chắn muốn tiếp tục?`
+            : ''
+        }
+        confirmLabel="Chấm lại"
+        destructive={false}
+        onConfirm={() => {
+          if (!regradeTarget) return;
+          void confirmRegrade(regradeTarget.question._id).then((result) => {
+            toast.success(`Đã chấm lại ${result.regradedCount} bài làm`);
+          });
+        }}
+      />
     </AppShell>
   );
 }

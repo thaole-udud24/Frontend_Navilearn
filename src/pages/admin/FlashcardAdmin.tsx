@@ -98,7 +98,7 @@ function DeckFormDialog({
 
   return (
     <Dialog open={!!editing} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent expandable size="md" className="tw-scope">
+      <DialogContent size="md" className="tw-scope">
         <DialogColorHeader
           icon={Layers}
           tone="amber"
@@ -186,7 +186,7 @@ function CardFormDialog({
 
   return (
     <Dialog open={!!editing} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent expandable size="lg" className="tw-scope">
+      <DialogContent size="md" className="tw-scope">
         <DialogColorHeader
           icon={Pencil}
           tone="amber"

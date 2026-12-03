@@ -33,8 +33,6 @@ interface ToolbarProps<T> {
   onClearSelection: () => void;
 }
 
-const EXPORT_FORMATS = ['Excel', 'CSV', 'PDF'] as const;
-
 export function Toolbar<T>({
   columns,
   order,
@@ -123,7 +121,7 @@ export function Toolbar<T>({
           </DropdownMenu>
         )}
 
-        {onExportCsv ? (
+        {onExportCsv && (
           <Button
             type="button"
             variant="outline"
@@ -133,22 +131,6 @@ export function Toolbar<T>({
           >
             {isExportingCsv ? 'Đang xuất…' : 'Xuất dữ liệu (CSV)'}
           </Button>
-        ) : (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="outline" className="shrink-0 whitespace-nowrap uppercase">
-                Xuất dữ liệu
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent className="tw-scope">
-              {/* shortcut: export actions are stubs for the demo, per spec */}
-              {EXPORT_FORMATS.map((format) => (
-                <DropdownMenuItem key={format} onSelect={() => console.log(`Xuất dữ liệu (${format})`)}>
-                  Xuất {format}
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
         )}
       </div>
 
@@ -159,7 +141,7 @@ export function Toolbar<T>({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
             transition={{ duration: 0.2 }}
-            className="absolute left-0 top-0 z-10 flex h-12 w-full items-center gap-3 rounded-control bg-primary px-3 text-primary-foreground shadow-card"
+            className="absolute left-0 top-0 z-10 flex min-h-12 w-full flex-wrap items-center gap-2 rounded-control bg-primary px-3 py-2 text-primary-foreground shadow-card"
           >
             <span className="text-sm font-medium">Đã chọn {selectedRows.length} dòng</span>
             <div className="flex-1" />

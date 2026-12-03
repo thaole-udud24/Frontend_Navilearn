@@ -2,6 +2,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { AppShell } from '@/layouts/AppShell';
+import { Card } from '@/components/ui/card';
 import { SubjectFilterPill } from '@/components/GlobalSubjectFilter';
 import { useSelectedSubject } from '@/hooks/useSubjectStore';
 import { useAuthStore } from '@/hooks/useAuth';
@@ -82,8 +83,8 @@ export default function LearningReportsPage() {
       </div>
 
       <div className="grid gap-5 lg:grid-cols-2">
-        <section className="rounded-card border border-border bg-card p-5 shadow-card">
-          <h2 className="mb-3 font-semibold">Thời gian từ lúc bắt đầu đến khi nộp bài</h2>
+        <Card className="p-5">
+          <h2 className="relative z-10 mb-3 font-semibold">Thời gian từ lúc bắt đầu đến khi nộp bài</h2>
           {timeQuery.isLoading ? (
             <p>Đang tải…</p>
           ) : timeQuery.isError ? (
@@ -111,10 +112,10 @@ export default function LearningReportsPage() {
               </div>
             </>
           )}
-        </section>
+        </Card>
 
-        <section className="rounded-card border border-border bg-card p-5 shadow-card">
-          <h2 className="mb-3 font-semibold">Tiến độ theo môn</h2>
+        <Card className="p-5">
+          <h2 className="relative z-10 mb-3 font-semibold">Tiến độ theo môn</h2>
           {progressQuery.isLoading ? (
             <p>Đang tải…</p>
           ) : progressQuery.isError ? (
@@ -140,7 +141,7 @@ export default function LearningReportsPage() {
               </div>
             </>
           )}
-        </section>
+        </Card>
       </div>
     </AppShell>
   );

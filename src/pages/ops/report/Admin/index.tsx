@@ -15,6 +15,7 @@ import { Card, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { StatCard } from '@/components/StatCard';
+import { EmptyValue } from '@/components/DetailView';
 import { saveBlob } from '@/utils/download';
 import {
   exportReport,
@@ -261,11 +262,14 @@ export default function AdminReportItemsPage() {
             {
               id: 'conceptName',
               header: 'Chủ đề',
-              accessorFn: (r) => r.conceptName ?? '—',
+              accessorFn: (r) => r.conceptName ?? 'Chưa có',
               size: 180,
-              cell: ({ row }) => (
-                <span className="text-muted-foreground">{row.original.conceptName ?? '—'}</span>
-              ),
+              cell: ({ row }) =>
+                row.original.conceptName ? (
+                  <span className="text-muted-foreground">{row.original.conceptName}</span>
+                ) : (
+                  <EmptyValue />
+                ),
             },
             {
               id: 'totalWrongCount',

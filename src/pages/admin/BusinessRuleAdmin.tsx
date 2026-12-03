@@ -13,8 +13,10 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogFooter, DialogHeader } from '@/components/ui/dialog';
 import { DetailRow, FormDialogFooter, FormDialogTitle, FormField } from '@/components/DialogForm';
+import { EmptyValue } from '@/components/DetailView';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { DataTablePage, ClampLine } from '@/components/DataTablePage';
+import { toLabeledOptions } from '@/constants/enumLabels';
 import { StatusBadge } from '@/components/StatusBadge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import {
@@ -494,7 +496,7 @@ export default function BusinessRuleAdmin() {
       accessorKey: 'category',
       header: 'Nhóm',
       size: 220,
-      meta: { filterOptions: Object.keys(CATEGORY_LABEL) },
+      meta: { filterOptions: toLabeledOptions(Object.keys(CATEGORY_LABEL), CATEGORY_LABEL) },
       cell: ({ getValue }) => (
         <StatusBadge variant="info">{CATEGORY_LABEL[getValue<RuleCategory>()]}</StatusBadge>
       ),
@@ -503,7 +505,10 @@ export default function BusinessRuleAdmin() {
       accessorKey: 'description',
       header: 'Mô tả',
       size: 260,
-      cell: ({ getValue }) => <ClampLine text={getValue<string>() || '—'} />,
+      cell: ({ getValue }) => {
+        const v = getValue<string>();
+        return v?.trim() ? <ClampLine text={v} /> : <EmptyValue />;
+      },
     },
     {
       id: 'value',

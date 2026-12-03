@@ -4,7 +4,6 @@ import QuestionBankAdmin from '@/pages/admin/QuestionBankAdmin';
 import IssueReportsAdmin from '@/pages/admin/IssueReportsAdmin';
 import AssessmentConfigAdmin from '@/pages/admin/AssessmentConfigAdmin';
 import RubricAdmin from '@/pages/admin/RubricAdmin';
-import TemplateItemsPage from '@/pages/_template/Admin';
 import AdminAccountItemsPage from '@/pages/accounts/account/Admin';
 import AdminRbacItemsPage from '@/pages/accounts/rbac/Admin';
 import AdminSubjectCatalogPage from '@/pages/accounts/subject/Admin';
@@ -65,11 +64,8 @@ export const adminNewRoutes = [
   { path: 'data-ops', element: createElement(DataOpsAdmin) },
 ];
 
-// template-items is kept as a live reference for scaffolding new modules the same way (see backend
-// routes/index.js) and is not linked from the sidebar. rbac-items IS linked — menu.admin.ts's "Tài
-// khoản và phân quyền › Vai trò" item points at PATHS.admin.rbacItems (verified B13, this session).
+// rbac-items IS linked — menu.admin.ts's "Tài khoản và phân quyền › Vai trò" item points at PATHS.admin.rbacItems.
 export const adminLegacyRoutes = [
-  { path: 'template-items', element: createElement(TemplateItemsPage) },
   { path: 'rbac-items', element: createElement(AdminRbacItemsPage) },
 ];
 

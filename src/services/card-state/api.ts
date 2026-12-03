@@ -21,3 +21,16 @@ export async function getCardStateStats(deck?: string, subjectId?: string): Prom
   });
   return data.data;
 }
+
+// WP-16 (BR-N11.2) — "Thẻ khó": thẻ bị treo (leech), tách khỏi danh sách đến hạn bình thường.
+export async function listSuspendedCards(subjectId?: string): Promise<DueCardState[]> {
+  const { data } = await request.get<ApiSuccess<DueCardState[]>>(ENDPOINTS.cardStates.suspended, {
+    params: subjectId ? { subjectId } : {},
+  });
+  return data.data;
+}
+
+export async function unsuspendCard(cardId: string): Promise<DueCardState> {
+  const { data } = await request.post<ApiSuccess<DueCardState>>(ENDPOINTS.cardStates.unsuspend(cardId));
+  return data.data;
+}

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
@@ -54,6 +54,13 @@ import type { RowAction } from '@/components/DataTablePage/types';
 import { StatusBadge } from '@/components/StatusBadge';
 import { StatCard } from '@/components/StatCard';
 import type { StatTone } from '@/components/StatCard';
+import { Card } from '@/components/ui/card';
+import {
+  CARD_TONE_STYLE,
+  CardArtwork,
+  type ArtworkVariant,
+  type CardTone,
+} from '@/components/CardArtwork';
 import { cn } from '@/lib/utils';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -84,29 +91,28 @@ const STATUS_META: Record<
   done: { label: 'Đã hoàn thành', variant: 'success', tone: 'mint', icon: CheckCircle2 },
 };
 
-const TONE_CARD: Record<StatTone, string> = {
-  blue: 'bg-gradient-to-br from-primary-soft to-card border-primary/15',
-  peach: 'bg-gradient-to-br from-accent-soft to-card border-accent/20',
-  mint: 'bg-gradient-to-br from-mint/35 to-card border-mint-foreground/15',
-  blush: 'bg-gradient-to-br from-blush/60 to-card border-blush-foreground/15',
-  lavender: 'bg-gradient-to-br from-lavender/60 to-card border-lavender-foreground/15',
-  amber: 'bg-gradient-to-br from-amber/50 to-card border-amber-foreground/15',
-  teal: 'bg-gradient-to-br from-teal/40 to-card border-teal-foreground/15',
-};
-const TONE_ICON: Record<StatTone, string> = {
-  blue: 'text-primary',
-  peach: 'text-accent',
-  mint: 'text-mint-foreground',
-  blush: 'text-blush-foreground',
-  lavender: 'text-lavender-foreground',
-  amber: 'text-amber-foreground',
-  teal: 'text-teal-foreground',
+const COURSE_ARTWORKS: ArtworkVariant[] = [
+  'graduation',
+  'stationery',
+  'books',
+  'lightbulb',
+  'medal',
+  'checklist',
+  'target',
+];
+
+const COURSE_CARD_TONE: Record<StatTone, CardTone> = {
+  blue: 'overview',
+  teal: 'learning',
+  lavender: 'knowledge',
+  mint: 'achievement',
+  peach: 'progress',
+  blush: 'knowledge',
+  amber: 'learning',
 };
 
-// Cycled by position, not a hash of the id — a hash can (and did) place two visually-similar warm
-// tones (amber/peach) next to each other in the same row. Alternating cool/warm guarantees any 3
-// consecutive cards read as different colors, while the status chip still carries real status.
-const TONE_CYCLE: StatTone[] = ['blue', 'amber', 'mint', 'blush', 'teal', 'peach', 'lavender'];
+// Cycle through NaviLearn's academic Blue / Ocean-Teal / Indigo-Knowledge / Sky-Progress palettes
+const TONE_CYCLE: StatTone[] = ['blue', 'teal', 'lavender', 'peach'];
 function toneForIndex(index: number): StatTone {
   return TONE_CYCLE[index % TONE_CYCLE.length];
 }
@@ -138,6 +144,7 @@ interface CourseCardData {
 function CourseCard({
   data,
   tone,
+  motifIndex = 0,
   onCta,
   onViewRoadmap,
   onRemove,
@@ -151,6 +158,7 @@ function CourseCard({
 }: {
   data: CourseCardData;
   tone: StatTone;
+  motifIndex?: number;
   onCta: () => void;
   onViewRoadmap: () => void;
   onRemove: () => void;
@@ -163,7 +171,8 @@ function CourseCard({
   canMoveDown: boolean;
 }) {
   const meta = STATUS_META[data.status];
-  const Icon = meta.icon;
+  const cardTone = COURSE_CARD_TONE[tone];
+  const artworkVariant = COURSE_ARTWORKS[motifIndex % COURSE_ARTWORKS.length];
   const ctaLabel =
     data.status === 'done'
       ? 'Xem lại'
@@ -176,15 +185,10 @@ function CourseCard({
 
   return (
     <div
-      className={cn(
-        'relative flex min-h-[220px] flex-col gap-3 overflow-hidden rounded-card border p-4 shadow-card transition-shadow hover:shadow-lg',
-        TONE_CARD[tone],
-      )}
+      style={CARD_TONE_STYLE[cardTone]}
+      className="group relative flex h-full min-h-[228px] flex-col gap-3 overflow-hidden rounded-card border p-4 shadow-[0_2px_8px_rgba(15,23,42,0.05)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_6px_16px_rgba(78,136,217,0.16)] dark:shadow-[0_2px_10px_rgba(0,0,0,0.28)]"
     >
-      <Icon
-        className={cn('pointer-events-none absolute -right-4 -top-4 h-28 w-28 opacity-10', TONE_ICON[tone])}
-        aria-hidden
-      />
+      <CardArtwork variant={artworkVariant} tone={cardTone} />
 
       <div className="relative flex items-start justify-between gap-2">
         <StatusBadge variant={meta.variant}>{meta.label}</StatusBadge>
@@ -639,6 +643,12 @@ function AddSubjectMenu({
 /** Pages `items` 3-per-view on desktop (CSS handles 1/2/3 cols below that via `md:`/`lg:` widths),
  * sliding a flex track so each click reveals the next group — no drag, just the arrows + dots the
  * spec asks for front and center. */
+function getPerView(width: number): number {
+  if (width >= 1024) return 3;
+  if (width >= 640) return 2;
+  return 1;
+}
+
 function CourseCarousel({
   items,
   renderItem,
@@ -646,10 +656,60 @@ function CourseCarousel({
   items: CourseCardData[];
   renderItem: (item: CourseCardData, index: number) => ReactNode;
 }) {
-  const [page, setPage] = useState(0);
-  const perView = 3;
-  const pageCount = Math.max(1, Math.ceil(items.length / perView));
-  const clamped = Math.min(page, pageCount - 1);
+  const [perView, setPerView] = useState<number>(() =>
+    typeof window === 'undefined' ? 3 : getPerView(window.innerWidth),
+  );
+  const clones = Math.min(perView, items.length);
+  const needsLoop = items.length > perView;
+
+  const [trackIndex, setTrackIndex] = useState<number>(needsLoop ? clones : 0);
+  const [isTransitioning, setIsTransitioning] = useState<boolean>(false);
+  const touchStartX = useRef<number | null>(null);
+
+  useEffect(() => {
+    const onResize = () => {
+      setPerView(getPerView(window.innerWidth));
+    };
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  // Reset track cleanly when list length or responsive perView changes (e.g. filter/search/resize).
+  useEffect(() => {
+    setIsTransitioning(false);
+    setTrackIndex(items.length > perView ? Math.min(perView, items.length) : 0);
+  }, [items.length, perView]);
+
+  // Re-enable CSS transition on the frame after a silent clone-to-real snap.
+  useEffect(() => {
+    if (!isTransitioning) {
+      const id = requestAnimationFrame(() => setIsTransitioning(true));
+      return () => cancelAnimationFrame(id);
+    }
+  }, [isTransitioning, trackIndex]);
+
+  const prev = useCallback(() => {
+    if (!needsLoop) return;
+    setIsTransitioning(true);
+    setTrackIndex((idx) => Math.max(0, idx - 1));
+  }, [needsLoop]);
+
+  const next = useCallback(() => {
+    if (!needsLoop) return;
+    setIsTransitioning(true);
+    setTrackIndex((idx) => Math.min(clones + items.length, idx + 1));
+  }, [needsLoop, clones, items.length]);
+
+  const handleTransitionEnd = useCallback(() => {
+    if (!needsLoop) return;
+    if (trackIndex >= clones + items.length) {
+      setIsTransitioning(false);
+      setTrackIndex(trackIndex - items.length);
+    } else if (trackIndex < clones) {
+      setIsTransitioning(false);
+      setTrackIndex(trackIndex + items.length);
+    }
+  }, [needsLoop, trackIndex, clones, items.length]);
 
   if (items.length === 0) {
     return (
@@ -659,31 +719,76 @@ function CourseCarousel({
     );
   }
 
+  // When items fit within a single viewport (1, 2, or <= perView), render a clean static grid without clones/arrows.
+  if (!needsLoop) {
+    return (
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {items.map((item, i) => (
+          <div key={item.subject._id} className="h-full">
+            {renderItem(item, i)}
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  const extended = [
+    ...items.slice(-clones).map((item, idx) => ({
+      item,
+      origIndex: items.length - clones + idx,
+      key: `head-clone-${item.subject._id}-${idx}`,
+    })),
+    ...items.map((item, idx) => ({
+      item,
+      origIndex: idx,
+      key: `real-${item.subject._id}`,
+    })),
+    ...items.slice(0, clones).map((item, idx) => ({
+      item,
+      origIndex: idx,
+      key: `tail-clone-${item.subject._id}-${idx}`,
+    })),
+  ];
+
+  const activeDot = (((trackIndex - clones) % items.length) + items.length) % items.length;
+
   return (
-    <div className="relative">
-      {/* Floating small overlay arrows — absolutely positioned over the track's own edges instead
-       * of sitting beside it as flex siblings, so the card grid keeps the exact same width/alignment
-       * as the "Xem tất cả" grid view and never looks indented. */}
+    <div
+      className="relative"
+      onTouchStart={(e) => {
+        touchStartX.current = e.touches[0]?.clientX ?? null;
+      }}
+      onTouchEnd={(e) => {
+        if (touchStartX.current === null) return;
+        const endX = e.changedTouches[0]?.clientX ?? touchStartX.current;
+        const delta = endX - touchStartX.current;
+        touchStartX.current = null;
+        if (Math.abs(delta) > 40) {
+          if (delta < 0) next();
+          else prev();
+        }
+      }}
+    >
       <button
         type="button"
-        aria-label="Nhóm môn học trước"
-        disabled={clamped === 0}
-        onClick={() => setPage((p) => Math.max(0, p - 1))}
-        className="absolute -left-3 top-1/2 z-10 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-card/90 text-muted-foreground shadow-card backdrop-blur disabled:cursor-not-allowed disabled:opacity-40 hover:not-disabled:bg-muted hover:not-disabled:text-foreground"
+        aria-label="Môn học trước"
+        onClick={prev}
+        className="absolute -left-3 top-1/2 z-10 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-card/95 text-muted-foreground shadow-card backdrop-blur transition-colors hover:border-[#4E88D9]/50 hover:bg-card hover:text-[#4E88D9]"
       >
-        <ChevronLeft className="h-3.5 w-3.5" />
+        <ChevronLeft className="h-4 w-4" />
       </button>
 
-      <div className="overflow-hidden">
+      {/* -mx-2 aligns cards flush with the filter bar while giving 8px horizontal shadow room;
+       * overflow-x-clip clips off-screen slides horizontally without clipping vertical shadows. */}
+      <div className="-mx-2 overflow-x-clip overflow-y-visible py-1">
         <div
-          className="flex transition-transform duration-300 ease-out"
-          style={{ transform: `translateX(-${clamped * 100}%)` }}
+          className={cn('flex items-stretch', isTransitioning && 'transition-transform duration-300 ease-out')}
+          style={{ transform: `translateX(-${(trackIndex * 100) / perView}%)` }}
+          onTransitionEnd={handleTransitionEnd}
         >
-          {Array.from({ length: pageCount }, (_, pi) => (
-            <div key={pi} className="grid w-full shrink-0 grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {items
-                .slice(pi * perView, pi * perView + perView)
-                .map((item, i) => renderItem(item, pi * perView + i))}
+          {extended.map((entry) => (
+            <div key={entry.key} className="shrink-0 px-2" style={{ width: `${100 / perView}%` }}>
+              {renderItem(entry.item, entry.origIndex)}
             </div>
           ))}
         </div>
@@ -691,30 +796,30 @@ function CourseCarousel({
 
       <button
         type="button"
-        aria-label="Nhóm môn học tiếp theo"
-        disabled={clamped >= pageCount - 1}
-        onClick={() => setPage((p) => Math.min(pageCount - 1, p + 1))}
-        className="absolute -right-3 top-1/2 z-10 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-card/90 text-muted-foreground shadow-card backdrop-blur disabled:cursor-not-allowed disabled:opacity-40 hover:not-disabled:bg-muted hover:not-disabled:text-foreground"
+        aria-label="Môn học tiếp theo"
+        onClick={next}
+        className="absolute -right-3 top-1/2 z-10 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-card/95 text-muted-foreground shadow-card backdrop-blur transition-colors hover:border-[#4E88D9]/50 hover:bg-card hover:text-[#4E88D9]"
       >
-        <ChevronRight className="h-3.5 w-3.5" />
+        <ChevronRight className="h-4 w-4" />
       </button>
 
-      {pageCount > 1 && (
-        <div className="mt-3 flex justify-center gap-1.5">
-          {Array.from({ length: pageCount }, (_, pi) => (
-            <button
-              key={pi}
-              type="button"
-              aria-label={`Trang ${pi + 1}`}
-              onClick={() => setPage(pi)}
-              className={cn(
-                'h-1.5 rounded-full transition-all',
-                pi === clamped ? 'w-5 bg-primary' : 'w-1.5 bg-border',
-              )}
-            />
-          ))}
-        </div>
-      )}
+      <div className="mt-3 flex justify-center gap-1.5">
+        {items.map((item, idx) => (
+          <button
+            key={item.subject._id}
+            type="button"
+            aria-label={`Môn học ${idx + 1}: ${item.name}`}
+            onClick={() => {
+              setIsTransitioning(true);
+              setTrackIndex(clones + idx);
+            }}
+            className={cn(
+              'h-1.5 rounded-full transition-all',
+              idx === activeDot ? 'w-5 bg-[#4E88D9]' : 'w-1.5 bg-border hover:bg-[#4E88D9]/50',
+            )}
+          />
+        ))}
+      </div>
     </div>
   );
 }
@@ -1070,10 +1175,10 @@ export default function CoursesPage() {
       ) : (
         <>
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <Tabs value={tab} onValueChange={(v) => setTab(v as 'all' | 'active' | 'done')}>
-              <TabsList>
+            <Tabs className="w-full min-w-0 sm:w-auto" value={tab} onValueChange={(v) => setTab(v as 'all' | 'active' | 'done')}>
+              <TabsList className="grid h-auto w-full grid-cols-3 sm:inline-flex sm:h-10 sm:w-auto">
                 {(['all', 'active', 'done'] as const).map((t) => (
-                  <TabsTrigger key={t} value={t}>
+                  <TabsTrigger key={t} value={t} className="min-w-0 whitespace-normal px-1 text-center text-xs sm:whitespace-nowrap sm:px-3 sm:text-sm">
                     {TAB_LABEL[t]} ({t === 'all' ? cards.length : t === 'active' ? activeCount : doneCount})
                   </TabsTrigger>
                 ))}
@@ -1240,6 +1345,7 @@ export default function CoursesPage() {
                   key={c.subject._id}
                   data={c}
                   tone={toneForIndex(i)}
+                  motifIndex={i}
                   onCta={() =>
                     c.goalCount === 0
                       ? navigate(`${PATHS.student.planner}?concept=${c.conceptId}`)
@@ -1262,7 +1368,7 @@ export default function CoursesPage() {
           )}
 
           <div className="mt-6 grid gap-4 lg:grid-cols-[1fr_1.35fr]">
-            <div className="flex flex-col rounded-card border border-border bg-card p-5 shadow-card">
+            <Card className="flex flex-col p-5">
               <div className="mb-1 flex items-center justify-between gap-2">
                 <div>
                   <h3 className="font-semibold text-foreground">Tiến độ học tập</h3>
@@ -1333,7 +1439,7 @@ export default function CoursesPage() {
                   </ResponsiveContainer>
                 </div>
               )}
-            </div>
+            </Card>
 
             <div className="min-w-0">
               <div className="mb-2 flex items-center justify-between gap-2">

@@ -13,24 +13,22 @@ import { DataTablePage } from '@/components/DataTablePage';
 import { fadeUp, pickVariants, staggerContainer } from '@/lib/motion';
 
 import type { Mastery } from '@/services/mastery/types';
-import { listPlans, listGoals } from '@/services/planning';
+import { listPlans } from '@/services/planning';
+import { exportMasteryReport } from '@/services/mastery';
 
 import { HeroBanner } from './components/HeroBanner';
 import { NextBestActionCard } from './components/NextBestActionCard';
 import { ActivityChartCard, type ActivityPoint } from './components/ActivityChartCard';
 import { RecentActivityCard, type StudentActivityEntry } from './components/RecentActivityCard';
-import { CalendarScheduleCard, type ScheduleItem } from './components/CalendarScheduleCard';
 import { DashboardMasteryOverview } from './components/DashboardMasteryOverview';
-import { exportMasteryReport } from '@/services/mastery';
-const conceptName = (c: Mastery['concept'] | null) =>
-  !c ? 'Kiến thức đã xoá' : typeof c === 'string' ? c : c.name;
-
 import {
   dashboardMockEnabled,
-  mockGoals,
   mockPlan,
   mockReportEntries,
 } from './dashboard.mock';
+
+const conceptName = (c: Mastery['concept'] | null) =>
+  !c ? 'Kiến thức đã xoá' : typeof c === 'string' ? c : c.name;
 
 const WEEKDAY_LABEL = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
 
@@ -67,31 +65,17 @@ export default function StudentDashboard() {
 
   const { data: plansRes } = useQuery({
     queryKey: ['dashboard-plans', 'active'],
-    queryFn: () => 
-      dashboardMockEnabled
-          ? Promise.resolve({
-              success: true as const,
-              data: [mockPlan],
-              message: 'OK',
-            })
-          : listPlans({ status: 'active', limit: 20 }),
-  });
-  const activePlan = plansRes?.data?.[0];
-
-  const { data: goalsRes } = useQuery({
-    queryKey: ['dashboard-goals'],
-    queryFn: () => 
+    queryFn: () =>
       dashboardMockEnabled
         ? Promise.resolve({
             success: true as const,
-            data: mockGoals,
+            data: [mockPlan],
             message: 'OK',
           })
-        : listGoals({ limit: 20 }),
+        : listPlans({ status: 'active', limit: 20 }),
   });
-  const goals = useMemo(() => goalsRes?.data ?? [], [goalsRes]);
+  const activePlan = plansRes?.data?.[0];
 
-  // Mastery history across all concepts, last 7 days: "Đã học" = nội dung hoàn thành, "Luyện tập" = lượt làm bài.
   const activitySeries = useMemo<ActivityPoint[]>(() => {
     const days = Array.from({ length: 7 }, (_, i) => {
       const d = new Date();
@@ -143,7 +127,7 @@ export default function StudentDashboard() {
     });
     return events
       .sort((a, b) => b.at.getTime() - a.at.getTime())
-      .slice(0, 6)
+      .slice(0, 5)
       .map((e, i) => ({
         id: String(i),
         text: e.text,
@@ -152,52 +136,6 @@ export default function StudentDashboard() {
         statusLabel: e.label,
       }));
   }, [reportEntries]);
-
-  const scheduleItems = useMemo<ScheduleItem[]>(() => {
-    const now = new Date();
-    const sessionItems: ScheduleItem[] = (activePlan?.sessions ?? [])
-      .filter((s) => s.status === 'planned')
-      .map((s) => {
-        const start = new Date(s.startAt);
-        const isToday = start.toDateString() === now.toDateString();
-        return {
-          id: s._id,
-          type: 'class' as const,
-          title: 'Buổi học',
-          subtitle: activePlan?.title ?? '',
-          time: isToday
-            ? `H.NAY ${start.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}`
-            : start.toLocaleString('vi-VN'),
-          meta: `${s.durationMin} phút`,
-        };
-      });
-    const goalItems: ScheduleItem[] = goals.map((g) => {
-      const deadline = new Date(g.deadline);
-      const isToday = deadline.toDateString() === now.toDateString();
-      return {
-        id: g._id,
-        type: 'deadline' as const,
-        title: g.title,
-        subtitle: conceptName(g.concept),
-        time: isToday
-          ? `HẠN ${deadline.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}`
-          : deadline.toLocaleDateString('vi-VN'),
-        meta: `Mức quan trọng: ${g.importance}/5`,
-      };
-    });
-    return [...sessionItems, ...goalItems].sort((a, b) => a.time.localeCompare(b.time));
-  }, [activePlan, goals]);
-
-  const calendarEvents = useMemo(
-    () => [
-      ...(activePlan?.sessions ?? []).map((s) => ({
-        day: new Date(s.startAt).getDate(),
-        type: 'class' as const,
-      })),
-      ...goals.map((g) => ({ day: new Date(g.deadline).getDate(), type: 'deadline' as const })),
-    ],
-    [activePlan, goals],
-  );
 
   const weeklySessions = useMemo<WeeklySessionRow[]>(() => {
     if (!activePlan) return [];
@@ -232,7 +170,7 @@ export default function StudentDashboard() {
       {
         accessorKey: 'statusLabel',
         header: 'Trạng thái',
-        meta: { filterOptions: ['Hoàn thành', 'Đang thực hiện', 'Sắp đến hạn', 'Quá hạn', 'Đã hủy'] },
+        meta: { filterOptions: ['Hoàn thành', 'Đang thực hiện', 'Quá hạn', 'Đã hủy'] },
         cell: ({ row }) => (
           <StatusBadge variant={row.original.status}>{row.original.statusLabel}</StatusBadge>
         ),
@@ -257,60 +195,54 @@ export default function StudentDashboard() {
         navigate(PATHS.login);
       }}
     >
-      <motion.div
-        initial="hidden"
-        animate="visible"
-        variants={containerVariants}
-        className="flex flex-col gap-5"
-      >
-        <motion.div variants={itemVariants}>
-          <HeroBanner name={user?.fullName ?? ''} onStart={() => navigate(PATHS.student.planner)} />
-            {dashboardMockEnabled && (
-              <p className="rounded-control border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
-                Đang xem dữ liệu mẫu của Dashboard.
-              </p>
-            )}
-        </motion.div>
+      <div className="relative">
+        {/* Subtle layered radial gradients for Colorful Modern EdTech atmosphere */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -inset-4 -z-10 rounded-3xl bg-[radial-gradient(60%_40%_at_12%_8%,rgba(139,197,248,0.16),transparent_70%),radial-gradient(50%_40%_at_90%_20%,rgba(169,154,245,0.12),transparent_70%)] dark:bg-[radial-gradient(60%_40%_at_12%_8%,rgba(79,143,232,0.14),transparent_70%),radial-gradient(50%_40%_at_90%_20%,rgba(169,154,245,0.10),transparent_70%)]"
+        />
 
-        <motion.div variants={itemVariants}>
-          <NextBestActionCard />
-        </motion.div>
+        <motion.div
+          initial="hidden"
+          animate="visible"
+          variants={containerVariants}
+          className="flex flex-col gap-6"
+        >
+          <motion.div variants={itemVariants}>
+            <HeroBanner name={user?.fullName ?? ''} onStart={() => navigate(PATHS.student.planner)} />
+          </motion.div>
 
-        <motion.div variants={itemVariants}>
-          <DashboardMasteryOverview />
-        </motion.div>
+          <motion.div variants={itemVariants}>
+            <NextBestActionCard />
+          </motion.div>
 
-        <motion.div variants={itemVariants}>
-          <ActivityChartCard data={activitySeries} />
-        </motion.div>
+          <motion.div variants={itemVariants}>
+            <DashboardMasteryOverview />
+          </motion.div>
 
-        <motion.div variants={itemVariants}>
-          <CalendarScheduleCard
-            year={new Date().getFullYear()}
-            month={new Date().getMonth()}
-            today={new Date().getDate()}
-            events={calendarEvents}
-            schedule={scheduleItems}
-          />
-        </motion.div>
+          <motion.div variants={itemVariants} className="grid gap-5 lg:grid-cols-12">
+            <div className="lg:col-span-7">
+              <ActivityChartCard data={activitySeries} />
+            </div>
+            <div className="lg:col-span-5">
+              <RecentActivityCard items={recentActivity} />
+            </div>
+          </motion.div>
 
-        <motion.div variants={itemVariants}>
-          <RecentActivityCard items={recentActivity} />
+          <motion.div variants={itemVariants}>
+            <h3 className="mb-3 font-bold text-foreground">Kế hoạch học tuần này</h3>
+            <DataTablePage
+              columns={columns}
+              data={weeklySessions}
+              getRowId={(r) => r.id}
+              searchPlaceholder="Tìm theo: Kế hoạch, Hoạt động…"
+              emptyLabel={
+                activePlan ? 'Chưa có buổi học nào' : 'Chưa có kế hoạch học tập — hãy tạo một kế hoạch mới'
+              }
+            />
+          </motion.div>
         </motion.div>
-
-        <motion.div variants={itemVariants}>
-          <h3 className="mb-3 font-semibold text-foreground">Kế hoạch học tuần này</h3>
-          <DataTablePage
-            columns={columns}
-            data={weeklySessions}
-            getRowId={(r) => r.id}
-            searchPlaceholder="Tìm theo: Kế hoạch, Hoạt động…"
-            emptyLabel={
-              activePlan ? 'Chưa có buổi học nào' : 'Chưa có kế hoạch học tập — hãy tạo một kế hoạch mới'
-            }
-          />
-        </motion.div>
-      </motion.div>
+      </div>
     </AppShell>
   );
 }

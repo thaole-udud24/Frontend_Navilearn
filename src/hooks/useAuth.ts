@@ -1,22 +1,50 @@
 import { create } from 'zustand';
-import { STORAGE_KEYS } from '@/constants/storageKeys';
+import { toast } from 'sonner';
 import { useSubjectStore } from '@/hooks/useSubjectStore';
-import type { User } from '@/services/account/account.auth.types';
+import { logout as revokeLoginSession } from '@/services/account/account.auth.api';
+import type { LoginResponse, User } from '@/services/account/account.auth.types';
+import { queryClient } from '@/services/queryClient';
+import { bindTabSession, clearAuthSession, getTabSessionId, readAuthSession, saveAuthSession } from '@/utils/authSession';
+import { invalidateAuthRequests } from '@/utils/request';
 
 interface AuthState {
   user: User | null;
   setUser: (user: User | null) => void;
+  startSession: (result: LoginResponse) => void;
   logout: () => void;
 }
 
 // Global UI/session state only — server data (e.g. list results) belongs in React Query, not here.
-export const useAuthStore = create<AuthState>((set) => ({
+export const useAuthStore = create<AuthState>((set, get) => ({
   user: null,
-  setUser: (user) => set({ user }),
+  setUser: (user) => {
+    const current = get().user;
+    if (current?.id !== user?.id || current?.role !== user?.role) {
+      invalidateAuthRequests();
+      queryClient.clear();
+      if (current) useSubjectStore.getState().reset();
+    }
+    set({ user });
+  },
+  startSession: ({ user, accessToken, refreshToken }) => {
+    const id = crypto.getRandomValues(new Uint32Array(4)).join('-');
+    saveAuthSession({ id, accessToken, refreshToken });
+    bindTabSession(id);
+    invalidateAuthRequests();
+    get().setUser(user);
+  },
   logout: () => {
-    localStorage.removeItem(STORAGE_KEYS.ACCESS_TOKEN);
-    localStorage.removeItem(STORAGE_KEYS.REFRESH_TOKEN);
+    const session = readAuthSession();
+    const ownSession = session?.id === getTabSessionId() ? session : null;
+    const refreshToken = ownSession?.refreshToken;
+    invalidateAuthRequests();
+    bindTabSession(null);
+    if (ownSession) clearAuthSession();
+    queryClient.clear();
     useSubjectStore.getState().reset();
     set({ user: null });
+    if (refreshToken) void revokeLoginSession(refreshToken).catch(() => {
+      if (!get().user) toast.error('Đã đăng xuất trên thiết bị này nhưng máy chủ chưa thu hồi được phiên.');
+    });
   },
 }));

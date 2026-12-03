@@ -16,9 +16,6 @@ export default defineConfig({
           if (id.includes('react-dom') || id.includes('react-router') || /node_modules[\\/]react[\\/]/.test(id)) {
             return 'vendor-react';
           }
-          if (id.includes('antd') || id.includes('@ant-design') || id.includes('rc-')) {
-            return 'vendor-antd';
-          }
           if (id.includes('recharts') || id.includes('d3-')) {
             return 'vendor-charts';
           }

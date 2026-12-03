@@ -1,4 +1,4 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 
 import { toApiError } from '@/services/apiError';
@@ -35,14 +35,14 @@ export function useKnowledgeTree(subjectId: string, filters: TreeFilters) {
     queryKey: myKnowledgeKeys.tree(subjectId, { ...filters }),
     queryFn: () => getKnowledgeTree(subjectId, filters),
     enabled: !!subjectId,
-    placeholderData: keepPreviousData,
+    placeholderData: (previousTree) => previousTree?.subject.id === subjectId ? previousTree : undefined,
   });
 }
 
-export function useKnowledgeSearch(subjectId: string, q: string) {
+export function useKnowledgeSearch(subjectId: string, q: string, filters: TreeFilters) {
   return useQuery({
-    queryKey: myKnowledgeKeys.search(subjectId, q),
-    queryFn: () => searchKnowledgeNodes(subjectId, q),
+    queryKey: myKnowledgeKeys.search(subjectId, q, { ...filters }),
+    queryFn: () => searchKnowledgeNodes(subjectId, q, filters),
     enabled: !!subjectId && q.length > 0,
   });
 }

@@ -1,25 +1,25 @@
 // ============================================================================
-// DESIGN TOKENS & EXPERIMENTAL EDITORIAL STYLES
+// DESIGN TOKENS & EXPERIMENTAL EDITORIAL STYLES (LIGHT + SOFT MIDNIGHT BLUE)
 // ============================================================================
 
 export const EDITORIAL_STYLES = `
   @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap');
 
   :root {
-    --nl-primary: #4e88d9;
+    --nl-primary: var(--accent-primary, #4e88d9);
     --nl-primary-fg: #ffffff;
-    --nl-primary-soft: #eaf2ff;
-    --nl-primary-hover: #8fb8f5;
-    --nl-bg: #f7f9fc;
-    --nl-surface: #ffffff;
-    --nl-navy: #172b4d;
+    --nl-primary-soft: var(--primary-soft, #eaf2ff);
+    --nl-primary-hover: var(--accent-hover, #367cc8);
+    --nl-bg: var(--bg-secondary, #f7f9fc);
+    --nl-surface: var(--surface-card, #ffffff);
+    --nl-navy: var(--text-primary, #172b4d);
     --nl-secondary: #a9c9f5;
   }
 
   .nl-editorial {
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-    background-color: var(--nl-bg);
-    color: var(--nl-navy);
+    background-color: var(--bg-primary, #ffffff);
+    color: var(--text-primary, #172b4d);
   }
 
   .nl-heading {
@@ -27,11 +27,39 @@ export const EDITORIAL_STYLES = `
     letter-spacing: -0.03em;
   }
 
-  .nl-swiss-grid {
-    background-size: 64px 64px;
+  .nl-swiss-grid-hero {
+    background-size:
+      72px 72px,
+      72px 72px,
+      216px 216px,
+      216px 216px,
+      72px 72px;
     background-image:
-      linear-gradient(to right, rgba(23, 43, 77, 0.028) 1px, transparent 1px),
-      linear-gradient(to bottom, rgba(23, 43, 77, 0.028) 1px, transparent 1px);
+      linear-gradient(to right, var(--grid-line-hero) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--grid-line-hero) 1px, transparent 1px),
+      linear-gradient(to right, var(--grid-line-major) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--grid-line-major) 1px, transparent 1px),
+      radial-gradient(circle at 0 0, var(--grid-node) 1px, transparent 1.2px);
+  }
+
+  .nl-swiss-grid {
+    background-size: 72px 72px;
+    background-image:
+      linear-gradient(to right, var(--grid-line-soft) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--grid-line-soft) 1px, transparent 1px);
+  }
+
+  @keyframes nl-grid-pulse {
+    0%, 100% { opacity: 0.25; transform: scale(0.9); }
+    50% { opacity: 0.85; transform: scale(1.15); }
+  }
+
+  .nl-grid-node-pulse {
+    animation: nl-grid-pulse 6s ease-in-out infinite;
+  }
+
+  .nl-hero-atmosphere {
+    background-color: var(--bg-hero, #f6f9fe);
   }
 
   @keyframes nl-orbit-spin {
@@ -69,6 +97,15 @@ export const EDITORIAL_STYLES = `
     animation: nl-text-shimmer 10s ease-in-out infinite;
   }
 
+  [data-theme='dark'] .nl-keyword-shimmer,
+  .dark .nl-keyword-shimmer {
+    background: linear-gradient(110deg, #79a9ec 0%, #a7ccfa 48%, #679ce4 78%, #79a9ec 100%);
+    background-size: 200% auto;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
   .nl-spin-slow {
     animation: nl-orbit-spin 42s linear infinite;
     transform-origin: center;
@@ -95,7 +132,8 @@ export const EDITORIAL_STYLES = `
     .nl-spin-rev,
     .nl-dash-flow,
     .nl-float,
-    .nl-keyword-shimmer {
+    .nl-keyword-shimmer,
+    .nl-grid-node-pulse {
       animation: none !important;
     }
   }
