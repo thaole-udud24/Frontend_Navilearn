@@ -16,7 +16,7 @@ import { cardEntrance, popIn, springTransition, textLineReveal } from '@/lib/mot
 import { APP_FOOTER_TEXT } from '@/constants/app';
 import { ROLES } from '@/constants/enums';
 import { PATHS } from '@/routes/paths';
-import { useAuthStore } from '@/hooks/useAuth';
+import { useAuthContext } from '@/contexts/AuthContext';
 import { ApiError, toApiError } from '@/services/apiError';
 import { login, loginWithGoogle, register as registerApi, resendOtp } from '@/services/account/account.auth.api';
 import type { GoogleAuthPayload, LoginResponse } from '@/services/account/account.auth.types';
@@ -66,7 +66,7 @@ function toFriendlyMessage(error: unknown, kind: 'login' | 'register'): string {
 
 export default function AuthPage() {
   const navigate = useNavigate();
-  const startSession = useAuthStore((s) => s.startSession);
+  const { startSession } = useAuthContext();
   const reduced = Boolean(useReducedMotion());
   const isMobile = useIsMobile();
 
