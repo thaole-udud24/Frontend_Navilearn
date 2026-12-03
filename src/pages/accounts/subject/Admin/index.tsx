@@ -10,6 +10,7 @@ import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { DataTablePage } from '@/components/DataTablePage';
 import type { RowAction } from '@/components/DataTablePage/types';
 import { StatusBadge } from '@/components/StatusBadge';
+import { EmptyValue } from '@/components/DetailView';
 import { toApiError } from '@/services/apiError';
 import {
   createConcept,
@@ -35,9 +36,10 @@ const columns: ColumnDef<Concept>[] = [
     accessorKey: 'description',
     header: 'Mô tả',
     size: 320,
-    cell: ({ getValue }) => (
-      <span className="line-clamp-2 text-muted-foreground">{getValue<string>() || '—'}</span>
-    ),
+    cell: ({ getValue }) => {
+      const v = getValue<string>();
+      return v?.trim() ? <span className="line-clamp-2 text-muted-foreground">{v}</span> : <EmptyValue />;
+    },
   },
   {
     accessorKey: 'status',

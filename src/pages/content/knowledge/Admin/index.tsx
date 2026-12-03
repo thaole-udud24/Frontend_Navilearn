@@ -11,10 +11,12 @@ import { adminMenu } from '@/config/menu.admin';
 import { Button } from '@/components/ui/button';
 import { AddButton } from '@/components/ui/add-button';
 import { Input } from '@/components/ui/input';
-import { Dialog, DialogContent, DialogHeader } from '@/components/ui/dialog';
-import { DetailRow, FormDialogFooter, FormDialogTitle, FormField } from '@/components/DialogForm';
+import { Dialog, DialogContent, DialogFooter, DialogHeader } from '@/components/ui/dialog';
+import { FormDialogFooter, FormDialogTitle, FormField } from '@/components/DialogForm';
+import { EmptyValue } from '@/components/DetailView';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { DataTablePage, ClampLine } from '@/components/DataTablePage';
+import { PromptDialog } from '@/components/PromptDialog';
 import { StatusBadge } from '@/components/StatusBadge';
 import { SourceBadge } from '@/components/SourceBadge';
 import { ConceptSelect } from '@/components/ConceptSelect';
@@ -43,7 +45,26 @@ const refName = (r: ConceptRef | string | null | undefined) => (!r ? '' : typeof
 /** Picks several concepts by name (tiên quyết/liên quan) — `ConceptSelect` has no multi-select mode
  * and no reusable multi-concept picker exists elsewhere in this codebase, so this just stacks one
  * `ConceptSelect` row per id with add/remove, instead of building a new combobox from scratch. */
-function ConceptListPicker({ ids, onChange }: { ids: string[]; onChange: (ids: string[]) => void }) {
+function ConceptListPicker({
+  ids,
+  onChange,
+  disabled,
+}: {
+  ids: string[];
+  onChange: (ids: string[]) => void;
+  disabled?: boolean;
+}) {
+  if (disabled) {
+    return ids.length === 0 ? (
+      <EmptyValue />
+    ) : (
+      <div className="flex flex-col gap-2">
+        {ids.map((id, i) => (
+          <ConceptSelect key={i} value={id} onChange={() => {}} disabled />
+        ))}
+      </div>
+    );
+  }
   return (
     <div className="flex flex-col gap-2">
       {ids.map((id, i) => (
@@ -243,14 +264,22 @@ function EditConceptDialog({
   );
 }
 
+/** Same field list/layout/order as CreateConceptDialog & EditConceptDialog (FormField + the same
+ * input components, disabled) — so Xem chi tiết only differs from Chỉnh sửa by title and footer,
+ * per the audit's "list/detail/edit must be visually consistent" requirement. Loads the full
+ * record (parent/prerequisites/related aren't on the list row) instead of showing stale ids. */
 function ViewConceptDialog({ concept, onClose }: { concept: Concept | null; onClose: () => void }) {
   const [detail, setDetail] = useState<Concept | null>(null);
+
+  useEffect(() => {
+    if (!concept) return;
+    void getConcept(concept._id).then(setDetail);
+  }, [concept]);
 
   return (
     <Dialog
       open={!!concept}
       onOpenChange={(v) => {
-        if (v && concept) void getConcept(concept._id).then(setDetail);
         if (!v) {
           onClose();
           setDetail(null);
@@ -259,30 +288,47 @@ function ViewConceptDialog({ concept, onClose }: { concept: Concept | null; onCl
     >
       <DialogContent size="md" className="tw-scope">
         <DialogHeader>
-          <FormDialogTitle icon={Eye}>Chi tiết Kiến thức</FormDialogTitle>
+          <FormDialogTitle icon={Eye}>Xem chi tiết Kiến thức</FormDialogTitle>
         </DialogHeader>
         {concept && (
-          <div className="flex flex-col">
-            <DetailRow label="Tên kiến thức">{concept.name}</DetailRow>
-            <DetailRow label="Mô tả">{concept.description || '—'}</DetailRow>
-            <DetailRow label="Thứ tự">{concept.order}</DetailRow>
-            <DetailRow label="Trạng thái">
+          <div className="flex flex-col gap-4 py-2">
+            <FormField label="Tên kiến thức">
+              <Input value={concept.name} disabled readOnly />
+            </FormField>
+            <FormField label="Mô tả">
+              {concept.description?.trim() ? (
+                <Input value={concept.description} disabled readOnly />
+              ) : (
+                <EmptyValue />
+              )}
+            </FormField>
+            <FormField label="Thứ tự">
+              <Input value={String(concept.order)} disabled readOnly />
+            </FormField>
+            <FormField label="Trạng thái">
               <StatusBadge variant={concept.status === 'active' ? 'success' : 'neutral'}>
                 {concept.status === 'active' ? 'Hoạt động' : 'Đã ngừng'}
               </StatusBadge>
-            </DetailRow>
-            <DetailRow label="Kiến thức cha">
-              {refName(detail?.parentConcept) || '— (kiến thức gốc)'}
-            </DetailRow>
-            <DetailRow label="Kiến thức tiên quyết">
-              {(detail?.prerequisites ?? []).map(refName).join(', ') || '—'}
-            </DetailRow>
-            <DetailRow label="Kiến thức liên quan">
-              {(detail?.related ?? []).map(refName).join(', ') || '—'}
-            </DetailRow>
-            <DetailRow label="Tạo lúc">{new Date(concept.createdAt).toLocaleString('vi-VN')}</DetailRow>
+            </FormField>
+            <FormField label="Kiến thức cha" className="text-muted-foreground">
+              <ConceptSelect value={refId(detail?.parentConcept)} onChange={() => {}} placeholder="Kiến thức gốc (không có cha)" disabled />
+            </FormField>
+            <FormField label="Kiến thức tiên quyết" className="text-muted-foreground">
+              <ConceptListPicker ids={(detail?.prerequisites ?? []).map(refId)} onChange={() => {}} disabled />
+            </FormField>
+            <FormField label="Kiến thức liên quan" className="text-muted-foreground">
+              <ConceptListPicker ids={(detail?.related ?? []).map(refId)} onChange={() => {}} disabled />
+            </FormField>
+            <FormField label="Tạo lúc">
+              <Input value={new Date(concept.createdAt).toLocaleString('vi-VN')} disabled readOnly />
+            </FormField>
           </div>
         )}
+        <DialogFooter>
+          <Button type="button" variant="outline" onClick={onClose}>
+            Đóng
+          </Button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );
@@ -411,6 +457,7 @@ export default function AdminKnowledgeItemsPage() {
   const [aiOpen, setAiOpen] = useState(false);
   const [editing, setEditing] = useState<Concept | null>(null);
   const [viewing, setViewing] = useState<Concept | null>(null);
+  const [importOpen, setImportOpen] = useState(false);
   const [deleting, setDeleting] = useState<Concept | null>(null);
   const [copying, setCopying] = useState<Concept | null>(null);
   const [validating, setValidating] = useState<Concept | null>(null);
@@ -454,13 +501,19 @@ export default function AdminKnowledgeItemsPage() {
     {
       accessorKey: 'description',
       header: 'Mô tả',
-      cell: ({ getValue }) => <ClampLine text={getValue<string>() || '—'} />,
+      cell: ({ getValue }) => {
+        const v = getValue<string>();
+        return v?.trim() ? <ClampLine text={v} /> : <EmptyValue />;
+      },
     },
     { accessorKey: 'order', header: 'Thứ tự' },
     {
       accessorKey: 'parentConcept',
       header: 'Kiến thức cha',
-      cell: ({ getValue }) => refName(getValue<Concept['parentConcept']>()) || '—',
+      cell: ({ getValue }) => {
+        const name = refName(getValue<Concept['parentConcept']>());
+        return name || <EmptyValue label="Kiến thức gốc" />;
+      },
     },
     {
       accessorKey: 'status',
@@ -543,20 +596,7 @@ export default function AdminKnowledgeItemsPage() {
           {
             key: 'import',
             label: 'Nhập kiến thức (dán JSON)',
-            onSelect: async () => {
-              const raw = window.prompt(
-                'Dán danh sách kiến thức dạng JSON (mảng object name/description/order...)',
-              );
-              if (!raw) return;
-              try {
-                const items = JSON.parse(raw);
-                const res = await importConcepts(items);
-                toast(`Đã nhập ${res.createdCount} kiến thức, ${res.errorCount} lỗi`);
-                reload();
-              } catch {
-                toast('JSON không hợp lệ');
-              }
-            },
+            onSelect: () => setImportOpen(true),
           },
         ]}
         rowActions={[
@@ -650,6 +690,28 @@ export default function AdminKnowledgeItemsPage() {
         title="Xoá kiến thức?"
         description={`Kiến thức "${deleting?.name ?? ''}" sẽ bị xoá khỏi kho tri thức.`}
         onConfirm={handleDelete}
+      />
+      <PromptDialog
+        open={importOpen}
+        onOpenChange={setImportOpen}
+        title="Nhập kiến thức (JSON)"
+        description="Dán danh sách kiến thức dạng JSON (mảng object name, description, order...)."
+        label="Dữ liệu JSON"
+        placeholder='[{"name": "...", "order": 1}]'
+        multiline
+        rows={6}
+        required
+        confirmLabel="Nhập kiến thức"
+        onConfirm={async (raw) => {
+          try {
+            const items = JSON.parse(raw);
+            const res = await importConcepts(items);
+            toast.success(`Đã nhập ${res.createdCount} kiến thức, ${res.errorCount} lỗi`);
+            reload();
+          } catch {
+            throw new Error('JSON không hợp lệ hoặc nhập kiến thức thất bại');
+          }
+        }}
       />
     </AppShell>
   );

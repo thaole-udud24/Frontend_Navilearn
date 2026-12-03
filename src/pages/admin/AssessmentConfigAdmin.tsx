@@ -17,6 +17,7 @@ import { Dialog, DialogContent, DialogHeader } from '@/components/ui/dialog';
 import { DetailRow, FormDialogFooter, FormDialogTitle, FormField } from '@/components/DialogForm';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { DataTablePage } from '@/components/DataTablePage';
+import { PromptDialog } from '@/components/PromptDialog';
 import { StatusBadge } from '@/components/StatusBadge';
 import { SourceBadge } from '@/components/SourceBadge';
 import { ConceptSelect } from '@/components/ConceptSelect';
@@ -412,6 +413,7 @@ export default function AssessmentConfigAdmin() {
   const [policyOpen, setPolicyOpen] = useState(false);
   const [editing, setEditing] = useState<AssessmentConfig | null>(null);
   const [viewing, setViewing] = useState<AssessmentConfig | null>(null);
+  const [importOpen, setImportOpen] = useState(false);
   const [deleting, setDeleting] = useState<AssessmentConfig | null>(null);
 
   const reload = () => setTableKey((k) => k + 1);
@@ -519,20 +521,7 @@ export default function AssessmentConfigAdmin() {
           {
             key: 'import',
             label: 'Nhập cấu hình (dán JSON)',
-            onSelect: async () => {
-              const raw = window.prompt(
-                'Dán danh sách cấu hình dạng JSON (mảng object title/concept/questions...)',
-              );
-              if (!raw) return;
-              try {
-                const items = JSON.parse(raw);
-                const res = await importAssessmentConfigs(items);
-                toast(`Đã nhập ${res.createdCount} cấu hình, ${res.errorCount} lỗi`);
-                reload();
-              } catch (err) {
-                toast.error((err as ApiError)?.message || 'JSON không hợp lệ hoặc nhập cấu hình thất bại');
-              }
-            },
+            onSelect: () => setImportOpen(true),
           },
         ]}
         rowActions={[
@@ -617,6 +606,28 @@ export default function AssessmentConfigAdmin() {
         title="Xoá cấu hình bài kiểm tra?"
         description={`Cấu hình "${deleting?.title ?? ''}" sẽ bị xoá.`}
         onConfirm={handleDelete}
+      />
+      <PromptDialog
+        open={importOpen}
+        onOpenChange={setImportOpen}
+        title="Nhập cấu hình bài kiểm tra (JSON)"
+        description="Dán danh sách cấu hình dạng JSON (mảng object title, concept, questions...)."
+        label="Dữ liệu JSON"
+        placeholder='[{"title": "...", "concept": "..."}]'
+        multiline
+        rows={6}
+        required
+        confirmLabel="Nhập cấu hình"
+        onConfirm={async (raw) => {
+          try {
+            const items = JSON.parse(raw);
+            const res = await importAssessmentConfigs(items);
+            toast.success(`Đã nhập ${res.createdCount} cấu hình, ${res.errorCount} lỗi`);
+            reload();
+          } catch (err) {
+            throw new Error((err as ApiError)?.message || 'JSON không hợp lệ hoặc nhập cấu hình thất bại');
+          }
+        }}
       />
     </AppShell>
   );

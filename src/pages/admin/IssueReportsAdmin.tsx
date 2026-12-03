@@ -9,7 +9,9 @@ import { useAuthStore } from '@/hooks/useAuth';
 import { PATHS } from '@/routes/paths';
 import { adminMenu } from '@/config/menu.admin';
 import { DataTablePage } from '@/components/DataTablePage';
+import { PromptDialog } from '@/components/PromptDialog';
 import { StatusBadge } from '@/components/StatusBadge';
+import { EmptyValue } from '@/components/DetailView';
 import { getQuestion, listIssueReports, replyIssueReport, resolveIssueReport } from '@/services/question-bank';
 import type { Question, QuestionIssueReport } from '@/services/question-bank/types';
 import type { ApiError } from '@/services/apiError';
@@ -31,6 +33,8 @@ export default function IssueReportsAdmin() {
   const user = useAuthStore((s) => s.user);
   const [tableKey, setTableKey] = useState(0);
   const [editingQuestion, setEditingQuestion] = useState<Question | null>(null);
+  const [replyTarget, setReplyTarget] = useState<QuestionIssueReport | null>(null);
+  const [fixTarget, setFixTarget] = useState<QuestionIssueReport | null>(null);
 
   const columns: ColumnDef<QuestionIssueReport>[] = [
     {
@@ -46,7 +50,11 @@ export default function IssueReportsAdmin() {
       header: 'Lý do',
       cell: ({ getValue }) => REASON_LABEL[getValue<string>()] ?? getValue<string>(),
     },
-    { accessorKey: 'description', header: 'Mô tả' },
+    {
+      accessorKey: 'description',
+      header: 'Mô tả',
+      cell: ({ getValue }) => getValue<string>()?.trim() || <EmptyValue />,
+    },
     {
       accessorKey: 'status',
       header: 'Trạng thái',
@@ -60,7 +68,7 @@ export default function IssueReportsAdmin() {
     {
       accessorKey: 'reply',
       header: 'Phản hồi SV',
-      cell: ({ getValue }) => getValue<string>() || '—',
+      cell: ({ getValue }) => getValue<string>()?.trim() || <EmptyValue label="Chưa phản hồi" />,
     },
   ];
 
@@ -109,29 +117,14 @@ export default function IssueReportsAdmin() {
             key: 'reply',
             label: 'Gửi phản hồi SV',
             icon: <MessageSquareReply />,
-            onSelect: async (row) => {
-              const message = window.prompt('Nội dung phản hồi gửi cho sinh viên đã báo lỗi:', row.reply ?? '');
-              if (!message) return;
-              try {
-                await replyIssueReport(row._id, message);
-                toast('Đã gửi phản hồi cho sinh viên');
-                setTableKey((k) => k + 1);
-              } catch (err) {
-                toast((err as ApiError)?.message || 'Gửi phản hồi thất bại');
-              }
-            },
+            onSelect: (row) => setReplyTarget(row),
           },
           {
             key: 'fix',
             label: 'Đánh dấu đã xử lý',
             icon: <CheckCircle2 />,
             hidden: (row) => row.status !== 'open',
-            onSelect: async (row) => {
-              const resolution = window.prompt('Ghi chú xử lý (không bắt buộc)') ?? '';
-              await resolveIssueReport(row._id, { action: 'fix', resolution });
-              toast('Đã xử lý báo lỗi');
-              setTableKey((k) => k + 1);
-            },
+            onSelect: (row) => setFixTarget(row),
           },
           {
             key: 'dismiss',
@@ -152,6 +145,51 @@ export default function IssueReportsAdmin() {
         onClose={() => setEditingQuestion(null)}
         editing={editingQuestion}
         onSaved={() => setTableKey((k) => k + 1)}
+      />
+      <PromptDialog
+        open={Boolean(replyTarget)}
+        onOpenChange={(open) => {
+          if (!open) setReplyTarget(null);
+        }}
+        title="Gửi phản hồi cho sinh viên"
+        description="Nội dung phản hồi sẽ được gửi trực tiếp tới sinh viên đã báo lỗi câu hỏi."
+        label="Nội dung phản hồi"
+        placeholder="Nhập nội dung phản hồi cho sinh viên..."
+        defaultValue={replyTarget?.reply ?? ''}
+        multiline
+        required
+        requiredMessage="Vui lòng nhập nội dung phản hồi trước khi gửi."
+        confirmLabel="Gửi phản hồi"
+        onConfirm={async (message) => {
+          if (!replyTarget) return;
+          try {
+            await replyIssueReport(replyTarget._id, message.trim());
+            toast.success('Đã gửi phản hồi cho sinh viên');
+            setTableKey((k) => k + 1);
+          } catch (err) {
+            throw new Error((err as ApiError)?.message || 'Gửi phản hồi thất bại');
+          }
+        }}
+      />
+      <PromptDialog
+        open={Boolean(fixTarget)}
+        onOpenChange={(open) => {
+          if (!open) setFixTarget(null);
+        }}
+        title="Đánh dấu báo lỗi đã xử lý"
+        description="Bạn có thể ghi chú ngắn về cách đã khắc phục câu hỏi này (không bắt buộc)."
+        label="Ghi chú xử lý"
+        placeholder="Ví dụ: Đã chỉnh lại đáp án đúng..."
+        multiline
+        rows={3}
+        required={false}
+        confirmLabel="Xác nhận đã xử lý"
+        onConfirm={async (resolution) => {
+          if (!fixTarget) return;
+          await resolveIssueReport(fixTarget._id, { action: 'fix', resolution: resolution.trim() });
+          toast.success('Đã xử lý báo lỗi');
+          setTableKey((k) => k + 1);
+        }}
       />
     </AppShell>
   );

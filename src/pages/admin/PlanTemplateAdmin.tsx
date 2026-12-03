@@ -30,8 +30,10 @@ import { AddButton } from '@/components/ui/add-button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { FormField } from '@/components/DialogForm';
+import { EmptyValue } from '@/components/DetailView';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { DataTablePage, ClampLine } from '@/components/DataTablePage';
+import { PromptDialog } from '@/components/PromptDialog';
 import { StatusBadge } from '@/components/StatusBadge';
 import { SourceBadge } from '@/components/SourceBadge';
 import { Stepper, type StepperStep } from '@/components/ui/stepper';
@@ -1154,6 +1156,7 @@ export default function PlanTemplateAdmin() {
   const [aiSeed, setAiSeed] = useState<TemplateSeed | null>(null);
   const [aiOpen, setAiOpen] = useState(false);
   const [viewing, setViewing] = useState<PlanTemplate | null>(null);
+  const [importOpen, setImportOpen] = useState(false);
   const [deleting, setDeleting] = useState<PlanTemplate | null>(null);
   const [publishing, setPublishing] = useState<PlanTemplate | null>(null);
   const [publishSubmitting, setPublishSubmitting] = useState(false);
@@ -1203,13 +1206,15 @@ export default function PlanTemplateAdmin() {
     {
       accessorKey: 'description',
       header: 'Mô tả',
-      cell: ({ getValue }) => <ClampLine text={getValue<string>() || '—'} />,
+      cell: ({ getValue }) => {
+        const v = getValue<string>();
+        return v?.trim() ? <ClampLine text={v} /> : <EmptyValue />;
+      },
     },
     {
       id: 'concept',
       header: 'Khái niệm mặc định',
-      cell: ({ row }) =>
-        conceptName(row.original.concept) || <span className="text-muted-foreground">—</span>,
+      cell: ({ row }) => conceptName(row.original.concept) || <EmptyValue />,
     },
     { id: 'steps', header: 'Số buổi học', cell: ({ row }) => row.original.steps.length },
     {
@@ -1276,18 +1281,7 @@ export default function PlanTemplateAdmin() {
           {
             key: 'import',
             label: 'Nhập lộ trình mẫu (dán JSON)',
-            onSelect: async () => {
-              const raw = window.prompt('Dán danh sách lộ trình mẫu dạng JSON (mảng object title/steps...)');
-              if (!raw) return;
-              try {
-                const items = JSON.parse(raw);
-                const res = await importPlanTemplates(items);
-                toast(`Đã nhập ${res.createdCount} lộ trình mẫu, ${res.errorCount} lỗi`);
-                reload();
-              } catch (err) {
-                toast.error((err as ApiError)?.message || 'JSON không hợp lệ hoặc nhập lộ trình thất bại');
-              }
-            },
+            onSelect: () => setImportOpen(true),
           },
         ]}
         rowActions={[
@@ -1357,6 +1351,28 @@ export default function PlanTemplateAdmin() {
         title="Xoá lộ trình mẫu?"
         description={`Lộ trình "${deleting?.title ?? ''}" sẽ bị xoá khỏi danh sách cho sinh viên chọn.`}
         onConfirm={handleDelete}
+      />
+      <PromptDialog
+        open={importOpen}
+        onOpenChange={setImportOpen}
+        title="Nhập lộ trình mẫu (JSON)"
+        description="Dán danh sách lộ trình mẫu dạng JSON (mảng object title, steps...)."
+        label="Dữ liệu JSON"
+        placeholder='[{"title": "...", "steps": []}]'
+        multiline
+        rows={6}
+        required
+        confirmLabel="Nhập lộ trình"
+        onConfirm={async (raw) => {
+          try {
+            const items = JSON.parse(raw);
+            const res = await importPlanTemplates(items);
+            toast.success(`Đã nhập ${res.createdCount} lộ trình mẫu, ${res.errorCount} lỗi`);
+            reload();
+          } catch (err) {
+            throw new Error((err as ApiError)?.message || 'JSON không hợp lệ hoặc nhập lộ trình thất bại');
+          }
+        }}
       />
     </AppShell>
   );

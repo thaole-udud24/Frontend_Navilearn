@@ -13,6 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { ClampLine, DataTablePage } from '@/components/DataTablePage';
 import { StatusBadge } from '@/components/StatusBadge';
+import { EmptyValue } from '@/components/DetailView';
 import { assetUrl } from '@/utils/assetUrl';
 import { createAdminReportItem, listAdminReportItems } from '@/services/admin-report';
 import type { AdminReportIssueType, AdminReportItem, AdminReportItemStatus } from '@/services/admin-report/types';
@@ -82,7 +83,7 @@ export default function AdminReportItemsStudentPage() {
     {
       accessorKey: 'issueType',
       header: 'Loại sự cố',
-      cell: ({ getValue }) => ISSUE_TYPE_LABEL[getValue<AdminReportIssueType>()] ?? '—',
+      cell: ({ getValue }) => ISSUE_TYPE_LABEL[getValue<AdminReportIssueType>()] ?? <EmptyValue label="Không xác định" />,
     },
     {
       accessorKey: 'location',
