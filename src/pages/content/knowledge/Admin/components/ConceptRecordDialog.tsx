@@ -153,17 +153,17 @@ export function ConceptRecordDialog({ target, onClose, onSaved }: {
           )}
         </FormField>
 
-        {readOnly && <>
-          <FormField label="Thứ tự"><DetailFieldValue>{concept?.order ?? 0}</DetailFieldValue></FormField>
-          <FormField label="Trạng thái">
-            <DetailFieldValue>
+        <FormField label="Thứ tự"><DetailFieldValue>{concept ? (concept.order ?? 0) : ''}</DetailFieldValue></FormField>
+        <FormField label="Trạng thái">
+          <DetailFieldValue>
+            {concept ? (
               <StatusBadge variant={active ? 'success' : 'neutral'}>{active ? 'Hoạt động' : 'Đã ngừng'}</StatusBadge>
-            </DetailFieldValue>
-          </FormField>
-          <FormField label="Tạo lúc">
-            <DetailFieldValue>{concept ? new Date(concept.createdAt).toLocaleString('vi-VN') : ''}</DetailFieldValue>
-          </FormField>
-        </>}
+            ) : ''}
+          </DetailFieldValue>
+        </FormField>
+        <FormField label="Tạo lúc">
+          <DetailFieldValue>{concept ? new Date(concept.createdAt).toLocaleString('vi-VN') : ''}</DetailFieldValue>
+        </FormField>
       </div>}
     </RecordFormDialog>
   );
