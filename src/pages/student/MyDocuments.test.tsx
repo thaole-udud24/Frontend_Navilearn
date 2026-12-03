@@ -117,9 +117,12 @@ describe('My Documents course scope', () => {
     const title = within(edit).getByLabelText(/Tên tài liệu/) as HTMLInputElement;
     expect(title.value).toBe(record.title);
     fireEvent.change(title, { target: { value: 'Tên mới' } });
+    const editImportant = within(edit).getByRole<HTMLInputElement>('checkbox', { name: 'Đánh dấu quan trọng' });
+    expect(editImportant.checked).toBe(true);
+    fireEvent.click(editImportant);
     fireEvent.click(within(edit).getByRole('button', { name: 'Lưu lại' }));
     await waitFor(() => expect(updateStudentDocument).toHaveBeenCalledWith(record._id, expect.objectContaining({
-      title: 'Tên mới', studentSubject: undefined, tags: ['ôn tập'], important: true,
+      title: 'Tên mới', studentSubject: undefined, tags: ['ôn tập'], important: false,
     })));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 
@@ -128,9 +131,10 @@ describe('My Documents course scope', () => {
     expect(labels(create)).toEqual(expected);
     const file = new File(['pdf'], 'tai-lieu-moi.pdf', { type: 'application/pdf' });
     fireEvent.change(within(create).getByLabelText(/Tệp tài liệu/), { target: { files: [file] } });
+    fireEvent.click(within(create).getByRole('checkbox', { name: 'Đánh dấu quan trọng' }));
     fireEvent.click(within(create).getByRole('button', { name: 'Thêm mới' }));
     await waitFor(() => expect(uploadStudentDocument).toHaveBeenCalledWith(expect.objectContaining({
-      file, title: 'tai-lieu-moi', studentSubject: course._id,
+      file, title: 'tai-lieu-moi', studentSubject: course._id, important: true,
     })));
   });
 });

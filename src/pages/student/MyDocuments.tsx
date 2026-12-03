@@ -245,9 +245,14 @@ function DocumentRecordDialog({ record, courses, initialSubject, onClose, onSave
           <KnowledgeSelect subject={subject} value={knowledge} onChange={setKnowledge} />
         )}
       </FormField>
-      <FormField label="Đánh dấu quan trọng">
-        {view ? displayValue(important ? 'Có' : 'Không') : (
-          <input type="checkbox" checked={important} onChange={(event) => setImportant(event.target.checked)} />
+      <FormField label="Đánh dấu quan trọng" className="min-h-6 w-fit flex-row items-center gap-2">
+        {view ? <span className="font-normal text-muted-foreground">{important ? 'Có' : 'Không'}</span> : (
+          <input
+            type="checkbox"
+            className="size-4 shrink-0 accent-primary"
+            checked={important}
+            onChange={(event) => setImportant(event.target.checked)}
+          />
         )}
       </FormField>
       <FormField label="Mô tả">
