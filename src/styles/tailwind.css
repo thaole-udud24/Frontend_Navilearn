@@ -27,9 +27,8 @@
  * lowest-priority layer here (and removing the bare import from main.tsx)
  * makes it lose to Tailwind's base/utilities layers like it always should.
  */
-@layer antd-reset, theme, base, utilities;
+@layer theme, base, utilities;
 
-@import 'antd/dist/reset.css' layer(antd-reset);
 @import 'tailwindcss/theme.css' layer(theme);
 @import 'tailwindcss/utilities.css' layer(utilities);
 
@@ -123,27 +122,27 @@
   --grid-line-soft: rgba(184, 213, 245, 0.14);
   --grid-node: rgba(78, 136, 217, 0.28);
 
-  /* Dashboard & Feature Card Gradients (Light — Rich Light-to-Tinted Depth so cards stand out clearly) */
+  /* Dashboard & Feature Card Surfaces (Light — Soft, Harmonious Pastel Tints fading to clean white) */
   --card-surface-bg: #ffffff;
   --card-surface-border: #dce6f2;
-  --card-overview-bg: linear-gradient(135deg, #dcebff 0%, #edf5ff 50%, #d4eef9 100%);
-  --card-overview-border: rgba(78, 136, 217, 0.36);
-  --card-learning-bg: linear-gradient(135deg, #d7f1f7 0%, #ebf9fc 50%, #cfefe9 100%);
-  --card-learning-border: rgba(56, 178, 200, 0.38);
-  --card-achievement-bg: linear-gradient(135deg, #d6f3e6 0%, #ebfaf3 50%, #d5efe0 100%);
-  --card-achievement-border: rgba(41, 155, 117, 0.36);
-  --card-progress-bg: linear-gradient(135deg, #ddeaff 0%, #eef4ff 50%, #dce4fd 100%);
-  --card-progress-border: rgba(78, 136, 217, 0.36);
-  --card-knowledge-bg: linear-gradient(135deg, #e2e5fd 0%, #eff1fe 50%, #dcdDFb 100%);
-  --card-knowledge-border: rgba(119, 127, 206, 0.38);
-  --card-document-bg: linear-gradient(135deg, #dfeaf8 0%, #eff5fc 50%, #d8e8f8 100%);
-  --card-document-border: rgba(90, 125, 168, 0.34);
-  --card-warning-bg: linear-gradient(135deg, #fdebc8 0%, #fff6e4 50%, #fbe1b2 100%);
-  --card-warning-border: rgba(217, 149, 54, 0.40);
-  --card-danger-bg: linear-gradient(135deg, #fbdbe0 0%, #ffeff1 50%, #f8cfd6 100%);
-  --card-danger-border: rgba(217, 108, 114, 0.40);
-  --card-archive-bg: linear-gradient(135deg, #e5ecf5 0%, #f3f6fb 100%);
-  --card-archive-border: rgba(101, 121, 149, 0.34);
+  --card-overview-bg: linear-gradient(135deg, #edf5ff 0%, #f7faff 58%, #ffffff 100%);
+  --card-overview-border: rgba(78, 136, 217, 0.28);
+  --card-learning-bg: linear-gradient(135deg, #ecf7fd 0%, #f6fbff 58%, #ffffff 100%);
+  --card-learning-border: rgba(56, 178, 200, 0.26);
+  --card-achievement-bg: linear-gradient(135deg, #edf9f3 0%, #f6fcf9 58%, #ffffff 100%);
+  --card-achievement-border: rgba(41, 155, 117, 0.25);
+  --card-progress-bg: linear-gradient(135deg, #eef4ff 0%, #f7faff 58%, #ffffff 100%);
+  --card-progress-border: rgba(78, 136, 217, 0.28);
+  --card-knowledge-bg: linear-gradient(135deg, #f0f1fe 0%, #f8f9ff 58%, #ffffff 100%);
+  --card-knowledge-border: rgba(119, 127, 206, 0.26);
+  --card-document-bg: linear-gradient(135deg, #eff5fc 0%, #f8fbff 58%, #ffffff 100%);
+  --card-document-border: rgba(90, 125, 168, 0.24);
+  --card-warning-bg: linear-gradient(135deg, #fef7ea 0%, #fffcf5 58%, #ffffff 100%);
+  --card-warning-border: rgba(217, 149, 54, 0.30);
+  --card-danger-bg: linear-gradient(135deg, #fdf0f2 0%, #fff8f9 58%, #ffffff 100%);
+  --card-danger-border: rgba(217, 108, 114, 0.30);
+  --card-archive-bg: linear-gradient(135deg, #f2f5fa 0%, #ffffff 100%);
+  --card-archive-border: #dce6f2;
 
   --dash-stat-blue-bg: var(--card-overview-bg);
   --dash-stat-blue-border: var(--card-overview-border);
@@ -220,7 +219,7 @@
   --cyan-soft: rgba(72, 187, 208, 0.16);
   --indigo-soft: rgba(119, 127, 206, 0.18);
 
-  --status-success: #4adeb0;
+  --status-success: #3fbf93;
   --status-success-soft: rgba(41, 155, 117, 0.22);
   --status-warning: #f5b759;
   --status-warning-soft: rgba(217, 149, 54, 0.22);
@@ -264,27 +263,27 @@
   --grid-line-soft: rgba(97, 152, 216, 0.09);
   --grid-node: rgba(118, 169, 240, 0.34);
 
-  /* Dashboard & Feature Card Gradients (Dark — Distinct Luminous-to-Deep Jewel/Ocean Contrast) */
+  /* Dashboard & Feature Card Surfaces (Dark — Soft Harmonious Tints over Deep Navy) */
   --card-surface-bg: #182840;
   --card-surface-border: #354d6b;
-  --card-overview-bg: linear-gradient(135deg, #234b8a 0%, #1b3b6f 52%, #173059 100%);
-  --card-overview-border: rgba(122, 184, 252, 0.46);
-  --card-learning-bg: linear-gradient(135deg, #1b526e 0%, #17415a 52%, #15334a 100%);
-  --card-learning-border: rgba(94, 218, 238, 0.45);
-  --card-achievement-bg: linear-gradient(135deg, #19544c 0%, #174340 52%, #153436 100%);
-  --card-achievement-border: rgba(88, 228, 180, 0.45);
-  --card-progress-bg: linear-gradient(135deg, #214680 0%, #1d3969 52%, #22315c 100%);
-  --card-progress-border: rgba(130, 182, 250, 0.45);
-  --card-knowledge-bg: linear-gradient(135deg, #2e3e7a 0%, #253366 52%, #1d2952 100%);
-  --card-knowledge-border: rgba(158, 166, 248, 0.46);
-  --card-document-bg: linear-gradient(135deg, #223f68 0%, #1c3457 52%, #182c4a 100%);
-  --card-document-border: rgba(138, 178, 224, 0.40);
-  --card-warning-bg: linear-gradient(135deg, #5c411d 0%, #48331b 52%, #35271a 100%);
-  --card-warning-border: rgba(248, 192, 98, 0.48);
-  --card-danger-bg: linear-gradient(135deg, #61283b 0%, #4b2233 52%, #371c2b 100%);
-  --card-danger-border: rgba(246, 145, 154, 0.48);
-  --card-archive-bg: linear-gradient(135deg, #263b59 0%, #1c2d45 100%);
-  --card-archive-border: rgba(145, 165, 191, 0.38);
+  --card-overview-bg: linear-gradient(135deg, rgba(78, 136, 217, 0.16) 0%, #182840 70%);
+  --card-overview-border: rgba(118, 169, 240, 0.34);
+  --card-learning-bg: linear-gradient(135deg, rgba(56, 178, 200, 0.14) 0%, #182840 70%);
+  --card-learning-border: rgba(94, 218, 238, 0.32);
+  --card-achievement-bg: linear-gradient(135deg, rgba(41, 155, 117, 0.14) 0%, #182840 70%);
+  --card-achievement-border: rgba(90, 196, 158, 0.30);
+  --card-progress-bg: linear-gradient(135deg, rgba(78, 136, 217, 0.16) 0%, #182840 70%);
+  --card-progress-border: rgba(130, 182, 250, 0.34);
+  --card-knowledge-bg: linear-gradient(135deg, rgba(119, 127, 206, 0.15) 0%, #182840 70%);
+  --card-knowledge-border: rgba(158, 166, 248, 0.32);
+  --card-document-bg: linear-gradient(135deg, rgba(90, 125, 168, 0.14) 0%, #182840 70%);
+  --card-document-border: #354d6b;
+  --card-warning-bg: linear-gradient(135deg, rgba(217, 149, 54, 0.14) 0%, #182840 70%);
+  --card-warning-border: rgba(248, 192, 98, 0.36);
+  --card-danger-bg: linear-gradient(135deg, rgba(217, 108, 114, 0.14) 0%, #182840 70%);
+  --card-danger-border: rgba(246, 145, 154, 0.36);
+  --card-archive-bg: #182840;
+  --card-archive-border: #354d6b;
 
   --dash-stat-blue-bg: var(--card-overview-bg);
   --dash-stat-blue-border: var(--card-overview-border);
@@ -319,7 +318,7 @@
   --accent-foreground: var(--text-primary);
 
   --mint: var(--status-success-soft);
-  --mint-foreground: #6fe3bd;
+  --mint-foreground: #7fcfae;
 
   --blush: var(--status-danger-soft);
   --blush-foreground: #f4a4a9;

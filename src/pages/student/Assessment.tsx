@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
 import { toast } from 'sonner';
 import {
+  BookMarked,
   BookOpen,
   ClipboardCheck,
   Eye,
@@ -161,7 +162,15 @@ type ChapterGroup = {
 // Real stage-gate (no invented rule): a chapter's test unlocks once every session copied from that
 // plan-template chapter (grouped by the already-existing `chapterTitle` field) is 'done' — derived
 // straight from planning data the student already has, nothing new on the backend.
-function UpcomingSection({ onOpen, subjectId }: { onOpen: (attemptId: string) => void; subjectId: string | null }) {
+function UpcomingSection({
+  onOpen,
+  subjectId,
+  onBrowseLibrary,
+}: {
+  onOpen: (attemptId: string) => void;
+  subjectId: string | null;
+  onBrowseLibrary: () => void;
+}) {
   const navigate = useNavigate();
   const { data: plansRes, isLoading: loadingPlan } = useQuery({
     queryKey: ['assessment-upcoming-active-plan', subjectId ?? 'all'],
@@ -313,8 +322,8 @@ function UpcomingSection({ onOpen, subjectId }: { onOpen: (attemptId: string) =>
               <BookOpen className="h-5 w-5" />
             </span>
             <p className="max-w-xs text-sm text-muted-foreground">Chưa có đề thi thử nào khả dụng.</p>
-            <Button type="button" size="sm" onClick={() => navigate(PATHS.student.examLibrary)}>
-              <BookOpen className="h-4 w-4" /> Khám phá thư viện đề thi
+            <Button type="button" size="sm" onClick={onBrowseLibrary}>
+              <BookMarked className="h-4 w-4" /> Khám phá thư viện đề thi
             </Button>
           </div>
         )}
@@ -346,11 +355,72 @@ function UpcomingSection({ onOpen, subjectId }: { onOpen: (attemptId: string) =>
   );
 }
 
+const libraryColumns: ColumnDef<AssessmentConfig>[] = [
+  { accessorKey: 'title', header: 'Tên đề bài' },
+  { id: 'questionCount', header: 'Số câu hỏi', cell: ({ row }) => row.original.questions.length },
+  { accessorKey: 'passScore', header: 'Điểm đạt', cell: ({ getValue }) => `${getValue<number>()}%` },
+  {
+    accessorKey: 'timeLimitMinutes',
+    header: 'Thời gian',
+    cell: ({ getValue }) => {
+      const minutes = getValue<number>();
+      return minutes ? `${minutes} phút` : 'Không giới hạn';
+    },
+  },
+];
+
+// Merged from the old standalone "Thư viện đề thi" page: every active config (mock exam, chapter
+// test, placement, practice) in one searchable table, reusing the same start→AssessmentDialog flow
+// as the "Sắp tới" tab instead of duplicating it under a separate menu item.
+function LibrarySection({ onOpen, subjectId }: { onOpen: (attemptId: string) => void; subjectId: string | null }) {
+  const startMutation = useMutation({
+    mutationFn: (assessmentConfigId: string) => startAssessment(assessmentConfigId),
+    onSuccess: (attempt) => onOpen(attempt._id),
+  });
+
+  return (
+    <DataTablePage<AssessmentConfig>
+      key={subjectId ?? 'all'}
+      columns={libraryColumns}
+      getRowId={(r) => r._id}
+      searchPlaceholder="Tìm theo tên đề bài…"
+      emptyLabel="Chưa có đề thi/luyện tập nào khả dụng"
+      fetcher={async ({ page, pageSize, search }) => {
+        // shortcut: BE assessment-config list has no text-search param yet — fetch one page
+        // (cap 100) and filter/paginate client-side; upgrade to a server `q` param if the
+        // catalog grows past that.
+        const res = await listAssessmentConfigs({
+          page: 1,
+          limit: 100,
+          status: 'active',
+          subjectId: subjectId ?? undefined,
+        });
+        const filtered = search
+          ? res.data.filter((c) => c.title.toLowerCase().includes(search.toLowerCase()))
+          : res.data;
+        const start = (page - 1) * pageSize;
+        return { data: filtered.slice(start, start + pageSize), total: filtered.length };
+      }}
+      rowActions={[
+        {
+          key: 'start',
+          label: 'Bắt đầu làm bài',
+          icon: <PlayCircle className="h-4 w-4" />,
+          onSelect: (row) => startMutation.mutate(row._id),
+        },
+      ]}
+    />
+  );
+}
+
 export default function AssessmentPage() {
   const navigate = useNavigate();
   const logout = useAuthStore((s) => s.logout);
   const user = useAuthStore((s) => s.user);
   const { selectedSubjectId } = useSelectedSubject();
+  const [searchParams] = useSearchParams();
+  const initialTab = searchParams.get('tab') === 'library' ? 'library' : 'upcoming';
+  const [tab, setTab] = useState(initialTab);
   const [openId, setOpenId] = useState<string | null>(null);
   const [compareOpen, setCompareOpen] = useState(false);
   const [historyId, setHistoryId] = useState<string | null>(null);
@@ -409,25 +479,30 @@ export default function AssessmentPage() {
         navigate(PATHS.login);
       }}
     >
-      <Tabs defaultValue="upcoming">
+      <Tabs value={tab} onValueChange={setTab}>
         <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
           <div>
             <h1 className="text-xl font-bold text-foreground">Bài kiểm tra và thi thử</h1>
             <p className="mt-0.5 text-sm text-muted-foreground">
-              Theo dõi bài kiểm tra cuối chặng theo lộ trình và luyện đề thi thử tính giờ.
+              Theo dõi bài kiểm tra cuối chặng theo lộ trình, tra toàn bộ thư viện đề và luyện đề thi thử tính giờ.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2.5">
             <SubjectFilterPill />
             <TabsList>
               <TabsTrigger value="upcoming">Sắp tới</TabsTrigger>
+              <TabsTrigger value="library">Thư viện đề</TabsTrigger>
               <TabsTrigger value="history">Lịch sử</TabsTrigger>
             </TabsList>
           </div>
         </div>
 
         <TabsContent value="upcoming">
-          <UpcomingSection onOpen={setOpenId} subjectId={selectedSubjectId} />
+          <UpcomingSection onOpen={setOpenId} subjectId={selectedSubjectId} onBrowseLibrary={() => setTab('library')} />
+        </TabsContent>
+
+        <TabsContent value="library">
+          <LibrarySection onOpen={setOpenId} subjectId={selectedSubjectId} />
         </TabsContent>
 
         <TabsContent value="history">

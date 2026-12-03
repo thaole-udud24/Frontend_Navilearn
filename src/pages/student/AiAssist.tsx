@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -17,8 +17,10 @@ import {
 } from 'lucide-react';
 
 import { AppShell } from '@/layouts/AppShell';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { SubjectFilterPill } from '@/components/GlobalSubjectFilter';
 import { useAuthStore } from '@/hooks/useAuth';
+import { cleanLogPrompt, useAiChatStore } from '@/hooks/useAiChatStore';
 import { useSelectedSubject } from '@/hooks/useSubjectStore';
 import { getSubjectId, getSubjectLabel } from '@/lib/subjectUtils';
 import { PATHS } from '@/routes/paths';
@@ -37,21 +39,13 @@ import {
   removeAiAssistLog,
   reportAiAssistLog,
 } from '@/services/ai-assist';
-import type { AiAssistLog, AiAssistSource, AskInput, EssayFeedbackInput } from '@/services/ai-assist/types';
+import type { AiAssistLog, AskInput, EssayFeedbackInput } from '@/services/ai-assist/types';
 
 type ChatMode = 'explain' | 'practice' | 'essay';
 
-type ChatMessage =
-  | { id: string; role: 'user'; text: string }
-  | { id: string; role: 'ai'; text: string; sources?: AiAssistSource[]; subjectLabel?: string }
-  | { id: string; role: 'ai-practice'; text: string; options: { text: string }[] }
-  | { id: string; role: 'ai-essay-form'; questionText: string; answerText: string };
-
-const QUICK_PROMPTS = [
-  'Tóm tắt trọng tâm chương đang học',
-  'Giải thích khái niệm cốt lõi kèm ví dụ',
-  'Tạo câu hỏi trắc nghiệm ôn tập nhanh',
-];
+// Chỉ giữ 2 gợi ý — "Tạo câu hỏi trắc nghiệm" đã có tab riêng (Tabs ở trên), thêm vào đây dư thừa
+// và làm khung chat rối.
+const QUICK_PROMPTS = ['Tóm tắt trọng tâm chương đang học', 'Giải thích khái niệm cốt lõi kèm ví dụ'];
 
 function validKnowledgeId(value: string) {
   if (!value || /^[a-f\d]{24}$/i.test(value)) return true;
@@ -61,7 +55,7 @@ function validKnowledgeId(value: string) {
 
 function showAiRequestError(error: unknown, fallback: string) {
   const apiError = toApiError(error);
-  toast.error(apiError.code === 'CONCEPT_OUTSIDE_SUBJECT' ? apiError.message : fallback);
+  toast.error(apiError.message || fallback);
 }
 
 export default function AiAssistPage() {
@@ -72,11 +66,13 @@ export default function AiAssistPage() {
   const { selectedSubjectId, catalogSubjects } = useSelectedSubject();
 
   const [mode, setMode] = useState<ChatMode>('explain');
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const { messages, pushMessage, setMessages, clearMessages, hydrateFromLogs } = useAiChatStore();
   const [concept, setConcept] = useState('');
   const [composer, setComposer] = useState('');
   const [historySearch, setHistorySearch] = useState('');
   const [activeLogId, setActiveLogId] = useState<string | null>(null);
+  const [confirmClearAll, setConfirmClearAll] = useState(false);
+  const [deletingAll, setDeletingAll] = useState(false);
 
   const selectedSubject = useMemo(
     () => catalogSubjects.find((s) => getSubjectId(s) === selectedSubjectId) ?? null,
@@ -96,6 +92,12 @@ export default function AiAssistPage() {
   });
 
   const logs = useMemo(() => logsRes?.data ?? [], [logsRes]);
+
+  useEffect(() => {
+    if (logs.length) {
+      hydrateFromLogs(logs);
+    }
+  }, [logs, hydrateFromLogs]);
   const filteredLogs = useMemo(() => {
     const q = historySearch.trim().toLowerCase();
     if (!q) return logs;
@@ -105,8 +107,6 @@ export default function AiAssistPage() {
         (l.response ?? '').toLowerCase().includes(q),
     );
   }, [logs, historySearch]);
-
-  const pushMessage = (m: ChatMessage) => setMessages((prev) => [...prev, m]);
 
   const askMutation = useMutation({
     mutationFn: ({ request }: { request: AskInput; subjectLabel: string }) => askAi(request),
@@ -163,7 +163,7 @@ export default function AiAssistPage() {
 
   const sendQuestion = (textOverride?: string) => {
     const q = (textOverride ?? composer).trim();
-    if (!q || !validKnowledgeId(conceptId)) return;
+    if (!q || askMutation.isPending || !validKnowledgeId(conceptId)) return;
     setMode('explain');
     pushMessage({ id: crypto.randomUUID(), role: 'user', text: q });
     askMutation.mutate({
@@ -188,7 +188,7 @@ export default function AiAssistPage() {
   };
 
   const handleNewChat = () => {
-    setMessages([]);
+    clearMessages();
     setActiveLogId(null);
     setMode('explain');
   };
@@ -196,7 +196,7 @@ export default function AiAssistPage() {
   const handleSelectHistory = (log: AiAssistLog) => {
     setActiveLogId(log._id);
     setMessages([
-      { id: `${log._id}-u`, role: 'user', text: log.prompt },
+      { id: `${log._id}-u`, role: 'user', text: cleanLogPrompt(log.prompt) },
       {
         id: `${log._id}-a`,
         role: 'ai',
@@ -205,6 +205,33 @@ export default function AiAssistPage() {
         subjectLabel,
       },
     ]);
+  };
+
+  // Nếu đang xem đúng cuộc hội thoại bị xoá, khung chat phải trống theo — tránh hiển thị nội dung
+  // đã không còn trong Lịch sử (lỗi "không đồng bộ" giữa khung chat và danh sách lịch sử).
+  const handleDeleteLog = async (log: AiAssistLog) => {
+    await removeAiAssistLog(log._id);
+    if (activeLogId === log._id) {
+      clearMessages();
+      setActiveLogId(null);
+    }
+    toast('Đã xoá khỏi lịch sử');
+    refetchLogs();
+  };
+
+  const handleDeleteAllLogs = async () => {
+    setDeletingAll(true);
+    try {
+      await Promise.all(logs.map((log) => removeAiAssistLog(log._id)));
+      clearMessages();
+      setActiveLogId(null);
+      toast.success('Đã xoá toàn bộ lịch sử trò chuyện');
+      refetchLogs();
+    } catch (err) {
+      showAiRequestError(err, 'Xoá lịch sử thất bại, thử lại sau.');
+    } finally {
+      setDeletingAll(false);
+    }
   };
 
   const handleExportLogs = () => {
@@ -249,10 +276,11 @@ export default function AiAssistPage() {
         </div>
       </div>
 
-      {/* Main 2-column workspace */}
-      <div className="grid gap-5 lg:grid-cols-[1fr_340px]">
+      {/* Main 2-column workspace — both columns are a fixed size; only their own content
+          scrolls (overflow-y-auto below), so neither box resizes as messages/history grow. */}
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
         {/* Left: Chat workspace */}
-        <section className="flex min-h-[580px] flex-col overflow-hidden rounded-card border border-border bg-card shadow-card">
+        <section className="flex h-[580px] min-w-0 flex-col overflow-hidden rounded-card border border-border bg-card shadow-card">
           {/* Mode bar */}
           <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-3">
             <Tabs
@@ -286,7 +314,7 @@ export default function AiAssistPage() {
           </div>
 
           {/* Chat messages */}
-          <div className="flex flex-1 flex-col gap-4 overflow-y-auto p-4">
+          <div className="flex flex-1 flex-col gap-4 overflow-y-auto overflow-x-hidden p-4">
             {messages.length === 0 && (
               <div className="flex flex-1 flex-col items-center justify-center py-12 text-center">
                 <span className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-primary-soft text-primary">
@@ -398,7 +426,12 @@ export default function AiAssistPage() {
               <Input
                 value={composer}
                 onChange={(e) => setComposer(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && sendQuestion()}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    sendQuestion();
+                  }
+                }}
                 placeholder="Nhập câu hỏi, yêu cầu tạo đề hoặc dán đoạn bài tự luận cần nhận xét…"
                 className="flex-1 bg-card"
               />
@@ -410,16 +443,26 @@ export default function AiAssistPage() {
         </section>
 
         {/* Right: Interaction History */}
-        <aside className="flex h-[580px] flex-col overflow-hidden rounded-card border border-border bg-card shadow-card">
+        <aside className="flex h-[580px] w-[340px] min-w-0 shrink-0 flex-col overflow-hidden rounded-card border border-border bg-card shadow-card">
           <div className="flex items-center justify-between border-b border-border px-4 py-3">
             <h2 className="text-sm font-bold text-foreground">Lịch sử tương tác</h2>
-            <button
-              type="button"
-              onClick={handleExportLogs}
-              className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
-            >
-              <Download className="h-3.5 w-3.5" /> Xuất dữ liệu
-            </button>
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={handleExportLogs}
+                className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+              >
+                <Download className="h-3.5 w-3.5" /> Xuất dữ liệu
+              </button>
+              <button
+                type="button"
+                disabled={logs.length === 0}
+                onClick={() => setConfirmClearAll(true)}
+                className="inline-flex items-center gap-1 text-xs font-medium text-danger hover:underline disabled:cursor-not-allowed disabled:opacity-40 disabled:no-underline"
+              >
+                <Trash2 className="h-3.5 w-3.5" /> Xoá tất cả
+              </button>
+            </div>
           </div>
 
           <div className="border-b border-border p-3">
@@ -434,7 +477,7 @@ export default function AiAssistPage() {
             </label>
           </div>
 
-          <div className="flex flex-1 flex-col gap-2 overflow-y-auto p-3">
+          <div className="flex flex-1 flex-col gap-2 overflow-y-auto overflow-x-hidden p-3">
             {filteredLogs.length === 0 && (
               <p className="py-10 text-center text-xs text-muted-foreground">
                 Chưa có tương tác nào phù hợp.
@@ -491,11 +534,7 @@ export default function AiAssistPage() {
                     <button
                       type="button"
                       title="Xoá"
-                      onClick={async () => {
-                        await removeAiAssistLog(log._id);
-                        toast('Đã xoá khỏi lịch sử');
-                        refetchLogs();
-                      }}
+                      onClick={() => handleDeleteLog(log)}
                       className="ml-auto inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-danger"
                     >
                       <Trash2 className="h-3 w-3" />
@@ -518,6 +557,15 @@ export default function AiAssistPage() {
           </div>
         </aside>
       </div>
+
+      <ConfirmDialog
+        open={confirmClearAll}
+        onOpenChange={setConfirmClearAll}
+        title="Xoá toàn bộ lịch sử trò chuyện?"
+        description={`Toàn bộ ${logs.length} cuộc trò chuyện sẽ bị xoá khỏi lịch sử và không thể khôi phục.`}
+        confirmLabel={deletingAll ? 'Đang xoá…' : 'Xoá tất cả'}
+        onConfirm={handleDeleteAllLogs}
+      />
     </AppShell>
   );
 }

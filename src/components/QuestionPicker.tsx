@@ -90,7 +90,7 @@ export function InlineQuestionForm({
         <textarea
           value={text}
           onChange={(e) => setText(e.target.value)}
-          placeholder="Nhập câu hỏi…"
+          placeholder="Nhập nội dung câu hỏi"
           rows={2}
           className="w-full rounded-control border border-input bg-card px-2.5 py-1.5 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         />
@@ -106,7 +106,7 @@ export function InlineQuestionForm({
             }}
           >
             <SelectTrigger>
-              <SelectValue />
+              <SelectValue placeholder="Chọn loại câu hỏi" />
             </SelectTrigger>
             <SelectContent className="tw-scope">
               {Object.entries(QUESTION_TYPE_LABEL).map(([v, label]) => (
@@ -120,7 +120,7 @@ export function InlineQuestionForm({
         <FormField label="Độ khó" className="flex-1">
           <Select value={difficulty} onValueChange={(v) => setDifficulty(v as QuestionDifficulty)}>
             <SelectTrigger>
-              <SelectValue />
+              <SelectValue placeholder="Chọn độ khó" />
             </SelectTrigger>
             <SelectContent className="tw-scope">
               {Object.entries(DIFFICULTY_LABEL_FRIENDLY).map(([v, label]) => (
@@ -138,6 +138,7 @@ export function InlineQuestionForm({
             max={100}
             value={points}
             onChange={(e) => setPoints(Number(e.target.value))}
+            placeholder="Nhập điểm"
           />
         </FormField>
       </div>
@@ -147,7 +148,7 @@ export function InlineQuestionForm({
           <textarea
             value={referenceAnswer}
             onChange={(e) => setReferenceAnswer(e.target.value)}
-            placeholder="Để AI chấm bài dựa vào (không bắt buộc)"
+            placeholder="Nhập đáp án tham khảo"
             rows={2}
             className="w-full rounded-control border border-input bg-card px-2.5 py-1.5 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           />
@@ -171,7 +172,7 @@ export function InlineQuestionForm({
                     onChange={(e) =>
                       setOptions(options.map((o, idx) => (idx === i ? { ...o, text: e.target.value } : o)))
                     }
-                    placeholder={`Phương án ${i + 1}`}
+                    placeholder={`Nhập phương án ${i + 1}`}
                   />
                 )}
                 {type === 'mcq' && (

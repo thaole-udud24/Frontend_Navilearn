@@ -29,6 +29,7 @@ export function TheoryBlockViewer({ raw, className }: { raw?: string; className?
               <img
                 src={b.content}
                 alt={b.caption ?? ''}
+                loading="lazy"
                 className="max-h-56 w-full rounded-control border border-border object-cover"
               />
               {b.caption && <figcaption className="text-xs text-muted-foreground">{b.caption}</figcaption>}

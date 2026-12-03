@@ -15,7 +15,6 @@ import {
   Pencil,
   RefreshCcw,
   RotateCcw,
-  Plus,
   Sparkles,
   Trash2,
   XCircle,
@@ -32,12 +31,14 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogBody, DialogContent, DialogHeader } from '@/components/ui/dialog';
-import { DetailRow, FormDialogFooter, FormDialogTitle, FormField } from '@/components/DialogForm';
+import { DetailFieldValue, FormDialogFooter, FormDialogTitle, FormField } from '@/components/DialogForm';
+import { RecordFormDialog } from '@/components/RecordFormDialog';
+import { ConceptSelect } from '@/components/ConceptSelect';
 import { EmptyValue } from '@/components/DetailView';
 import { ClampLine, DataTablePage } from '@/components/DataTablePage';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { PromptDialog } from '@/components/PromptDialog';
-import { getEnumLabel } from '@/constants/enumLabels';
+import { DIFFICULTY_LABELS, getEnumLabel } from '@/constants/enumLabels';
 import { StatusBadge } from '@/components/StatusBadge';
 import { SourceBadge } from '@/components/SourceBadge';
 import { StatCard } from '@/components/StatCard';
@@ -93,36 +94,44 @@ const EMPTY_FORM: QuestionFormState = {
   points: 10,
 };
 
-export function QuestionFormDialog({
-  open,
+type QuestionRecord =
+  | { mode: 'create'; question?: never }
+  | { mode: 'view' | 'edit'; question: Question };
+
+export function QuestionRecordDialog({
+  record,
   onClose,
-  editing,
   onSaved,
 }: {
-  open: boolean;
+  record: QuestionRecord;
   onClose: () => void;
-  editing: Question | null;
   onSaved: () => void;
 }) {
-  const [form, setForm] = useState<QuestionFormState>(EMPTY_FORM);
+  const { mode, question } = record;
+  const readOnly = mode === 'view';
+  const [submitting, setSubmitting] = useState(false);
+  const [form, setForm] = useState<QuestionFormState>(
+    question
+      ? {
+          concept: typeof question.concept === 'string' ? question.concept : question.concept._id,
+          type: question.type,
+          text: question.text,
+          options: question.options.length ? question.options : EMPTY_FORM.options,
+          referenceAnswer: question.referenceAnswer ?? '',
+          difficulty: question.difficulty,
+          points: question.points,
+        }
+      : EMPTY_FORM,
+  );
 
-  const load = (q: Question | null) => {
-    setForm(
-      q
-        ? {
-            concept: typeof q.concept === 'string' ? q.concept : q.concept._id,
-            type: q.type,
-            text: q.text,
-            options: q.options.length ? q.options : EMPTY_FORM.options,
-            referenceAnswer: q.referenceAnswer ?? '',
-            difficulty: q.difficulty,
-            points: q.points,
-          }
-        : EMPTY_FORM,
-    );
-  };
+  const conceptName = question
+    ? typeof question.concept === 'string'
+      ? question.concept
+      : question.concept.name
+    : '';
 
   const submit = async () => {
+    setSubmitting(true);
     try {
       const payload = {
         concept: form.concept,
@@ -134,216 +143,229 @@ export function QuestionFormDialog({
         difficulty: form.difficulty,
         points: form.points,
       };
-      if (editing) await updateQuestion(editing._id, payload);
+      if (mode === 'edit' && question) await updateQuestion(question._id, payload);
       else await createQuestion(payload);
-      toast(editing ? 'Đã cập nhật câu hỏi' : 'Đã tạo câu hỏi');
+      toast(mode === 'edit' ? 'Đã cập nhật câu hỏi' : 'Đã tạo câu hỏi');
       onSaved();
       onClose();
     } catch (err) {
       toast((err as ApiError)?.message || 'Lưu câu hỏi thất bại, kiểm tra lại dữ liệu.');
+    } finally {
+      setSubmitting(false);
     }
   };
 
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(v) => {
-        if (v) load(editing);
-        if (!v) onClose();
-      }}
+    <RecordFormDialog
+      entityName="câu hỏi"
+      mode={mode}
+      size="lg"
+      expandable
+      onClose={onClose}
+      onSubmit={submit}
+      submitting={submitting}
+      disabled={!form.concept.trim() || !form.text.trim()}
     >
-      <DialogContent expandable size="lg" className="tw-scope flex max-h-[85vh] flex-col">
-        <DialogHeader>
-          <FormDialogTitle icon={editing ? Pencil : Plus}>
-            {editing ? 'Chỉnh sửa Câu hỏi' : 'Thêm mới Câu hỏi'}
-          </FormDialogTitle>
-        </DialogHeader>
-        <DialogBody>
-          <div className="flex flex-col gap-4">
-            <FormField label="Kiến thức" required>
-              <Input
-                value={form.concept}
-                onChange={(e) => setForm({ ...form, concept: e.target.value })}
-                placeholder="Mã kiến thức (concept id)"
-              />
-            </FormField>
-            <FormField label="Nội dung câu hỏi" required>
-              <textarea
-                value={form.text}
-                onChange={(e) => setForm({ ...form, text: e.target.value })}
-                placeholder="Nhập nội dung câu hỏi"
-                rows={2}
-                className="w-full rounded-control border border-input bg-card px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              />
-            </FormField>
-            <div className="flex gap-2">
-              <Select
-                value={form.type}
-                onValueChange={(v) => {
-                  const type = v as QuestionType;
-                  setForm({
-                    ...form,
-                    type,
-                    options:
-                      type === 'true_false'
-                        ? [{ text: 'Đúng', isCorrect: true }, { text: 'Sai' }]
-                        : form.options,
-                  });
-                }}
-              >
-                <SelectTrigger className="flex-1">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent className="tw-scope">
-                  <SelectItem value="mcq">Trắc nghiệm</SelectItem>
-                  <SelectItem value="true_false">Đúng/sai</SelectItem>
-                  <SelectItem value="essay">Tự luận</SelectItem>
-                </SelectContent>
-              </Select>
-              <Select
-                value={form.difficulty}
-                onValueChange={(v) => setForm({ ...form, difficulty: v as QuestionDifficulty })}
-              >
-                <SelectTrigger className="flex-1">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent className="tw-scope">
-                  <SelectItem value="easy">Dễ</SelectItem>
-                  <SelectItem value="medium">Trung bình</SelectItem>
-                  <SelectItem value="hard">Khó</SelectItem>
-                </SelectContent>
-              </Select>
-              <Input
-                type="number"
-                min={1}
-                max={100}
-                value={form.points}
-                onChange={(e) => setForm({ ...form, points: Number(e.target.value) })}
-                placeholder="Điểm"
-                className="w-24"
-              />
-            </div>
+      <FormField label="Kiến thức" required={!readOnly}>
+        {readOnly ? (
+          <DetailFieldValue>{conceptName}</DetailFieldValue>
+        ) : (
+          <ConceptSelect
+            value={form.concept}
+            onChange={(value) => setForm({ ...form, concept: value })}
+            placeholder="Chọn kiến thức"
+          />
+        )}
+      </FormField>
 
-            {form.type === 'mcq' || form.type === 'true_false' ? (
-              <div className="flex flex-col gap-2">
-                <p className="text-sm font-medium text-foreground">
-                  {form.type === 'true_false' ? 'Chọn đáp án đúng' : 'Phương án (chọn đúng 1 đáp án đúng)'}
-                </p>
-                {form.options.map((opt, i) => (
-                  <div key={i} className="flex items-center gap-2">
-                    <Checkbox
-                      checked={!!opt.isCorrect}
-                      onCheckedChange={() =>
+      <FormField label="Nội dung câu hỏi" required={!readOnly}>
+        {readOnly ? (
+          <DetailFieldValue>{form.text}</DetailFieldValue>
+        ) : (
+          <textarea
+            value={form.text}
+            onChange={(e) => setForm({ ...form, text: e.target.value })}
+            placeholder="Nhập nội dung câu hỏi"
+            rows={2}
+            className="w-full rounded-control border border-input bg-card px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          />
+        )}
+      </FormField>
+
+      <FormField label="Loại câu hỏi" required={!readOnly}>
+        {readOnly ? (
+          <DetailFieldValue>{TYPE_LABEL[form.type]}</DetailFieldValue>
+        ) : (
+          <Select
+            value={form.type}
+            onValueChange={(v) => {
+              const type = v as QuestionType;
+              setForm({
+                ...form,
+                type,
+                options:
+                  type === 'true_false'
+                    ? [{ text: 'Đúng', isCorrect: true }, { text: 'Sai' }]
+                    : form.options,
+              });
+            }}
+          >
+            <SelectTrigger>
+              <SelectValue placeholder="Chọn loại câu hỏi" />
+            </SelectTrigger>
+            <SelectContent className="tw-scope">
+              <SelectItem value="mcq">Trắc nghiệm</SelectItem>
+              <SelectItem value="true_false">Đúng/sai</SelectItem>
+              <SelectItem value="essay">Tự luận</SelectItem>
+            </SelectContent>
+          </Select>
+        )}
+      </FormField>
+
+      <FormField label="Độ khó" required={!readOnly}>
+        {readOnly ? (
+          <DetailFieldValue>{getEnumLabel(form.difficulty, DIFFICULTY_LABELS)}</DetailFieldValue>
+        ) : (
+          <Select
+            value={form.difficulty}
+            onValueChange={(v) => setForm({ ...form, difficulty: v as QuestionDifficulty })}
+          >
+            <SelectTrigger>
+              <SelectValue placeholder="Chọn độ khó" />
+            </SelectTrigger>
+            <SelectContent className="tw-scope">
+              <SelectItem value="easy">Dễ</SelectItem>
+              <SelectItem value="medium">Trung bình</SelectItem>
+              <SelectItem value="hard">Khó</SelectItem>
+            </SelectContent>
+          </Select>
+        )}
+      </FormField>
+
+      <FormField label="Điểm" required={!readOnly}>
+        {readOnly ? (
+          <DetailFieldValue>{form.points}</DetailFieldValue>
+        ) : (
+          <Input
+            type="number"
+            min={1}
+            max={100}
+            value={form.points}
+            onChange={(e) => setForm({ ...form, points: Number(e.target.value) })}
+            placeholder="Nhập điểm"
+            className="w-28"
+          />
+        )}
+      </FormField>
+
+      <FormField label="Trạng thái">
+        <DetailFieldValue>
+          {question ? (
+            <StatusBadge variant={question.status === 'active' ? 'success' : 'neutral'}>
+              {question.status === 'active' ? 'Hoạt động' : 'Đã ngừng'}
+            </StatusBadge>
+          ) : (
+            ''
+          )}
+        </DetailFieldValue>
+      </FormField>
+
+      {form.type === 'mcq' || form.type === 'true_false' ? (
+        <FormField
+          label={
+            readOnly
+              ? 'Phương án'
+              : form.type === 'true_false'
+                ? 'Chọn đáp án đúng'
+                : 'Phương án (chọn đúng 1 đáp án đúng)'
+          }
+        >
+          {readOnly ? (
+            <DetailFieldValue emptyLabel="Chưa có phương án">
+              {form.options.length > 0 ? (
+                <div className="flex flex-col gap-1.5">
+                  {form.options.map((o, i) => (
+                    <span
+                      key={i}
+                      className={o.isCorrect ? 'font-semibold text-success' : 'text-foreground'}
+                    >
+                      {o.isCorrect ? '✓ ' : '• '}
+                      {o.text}
+                    </span>
+                  ))}
+                </div>
+              ) : null}
+            </DetailFieldValue>
+          ) : (
+            <div className="flex flex-col gap-2">
+              {form.options.map((opt, i) => (
+                <div key={i} className="flex items-center gap-2">
+                  <Checkbox
+                    checked={!!opt.isCorrect}
+                    onCheckedChange={() =>
+                      setForm({
+                        ...form,
+                        options: form.options.map((o, idx) => ({ ...o, isCorrect: idx === i })),
+                      })
+                    }
+                  />
+                  {form.type === 'true_false' ? (
+                    <span className="flex-1 text-sm text-foreground">{opt.text}</span>
+                  ) : (
+                    <Input
+                      value={opt.text}
+                      onChange={(e) =>
                         setForm({
                           ...form,
-                          options: form.options.map((o, idx) => ({ ...o, isCorrect: idx === i })),
+                          options: form.options.map((o, idx) =>
+                            idx === i ? { ...o, text: e.target.value } : o,
+                          ),
                         })
                       }
+                      placeholder={`Nhập phương án ${i + 1}`}
                     />
-                    {form.type === 'true_false' ? (
-                      <span className="flex-1 text-sm text-foreground">{opt.text}</span>
-                    ) : (
-                      <Input
-                        value={opt.text}
-                        onChange={(e) =>
-                          setForm({
-                            ...form,
-                            options: form.options.map((o, idx) =>
-                              idx === i ? { ...o, text: e.target.value } : o,
-                            ),
-                          })
-                        }
-                        placeholder={`Phương án ${i + 1}`}
-                      />
-                    )}
-                    {form.type === 'mcq' && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setForm({ ...form, options: form.options.filter((_, idx) => idx !== i) })
-                        }
-                      >
-                        <Trash2 className="h-4 w-4 text-muted-foreground hover:text-danger" />
-                      </button>
-                    )}
-                  </div>
-                ))}
-                {form.type === 'mcq' && (
-                  <AddButton
-                    variant="outline"
-                    size="sm"
-                    className="self-start"
-                    onClick={() => setForm({ ...form, options: [...form.options, { text: '' }] })}
-                  >
-                    Thêm phương án
-                  </AddButton>
-                )}
-              </div>
-            ) : (
-              <textarea
-                value={form.referenceAnswer}
-                onChange={(e) => setForm({ ...form, referenceAnswer: e.target.value })}
-                placeholder="Đáp án tham khảo (để AI chấm bài dựa vào)"
-                rows={3}
-                className="w-full rounded-control border border-input bg-card px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              />
-            )}
-          </div>
-        </DialogBody>
-        <FormDialogFooter
-          onCancel={onClose}
-          submitLabel={editing ? 'Lưu lại' : 'Thêm mới'}
-          onSubmit={submit}
-        />
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function ViewQuestionDialog({ question, onClose }: { question: Question | null; onClose: () => void }) {
-  const conceptName =
-    question && (typeof question.concept === 'string' ? question.concept : question.concept.name);
-  return (
-    <Dialog open={!!question} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent size="lg" className="tw-scope flex max-h-[85vh] flex-col">
-        <DialogHeader>
-          <FormDialogTitle icon={Eye}>Chi tiết Câu hỏi</FormDialogTitle>
-        </DialogHeader>
-        {question && (
-          <DialogBody>
-            <div className="flex flex-col">
-              <DetailRow label="Nội dung">{question.text}</DetailRow>
-              <DetailRow label="Kiến thức">{conceptName}</DetailRow>
-              <DetailRow label="Loại">{TYPE_LABEL[question.type]}</DetailRow>
-              <DetailRow label="Độ khó">{question.difficulty}</DetailRow>
-              <DetailRow label="Điểm">{question.points}</DetailRow>
-              <DetailRow label="Trạng thái">
-                <StatusBadge variant={question.status === 'active' ? 'success' : 'neutral'}>
-                  {question.status === 'active' ? 'Hoạt động' : 'Đã ngừng'}
-                </StatusBadge>
-              </DetailRow>
-              {question.type === 'mcq' || question.type === 'true_false' ? (
-                <DetailRow label="Phương án">
-                  <div className="flex flex-col gap-1">
-                    {question.options.map((o, i) => (
-                      <span
-                        key={i}
-                        className={o.isCorrect ? 'font-semibold text-success' : 'text-muted-foreground'}
-                      >
-                        {o.isCorrect ? '✓ ' : '• '}
-                        {o.text}
-                      </span>
-                    ))}
-                  </div>
-                </DetailRow>
-              ) : (
-                <DetailRow label="Đáp án tham khảo">{question.referenceAnswer}</DetailRow>
+                  )}
+                  {form.type === 'mcq' && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setForm({ ...form, options: form.options.filter((_, idx) => idx !== i) })
+                      }
+                    >
+                      <Trash2 className="h-4 w-4 text-muted-foreground hover:text-danger" />
+                    </button>
+                  )}
+                </div>
+              ))}
+              {form.type === 'mcq' && (
+                <AddButton
+                  variant="outline"
+                  size="sm"
+                  className="self-start"
+                  onClick={() => setForm({ ...form, options: [...form.options, { text: '' }] })}
+                >
+                  Thêm phương án
+                </AddButton>
               )}
             </div>
-          </DialogBody>
-        )}
-      </DialogContent>
-    </Dialog>
+          )}
+        </FormField>
+      ) : (
+        <FormField label="Đáp án tham khảo">
+          {readOnly ? (
+            <DetailFieldValue>{form.referenceAnswer}</DetailFieldValue>
+          ) : (
+            <textarea
+              value={form.referenceAnswer}
+              onChange={(e) => setForm({ ...form, referenceAnswer: e.target.value })}
+              placeholder="Nhập đáp án tham khảo"
+              rows={3}
+              className="w-full rounded-control border border-input bg-card px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            />
+          )}
+        </FormField>
+      )}
+    </RecordFormDialog>
   );
 }
 
@@ -428,12 +450,12 @@ function GenerateQuestionAiDialog({
               <Input
                 value={concept}
                 onChange={(e) => setConcept(e.target.value)}
-                placeholder="Mã kiến thức (concept id)"
+                placeholder="Nhập mã kiến thức"
                 className="flex-1"
               />
               <Select value={difficulty} onValueChange={(v) => setDifficulty(v as QuestionDifficulty)}>
                 <SelectTrigger className="w-36">
-                  <SelectValue />
+                  <SelectValue placeholder="Chọn độ khó" />
                 </SelectTrigger>
                 <SelectContent className="tw-scope">
                   <SelectItem value="easy">Dễ</SelectItem>
@@ -456,8 +478,9 @@ function GenerateQuestionAiDialog({
                 <textarea
                   value={draft.text}
                   onChange={(e) => setDraft({ ...draft, text: e.target.value })}
+                  placeholder="Nhập nội dung câu hỏi"
                   rows={2}
-                  className="w-full rounded-control border border-input bg-card px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="w-full rounded-control border border-input bg-card px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 />
                 {draft.options.map((opt, i) => (
                   <div key={i} className="flex items-center gap-2">
@@ -480,7 +503,7 @@ function GenerateQuestionAiDialog({
                           ),
                         })
                       }
-                      placeholder={`Phương án ${i + 1}`}
+                      placeholder={`Nhập phương án ${i + 1}`}
                     />
                   </div>
                 ))}
@@ -670,12 +693,10 @@ export default function QuestionBankAdmin() {
   const logout = useAuthStore((s) => s.logout);
   const user = useAuthStore((s) => s.user);
   const [tableKey, setTableKey] = useState(0);
-  const [formOpen, setFormOpen] = useState(false);
-  const [editing, setEditing] = useState<Question | null>(null);
+  const [record, setRecord] = useState<QuestionRecord | null>(null);
   // A2 "Sinh câu hỏi" from a source document's row navigates here with ?genConcept=<conceptId>.
   const initialGenConcept = searchParams.get('genConcept') ?? undefined;
   const [aiDraftOpen, setAiDraftOpen] = useState(!!initialGenConcept);
-  const [viewing, setViewing] = useState<Question | null>(null);
   const [importOpen, setImportOpen] = useState(false);
   const [regradeTarget, setRegradeTarget] = useState<{ question: Question; affectedCount: number } | null>(null);
   const [stats, setStats] = useState({ total: 0, mcq: 0, essay: 0, archived: 0 });
@@ -752,12 +773,7 @@ export default function QuestionBankAdmin() {
     >
       <div className="mb-4 flex items-center justify-between">
         <h1 className="text-xl font-bold text-foreground">Ngân hàng câu hỏi</h1>
-        <AddButton
-          onClick={() => {
-            setEditing(null);
-            setFormOpen(true);
-          }}
-        >
+        <AddButton onClick={() => setRecord({ mode: 'create' })}>
           Thêm mới
         </AddButton>
       </div>
@@ -808,10 +824,7 @@ export default function QuestionBankAdmin() {
               {
                 key: 'create',
                 label: 'Thêm mới câu hỏi',
-                onSelect: () => {
-                  setEditing(null);
-                  setFormOpen(true);
-                },
+                onSelect: () => setRecord({ mode: 'create' }),
               },
               { key: 'ai-draft', label: 'Sinh câu hỏi bằng AI', onSelect: () => setAiDraftOpen(true) },
               {
@@ -835,15 +848,12 @@ export default function QuestionBankAdmin() {
               },
             ]}
             rowActions={[
-              { key: 'view', label: 'Xem chi tiết', icon: <Eye />, onSelect: (row) => setViewing(row) },
+              { key: 'view', label: 'Xem chi tiết', icon: <Eye />, onSelect: (row) => setRecord({ mode: 'view', question: row }) },
               {
                 key: 'edit',
                 label: 'Chỉnh sửa',
                 icon: <Pencil />,
-                onSelect: (row) => {
-                  setEditing(row);
-                  setFormOpen(true);
-                },
+                onSelect: (row) => setRecord({ mode: 'edit', question: row }),
               },
               {
                 key: 'duplicate',
@@ -919,19 +929,20 @@ export default function QuestionBankAdmin() {
         </TabsContent>
       </Tabs>
 
-      <QuestionFormDialog
-        open={formOpen}
-        onClose={() => setFormOpen(false)}
-        editing={editing}
-        onSaved={reload}
-      />
+      {record && (
+        <QuestionRecordDialog
+          key={`${record.mode}:${record.question?._id ?? ''}`}
+          record={record}
+          onClose={() => setRecord(null)}
+          onSaved={reload}
+        />
+      )}
       <GenerateQuestionAiDialog
         open={aiDraftOpen}
         onClose={() => setAiDraftOpen(false)}
         onSaved={reload}
         initialConcept={initialGenConcept}
       />
-      <ViewQuestionDialog question={viewing} onClose={() => setViewing(null)} />
       <PromptDialog
         open={importOpen}
         onOpenChange={setImportOpen}

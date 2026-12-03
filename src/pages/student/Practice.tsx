@@ -3,19 +3,20 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
 import { toast } from 'sonner';
-import { PlayCircle } from 'lucide-react';
+import { PlayCircle, Zap } from 'lucide-react';
 
 import { AppShell } from '@/layouts/AppShell';
 import { useAuthStore } from '@/hooks/useAuth';
 import { useSelectedSubject } from '@/hooks/useSubjectStore';
 import { PATHS } from '@/routes/paths';
 import { studentMenu } from '@/config/menu.student';
+import { Button } from '@/components/ui/button';
 import { ConceptSelect } from '@/components/ConceptSelect';
 import { SubjectFilterPill } from '@/components/GlobalSubjectFilter';
 import { DataTablePage } from '@/components/DataTablePage';
 import { listAssessmentConfigs } from '@/services/assessment-config';
 import type { AssessmentConfig } from '@/services/assessment-config/types';
-import { listAssessments, startAssessment } from '@/services/assessment';
+import { listAssessments, startAssessment, startQuickQuiz } from '@/services/assessment';
 import { AssessmentDialog } from './components/AssessmentDialog';
 import type { ApiError } from '@/services/apiError';
 
@@ -50,6 +51,13 @@ function PracticeQuizContent() {
     onSuccess: (attempt) => setOpenId(attempt._id),
     onError: (err) =>
       toast.error((err as ApiError).message || 'Không thể bắt đầu luyện tập — có thể bạn đã làm hết số lần cho phép'),
+  });
+
+  const quickQuizMutation = useMutation({
+    mutationFn: () => startQuickQuiz({ concept: concept || undefined, count: 5 }),
+    onSuccess: (attempt) => setOpenId(attempt._id),
+    onError: (err) =>
+      toast.error((err as ApiError).message || 'Chưa có câu hỏi khả dụng cho kiến thức này'),
   });
 
   const columns: ColumnDef<AssessmentConfig>[] = useMemo(
@@ -108,6 +116,17 @@ function PracticeQuizContent() {
               placeholder="Lọc theo kiến thức (tất cả)"
             />
           </div>
+          {concept && (
+            <Button
+              type="button"
+              size="sm"
+              disabled={quickQuizMutation.isPending}
+              onClick={() => quickQuizMutation.mutate()}
+            >
+              <Zap className="h-4 w-4" />
+              {quickQuizMutation.isPending ? 'Đang tạo đề…' : 'Luyện nhanh 5 câu'}
+            </Button>
+          )}
         </div>
       </div>
 

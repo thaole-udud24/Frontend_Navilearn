@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMutation } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -16,22 +16,25 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { FormField } from '@/components/DialogForm';
+import { RecordFormDialog } from '@/components/RecordFormDialog';
 import { StatusBadge } from '@/components/StatusBadge';
 import { DataTablePage, ClampLine } from '@/components/DataTablePage';
+import type { FetchParams } from '@/components/DataTablePage/types';
 import { ConceptSelect } from '@/components/ConceptSelect';
 import { listAssets, removeAsset, updateAsset, uploadAsset, importAssets } from '@/services/asset';
 import { DOCUMENT_ROLES } from '@/services/asset/types';
-import type { Asset, DocumentRole, ProcessingStatus, UpdateAssetInput } from '@/services/asset/types';
+import type { Asset, DocumentRole, ProcessingStatus } from '@/services/asset/types';
 import { ROLE_LABEL } from '@/pages/student/MyDocuments';
 import { DocumentPreviewDialog } from '@/components/DocumentPreviewDialog';
 import { ENDPOINTS } from '@/services/endpoints';
-import { EmptyValue, FieldLabel } from '@/components/DetailView';
+import { EmptyValue } from '@/components/DetailView';
 
-function DocumentRoleSelect({ value, onChange, disabled }: { value: DocumentRole; onChange: (v: DocumentRole) => void; disabled?: boolean }) {
+function DocumentRoleSelect({ value, onChange }: { value: DocumentRole; onChange: (v: DocumentRole) => void }) {
   return (
-    <Select value={value} onValueChange={(v) => onChange(v as DocumentRole)} disabled={disabled}>
+    <Select value={value} onValueChange={(v) => onChange(v as DocumentRole)}>
       <SelectTrigger>
-        <SelectValue />
+        <SelectValue placeholder="Chọn loại tài liệu" />
       </SelectTrigger>
       <SelectContent>
         {DOCUMENT_ROLES.map((role) => (
@@ -60,328 +63,135 @@ function formatSize(bytes: number) {
 
 const formatDateTime = (iso: string) => new Date(iso).toLocaleString('vi-VN');
 
-/** Shared fields for the Add/Edit/View dialogs — same label-above-field layout and same red-`*`
- * required marker in all three, so they only ever differ by title and footer buttons (per the
- * audit: list↔detail↔edit must show and accept the same fields, laid out the same way).
- * `disabled` turns every field read-only for the View dialog, reusing this instead of a separate
- * 2-column summary layout that could drift out of sync with the form. */
-function AssetMetaFields({
-  title,
-  setTitle,
-  concept,
-  setConcept,
-  documentRole,
-  setDocumentRole,
-  description,
-  setDescription,
-  tags,
-  setTags,
-  important,
-  setImportant,
-  studentVisible,
-  setStudentVisible,
-  disabled,
-}: {
-  title: string;
-  setTitle: (v: string) => void;
-  concept: string;
-  setConcept: (v: string) => void;
-  documentRole: DocumentRole;
-  setDocumentRole: (v: DocumentRole) => void;
-  description: string;
-  setDescription: (v: string) => void;
-  tags: string;
-  setTags: (v: string) => void;
-  important: boolean;
-  setImportant: (v: boolean) => void;
-  studentVisible: boolean;
-  setStudentVisible: (v: boolean) => void;
-  disabled?: boolean;
-}) {
-  return (
-    <>
-      <div className="flex flex-col gap-1">
-        <FieldLabel required>Tên tài liệu</FieldLabel>
-        <Input placeholder="Tên tài liệu" value={title} onChange={(e) => setTitle(e.target.value)} disabled={disabled} readOnly={disabled} />
-      </div>
-      <div className="flex flex-col gap-1">
-        <FieldLabel>Môn học</FieldLabel>
-        <ConceptSelect value={concept} onChange={setConcept} placeholder="Chưa gắn môn học" disabled={disabled} />
-      </div>
-      <div className="flex flex-col gap-1">
-        <FieldLabel>Loại tài liệu</FieldLabel>
-        <DocumentRoleSelect value={documentRole} onChange={setDocumentRole} disabled={disabled} />
-      </div>
-      <div className="flex flex-col gap-1">
-        <FieldLabel>Mô tả</FieldLabel>
-        <Input
-          placeholder="Chưa có mô tả"
-          value={description}
-          onChange={(e) => setDescription(e.target.value)}
-          disabled={disabled}
-          readOnly={disabled}
-        />
-      </div>
-      <div className="flex flex-col gap-1">
-        <FieldLabel>Thẻ</FieldLabel>
-        <Input
-          placeholder="Chưa có thẻ"
-          value={tags}
-          onChange={(e) => setTags(e.target.value)}
-          disabled={disabled}
-          readOnly={disabled}
-        />
-      </div>
-      <label className="flex items-center gap-2 text-sm text-foreground">
-        <Checkbox checked={important} onCheckedChange={(v) => setImportant(v === true)} disabled={disabled} />
-        Tài liệu quan trọng
-      </label>
-      <label className="flex items-center gap-2 text-sm text-foreground">
-        <Checkbox checked={studentVisible} onCheckedChange={(v) => setStudentVisible(v === true)} disabled={disabled} />
-        Xuất bản cho sinh viên
-      </label>
-    </>
-  );
-}
-
-/** View dialog — same field list/layout as Add/Edit (via AssetMetaFields with `disabled`), plus
- * the file-only fields that aren't editable anywhere. Separate from EditDialog (a form that
- * writes) and DocumentPreviewDialog (file content only): this shows the real record, read-only. */
-function AssetDetailDialog({ asset, onOpenChange }: { asset: Asset | null; onOpenChange: (v: boolean) => void }) {
-  return (
-    <Dialog open={!!asset} onOpenChange={onOpenChange}>
-      <DialogContent size="md" className="tw-scope">
-        <DialogHeader>
-          <DialogTitle>Xem chi tiết tài liệu nguồn</DialogTitle>
-        </DialogHeader>
-        {asset && (
-          <div className="flex flex-col gap-3">
-            <AssetMetaFields
-              title={asset.title}
-              setTitle={() => {}}
-              concept={conceptId(asset.concept)}
-              setConcept={() => {}}
-              documentRole={asset.documentRole}
-              setDocumentRole={() => {}}
-              description={asset.description ?? ''}
-              setDescription={() => {}}
-              tags={asset.tags.join(', ')}
-              setTags={() => {}}
-              important={asset.important}
-              setImportant={() => {}}
-              studentVisible={asset.studentVisible}
-              setStudentVisible={() => {}}
-              disabled
-            />
-            <div className="flex flex-col gap-1">
-              <FieldLabel>Tệp gốc</FieldLabel>
-              <Input value={asset.originalName} disabled readOnly />
-            </div>
-            <div className="flex flex-col gap-1">
-              <FieldLabel>Dung lượng</FieldLabel>
-              <Input value={formatSize(asset.sizeBytes)} disabled readOnly />
-            </div>
-            <div className="flex flex-col gap-1">
-              <FieldLabel>Trạng thái xử lý</FieldLabel>
-              <Input value={PROCESSING_LABEL[asset.processingStatus].label} disabled readOnly />
-            </div>
-            <div className="flex flex-col gap-1">
-              <FieldLabel>Ngày tải lên</FieldLabel>
-              <Input value={formatDateTime(asset.createdAt)} disabled readOnly />
-            </div>
-            <div className="flex flex-col gap-1">
-              <FieldLabel>Cập nhật lần cuối</FieldLabel>
-              <Input value={formatDateTime(asset.updatedAt)} disabled readOnly />
-            </div>
-          </div>
-        )}
-        <DialogFooter>
-          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-            Đóng
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
+async function fetchAssets({ page, pageSize, search }: FetchParams) {
+  // shortcut: BE asset list has no text-search param yet — fetch one page (cap 100) and
+  // filter/paginate client-side; upgrade to a server `q` param if the bank grows past that.
+  const res = await listAssets({ page: 1, limit: 100 });
+  const filtered = search
+    ? res.data.filter((a) => a.title.toLowerCase().includes(search.toLowerCase()))
+    : res.data;
+  const start = (page - 1) * pageSize;
+  return { data: filtered.slice(start, start + pageSize), total: filtered.length };
 }
 
 const splitTags = (tags: string) => tags.split(',').map((t) => t.trim()).filter(Boolean);
 
-function UploadDialog({ open, onOpenChange, onUploaded }: { open: boolean; onOpenChange: (v: boolean) => void; onUploaded: () => void }) {
+type AssetRecord = { mode: 'create'; asset?: never } | { mode: 'view' | 'edit'; asset: Asset };
+
+function AssetRecordDialog({ record, onClose, onSaved }: {
+  record: AssetRecord;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const { mode, asset } = record;
+  const readOnly = mode === 'view';
   const [file, setFile] = useState<File | null>(null);
-  const [title, setTitle] = useState('');
-  const [concept, setConcept] = useState('');
-  const [documentRole, setDocumentRole] = useState<DocumentRole>('SUPPLEMENT');
-  const [description, setDescription] = useState('');
-  const [tags, setTags] = useState('');
-  const [important, setImportant] = useState(false);
-  const [studentVisible, setStudentVisible] = useState(true);
+  const [title, setTitle] = useState(asset?.title ?? '');
+  const [concept, setConcept] = useState(asset ? conceptId(asset.concept) : '');
+  const [documentRole, setDocumentRole] = useState<DocumentRole>(asset?.documentRole ?? 'SUPPLEMENT');
+  const [description, setDescription] = useState(asset?.description ?? '');
+  const [tags, setTags] = useState(asset?.tags.join(', ') ?? '');
+  const [important, setImportant] = useState(asset?.important ?? false);
+  const [studentVisible, setStudentVisible] = useState(asset?.studentVisible ?? true);
 
   const mutation = useMutation({
-    mutationFn: () =>
-      uploadAsset({
-        file: file!,
-        title: title.trim(),
-        concept: concept || undefined,
-        documentRole,
-        description: description || undefined,
-        tags: splitTags(tags),
-        important,
-        studentVisible,
-      }),
+    mutationFn: () => {
+      const fields = {
+        title: title.trim(), concept: concept || undefined, documentRole, description,
+        tags: splitTags(tags), important, studentVisible,
+      };
+      if (mode === 'edit') return updateAsset(asset._id, fields);
+      if (mode === 'create' && file) return uploadAsset({ ...fields, description: description || undefined, file });
+      throw new Error('Chọn tệp tài liệu để tải lên');
+    },
     onSuccess: () => {
       toast.success('Lưu thành công');
-      setFile(null);
-      setTitle('');
-      setConcept('');
-      setDocumentRole('SUPPLEMENT');
-      setDescription('');
-      setTags('');
-      setImportant(false);
-      setStudentVisible(true);
-      onOpenChange(false);
-      onUploaded();
+      onClose();
+      onSaved();
     },
-    onError: (err) =>
-      toast.error((err as ApiError)?.message || 'Tải lên thất bại — chỉ nhận PDF/DOCX, tối đa 20 MB'),
+    onError: (error) => toast.error((error as ApiError)?.message || (mode === 'create'
+      ? 'Tải lên thất bại — chỉ nhận PDF/DOCX, tối đa 20 MB'
+      : 'Cập nhật thất bại')),
   });
 
+  const displayValue = (value: string) => (
+    <span className="min-h-9 whitespace-pre-wrap rounded-control border border-border bg-muted/40 px-3 py-2 font-normal [overflow-wrap:anywhere]">
+      {value || <EmptyValue />}
+    </span>
+  );
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent size="md" className="tw-scope">
-        <DialogHeader>
-          <DialogTitle>Thêm mới tài liệu nguồn</DialogTitle>
-        </DialogHeader>
-        <div className="flex flex-col gap-3">
+    <RecordFormDialog
+      entityName="tài liệu nguồn"
+      mode={mode}
+      onClose={onClose}
+      onSubmit={() => mutation.mutate()}
+      submitting={mutation.isPending}
+      disabled={!title.trim() || (mode === 'create' && !file)}
+    >
+      <FormField label="Tệp tài liệu" required={mode === 'create'}>
+        {asset ? displayValue(asset.originalName) : (
           <Input
             type="file"
             accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-            onChange={(e) => {
-              const f = e.target.files?.[0] ?? null;
-              setFile(f);
-              if (f && !title) setTitle(f.name.replace(/\.(pdf|docx)$/i, ''));
+            onChange={(event) => {
+              const selectedFile = event.target.files?.[0] ?? null;
+              setFile(selectedFile);
+              if (selectedFile && !title) setTitle(selectedFile.name.replace(/\.(pdf|docx)$/i, ''));
             }}
           />
-          <AssetMetaFields
-            title={title}
-            setTitle={setTitle}
-            concept={concept}
-            setConcept={setConcept}
-            documentRole={documentRole}
-            setDocumentRole={setDocumentRole}
-            description={description}
-            setDescription={setDescription}
-            tags={tags}
-            setTags={setTags}
-            important={important}
-            setImportant={setImportant}
-            studentVisible={studentVisible}
-            setStudentVisible={setStudentVisible}
+        )}
+      </FormField>
+      <FormField label="Tên tài liệu" required={!readOnly}>
+        {readOnly ? displayValue(title) : <Input value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Nhập tên tài liệu" />}
+      </FormField>
+      <FormField label="Loại tài liệu">
+        {readOnly ? displayValue(ROLE_LABEL[documentRole]) : (
+          <DocumentRoleSelect value={documentRole} onChange={setDocumentRole} />
+        )}
+      </FormField>
+      <FormField label="Môn học">
+        {readOnly ? displayValue(asset ? conceptName(asset.concept) : '') : (
+          <ConceptSelect value={concept} onChange={setConcept} placeholder="Chọn môn học" />
+        )}
+      </FormField>
+      <FormField label="Tài liệu quan trọng">
+        {readOnly ? displayValue(important ? 'Có' : 'Không') : (
+          <Checkbox checked={important} onCheckedChange={(value) => setImportant(value === true)} />
+        )}
+      </FormField>
+      <FormField label="Xuất bản cho sinh viên">
+        {readOnly ? displayValue(studentVisible ? 'Đã xuất bản' : 'Đã ẩn') : (
+          <Checkbox checked={studentVisible} onCheckedChange={(value) => setStudentVisible(value === true)} />
+        )}
+      </FormField>
+      <FormField label="Mô tả">
+        {readOnly ? displayValue(description) : (
+          <Input value={description} onChange={(event) => setDescription(event.target.value)} placeholder="Nhập mô tả" />
+        )}
+      </FormField>
+      <FormField label="Thẻ">
+        {readOnly ? displayValue(tags) : (
+          <Input
+            placeholder="Nhập thẻ"
+            value={tags}
+            onChange={(event) => setTags(event.target.value)}
           />
-        </div>
-        <DialogFooter>
-          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-            Hủy
-          </Button>
-          <Button type="button" disabled={!file || !title || mutation.isPending} onClick={() => mutation.mutate()}>
-            <Upload className="h-4 w-4" /> Thêm mới
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function EditDialog({
-  asset,
-  onOpenChange,
-  onSaved,
-}: {
-  asset: Asset | null;
-  onOpenChange: (v: boolean) => void;
-  onSaved: () => void;
-}) {
-  const [title, setTitle] = useState('');
-  const [concept, setConcept] = useState('');
-  const [documentRole, setDocumentRole] = useState<DocumentRole>('SUPPLEMENT');
-  const [description, setDescription] = useState('');
-  const [tags, setTags] = useState('');
-  const [important, setImportant] = useState(false);
-  const [studentVisible, setStudentVisible] = useState(true);
-
-  // Radix only calls onOpenChange for its own internal close events (Escape, overlay click,
-  // Close button) — never when a parent flips the controlled `open` prop from outside, which is
-  // how this dialog opens. Resyncing from inside onOpenChange never ran; a useEffect keyed on the
-  // asset's id is what actually re-syncs the form when a different row is opened.
-  useEffect(() => {
-    if (!asset) return;
-    setTitle(asset.title);
-    setConcept(conceptId(asset.concept));
-    setDocumentRole(asset.documentRole);
-    setDescription(asset.description ?? '');
-    setTags(asset.tags.join(', '));
-    setImportant(asset.important);
-    setStudentVisible(asset.studentVisible);
-  }, [asset]);
-
-  const mutation = useMutation({
-    mutationFn: (input: UpdateAssetInput) => updateAsset(asset!._id, input),
-    onSuccess: () => {
-      toast.success('Lưu thành công');
-      onOpenChange(false);
-      onSaved();
-    },
-    onError: (err) => toast.error((err as ApiError)?.message || 'Cập nhật thất bại'),
-  });
-
-  return (
-    <Dialog open={!!asset} onOpenChange={onOpenChange}>
-      <DialogContent size="md" className="tw-scope">
-        <DialogHeader>
-          <DialogTitle>Chỉnh sửa tài liệu nguồn</DialogTitle>
-        </DialogHeader>
-        <div className="flex flex-col gap-3">
-          <AssetMetaFields
-            title={title}
-            setTitle={setTitle}
-            concept={concept}
-            setConcept={setConcept}
-            documentRole={documentRole}
-            setDocumentRole={setDocumentRole}
-            description={description}
-            setDescription={setDescription}
-            tags={tags}
-            setTags={setTags}
-            important={important}
-            setImportant={setImportant}
-            studentVisible={studentVisible}
-            setStudentVisible={setStudentVisible}
-          />
-        </div>
-        <DialogFooter>
-          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-            Hủy
-          </Button>
-          <Button
-            type="button"
-            disabled={!title.trim() || mutation.isPending}
-            onClick={() =>
-              mutation.mutate({
-                title: title.trim(),
-                concept: concept || undefined,
-                documentRole,
-                description,
-                tags: splitTags(tags),
-                important,
-                studentVisible,
-              })
-            }
-          >
-            Lưu lại
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        )}
+      </FormField>
+      <FormField label="Dung lượng">
+        {displayValue(asset ? formatSize(asset.sizeBytes) : file ? formatSize(file.size) : '')}
+      </FormField>
+      <FormField label="Trạng thái xử lý">
+        {displayValue(asset ? PROCESSING_LABEL[asset.processingStatus].label : '')}
+      </FormField>
+      <FormField label="Ngày tải lên">
+        {displayValue(asset ? formatDateTime(asset.createdAt) : '')}
+      </FormField>
+      <FormField label="Cập nhật lần cuối">
+        {displayValue(asset ? formatDateTime(asset.updatedAt) : '')}
+      </FormField>
+    </RecordFormDialog>
   );
 }
 
@@ -419,7 +229,7 @@ function ImportDialog({ open, onOpenChange, onImported }: { open: boolean; onOpe
             accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
             onChange={(e) => setFiles(Array.from(e.target.files ?? []))}
           />
-          <ConceptSelect value={concept} onChange={setConcept} placeholder="Môn học áp dụng cho tất cả (không bắt buộc)" />
+          <ConceptSelect value={concept} onChange={setConcept} placeholder="Chọn môn học áp dụng cho tất cả" />
           <p className="text-xs text-muted-foreground">Tên tài liệu sẽ lấy theo tên tệp.</p>
         </div>
         <DialogFooter>
@@ -493,10 +303,8 @@ export default function AssetAdmin() {
   const logout = useAuthStore((s) => s.logout);
   const user = useAuthStore((s) => s.user);
   const [tableKey, setTableKey] = useState(0);
-  const [uploadOpen, setUploadOpen] = useState(false);
+  const [record, setRecord] = useState<AssetRecord | null>(null);
   const [importOpen, setImportOpen] = useState(false);
-  const [editing, setEditing] = useState<Asset | null>(null);
-  const [detail, setDetail] = useState<Asset | null>(null);
   const [preview, setPreview] = useState<Asset | null>(null);
   const [deleting, setDeleting] = useState<Asset | null>(null);
   const [bulkConceptTargets, setBulkConceptTargets] = useState<Asset[]>([]);
@@ -606,13 +414,13 @@ export default function AssetAdmin() {
         navigate(PATHS.login);
       }}
     >
-      <div className="mb-4 flex items-center justify-between">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-xl font-bold text-foreground">Tài liệu nguồn</h1>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button type="button" variant="outline" onClick={() => setImportOpen(true)}>
             <Upload className="h-4 w-4" /> Nhập hàng loạt
           </Button>
-          <Button type="button" onClick={() => setUploadOpen(true)}>
+          <Button type="button" onClick={() => setRecord({ mode: 'create' })}>
             <Upload className="h-4 w-4" /> Tải lên
           </Button>
         </div>
@@ -627,19 +435,16 @@ export default function AssetAdmin() {
         getRowId={(r) => r._id}
         searchPlaceholder="Tìm theo tên tài liệu…"
         emptyLabel="Chưa có tài liệu nào"
-        fetcher={async ({ page, pageSize }) => {
-          const res = await listAssets({ page, limit: pageSize });
-          return { data: res.data, total: res.meta?.total ?? res.data.length };
-        }}
+        fetcher={fetchAssets}
         rowActions={[
-          { key: 'detail', label: 'Xem chi tiết', icon: <FileText />, onSelect: (row) => setDetail(row) },
+          { key: 'view', label: 'Xem chi tiết', icon: <Eye />, onSelect: (asset) => setRecord({ mode: 'view', asset }) },
           {
             key: 'preview',
             label: 'Xem nội dung và tải xuống',
             icon: <Eye />,
             onSelect: setPreview,
           },
-          { key: 'edit', label: 'Chỉnh sửa', icon: <Pencil />, onSelect: (row) => setEditing(row) },
+          { key: 'edit', label: 'Chỉnh sửa', icon: <Pencil />, onSelect: (asset) => setRecord({ mode: 'edit', asset }) },
           {
             key: 'generate-questions',
             label: 'Sinh câu hỏi (theo môn học của tài liệu)',
@@ -661,10 +466,13 @@ export default function AssetAdmin() {
         ]}
       />
 
-      <UploadDialog open={uploadOpen} onOpenChange={setUploadOpen} onUploaded={reload} />
+      {record && <AssetRecordDialog
+        key={`${record.mode}:${record.asset?._id ?? ''}`}
+        record={record}
+        onClose={() => setRecord(null)}
+        onSaved={reload}
+      />}
       <ImportDialog open={importOpen} onOpenChange={setImportOpen} onImported={reload} />
-      <EditDialog asset={editing} onOpenChange={(v) => !v && setEditing(null)} onSaved={reload} />
-      <AssetDetailDialog asset={detail} onOpenChange={(v) => !v && setDetail(null)} />
       <BulkConceptDialog
         assets={bulkConceptTargets}
         onOpenChange={(v) => !v && setBulkConceptTargets([])}

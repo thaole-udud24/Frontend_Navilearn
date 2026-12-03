@@ -14,6 +14,7 @@ import { StatusBadge } from '@/components/StatusBadge';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { cn } from '@/lib/utils';
+import { resolveNotificationLink } from '@/utils/notificationLink';
 import {
   listNotificationItems,
   markAllNotificationsRead,
@@ -147,10 +148,11 @@ export default function NotificationsPage() {
         key: 'open',
         label: 'Mở liên kết',
         icon: <ExternalLink className="h-4 w-4" />,
-        hidden: (r) => !r.link,
+        hidden: (r) => !resolveNotificationLink(r.link, user?.role),
         onSelect: (item) => {
           if (!item.read) readMutation.mutate(item._id);
-          if (item.link) navigate(item.link);
+          const target = resolveNotificationLink(item.link, user?.role);
+          if (target) navigate(target);
         },
       },
       {
@@ -161,7 +163,7 @@ export default function NotificationsPage() {
         onSelect: (item) => readMutation.mutate(item._id),
       },
     ],
-    [navigate, readMutation],
+    [navigate, readMutation, user?.role],
   );
 
   return (

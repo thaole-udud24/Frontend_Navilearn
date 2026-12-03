@@ -1,6 +1,5 @@
 import {
   AlertTriangle,
-  BookMarked,
   CalendarCheck,
   CheckSquare,
   FileText,
@@ -72,8 +71,6 @@ export const studentMenu: MenuGroup[] = [
     label: 'Tài nguyên',
     items: [
       { label: 'Tài liệu học tập', icon: FileText, path: PATHS.student.resources, roles: ['student'] },
-      // Flattened out of the old "Đề & tài nguyên" submenu — same routes, now top-level.
-      { label: 'Thư viện đề thi', icon: BookMarked, path: PATHS.student.examLibrary, roles: ['student'] },
       { label: 'Tài nguyên khoá', icon: LayoutGrid, path: PATHS.student.courseResources, roles: ['student'] },
     ],
   },

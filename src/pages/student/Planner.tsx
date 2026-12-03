@@ -455,14 +455,14 @@ function GoalWizardDialog({
                 value={concept}
                 onChange={setConcept}
                 parentConcept={null}
-                placeholder="Ôn môn gì?"
+                placeholder="Chọn môn học"
                 disabled={!!initialConcept}
               />
               {/* WP-06 (BR-N09) / LUONG_E2E_DON_GIAN việc 1: ô chọn loại kỳ thi, trước đây không có
                   nên server luôn tự gán 'other'. */}
               <Select value={examType} onValueChange={(v) => setExamType(v as typeof examType)}>
                 <SelectTrigger>
-                  <SelectValue placeholder="Loại kỳ thi" />
+                  <SelectValue placeholder="Chọn loại kỳ thi" />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="midterm">Giữa kỳ</SelectItem>
@@ -471,7 +471,7 @@ function GoalWizardDialog({
                   <SelectItem value="other">Khác</SelectItem>
                 </SelectContent>
               </Select>
-              <Input placeholder="Tên kỳ thi (tuỳ chọn, ví dụ: Giữa kỳ HK1)" value={examName} onChange={(e) => setExamName(e.target.value)} />
+              <Input placeholder="Nhập tên kỳ thi" value={examName} onChange={(e) => setExamName(e.target.value)} />
 
               <div>
                 <p className="mb-1 text-xs text-muted-foreground">Điểm mong muốn (thang điểm 10)</p>
@@ -493,6 +493,7 @@ function GoalWizardDialog({
                     className="w-20"
                     value={targetScore}
                     onChange={(e) => setTargetScore(e.target.value)}
+                    placeholder="Nhập điểm"
                   />
                 </div>
                 <div className="relative mt-0.5 h-3 text-[10px] text-muted-foreground">
@@ -506,7 +507,7 @@ function GoalWizardDialog({
               <div>
                 <p className="mb-1 text-xs text-muted-foreground">Tên mục tiêu</p>
                 {titleTouched ? (
-                  <Input value={title} onChange={(e) => setTitle(e.target.value)} />
+                  <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Nhập tên mục tiêu" />
                 ) : (
                   <button
                     type="button"
@@ -529,13 +530,13 @@ function GoalWizardDialog({
               {advancedOpen && (
                 <div className="flex flex-col gap-2 rounded-control border border-border bg-muted/20 p-3">
                   <Input
-                    placeholder="Phạm vi kiến thức thi"
+                    placeholder="Nhập phạm vi kiến thức thi"
                     value={examScope}
                     onChange={(e) => setExamScope(e.target.value)}
                   />
                   <Select value={examFormat || undefined} onValueChange={setExamFormat}>
                     <SelectTrigger>
-                      <SelectValue placeholder="Hình thức thi — chọn…" />
+                      <SelectValue placeholder="Chọn hình thức thi" />
                     </SelectTrigger>
                     <SelectContent>
                       {EXAM_FORMATS.map((f) => (
@@ -550,7 +551,7 @@ function GoalWizardDialog({
                     min={0}
                     max={10}
                     step={0.5}
-                    placeholder="Điểm số hiện tại (tự khai)"
+                    placeholder="Nhập điểm số hiện tại"
                     value={selfReportedScore}
                     onChange={(e) => setSelfReportedScore(e.target.value)}
                   />
@@ -564,11 +565,11 @@ function GoalWizardDialog({
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <p className="mb-1 text-xs text-muted-foreground">Ngày bắt đầu ôn</p>
-                  <Input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
+                  <Input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} placeholder="Nhập ngày bắt đầu ôn" />
                 </div>
                 <div>
                   <p className="mb-1 text-xs text-muted-foreground">Ngày thi / kết thúc ôn</p>
-                  <Input type="date" value={deadline} onChange={(e) => setDeadline(e.target.value)} />
+                  <Input type="date" value={deadline} onChange={(e) => setDeadline(e.target.value)} placeholder="Nhập ngày thi" />
                 </div>
               </div>
 
@@ -591,6 +592,7 @@ function GoalWizardDialog({
                     className="w-20 text-center"
                     value={minutesPerDay}
                     onChange={(e) => setMinutesPerDay(e.target.value)}
+                    placeholder="Nhập số phút"
                   />
                 </div>
               </div>
@@ -946,19 +948,20 @@ function SessionForm({ planId, onCreated }: { planId: string; onCreated: () => v
           <DialogTitle>Thêm buổi học</DialogTitle>
         </DialogHeader>
         <div className="flex flex-col gap-3">
-          <Input placeholder="Tên buổi học" value={title} onChange={(e) => setTitle(e.target.value)} />
+          <Input placeholder="Nhập tên buổi học" value={title} onChange={(e) => setTitle(e.target.value)} />
           <Input
-            placeholder="Mã khái niệm (concept id)"
+            placeholder="Nhập mã khái niệm"
             value={concept}
             onChange={(e) => setConcept(e.target.value)}
           />
-          <Input type="datetime-local" value={startAt} onChange={(e) => setStartAt(e.target.value)} />
+          <Input type="datetime-local" value={startAt} onChange={(e) => setStartAt(e.target.value)} placeholder="Nhập thời gian bắt đầu" />
           <Input
             type="number"
             min={5}
             max={480}
             value={durationMin}
             onChange={(e) => setDurationMin(e.target.value)}
+            placeholder="Nhập số phút"
           />
         </div>
         <DialogFooter>
@@ -1232,7 +1235,7 @@ function ProposedPlanCard({
                 <Input
                   value={scopeDraft}
                   onChange={(e) => setScopeDraft(e.target.value)}
-                  placeholder="Ví dụ: Chương 1–5"
+                  placeholder="Nhập phạm vi kiến thức thi"
                 />
                 <div className="flex gap-2">
                   <Button
@@ -1896,7 +1899,7 @@ export default function PlannerPage() {
                 ) : (
                   <div className="flex items-center gap-2">
                     <Input
-                      placeholder="Tên kế hoạch mới"
+                      placeholder="Nhập tên kế hoạch"
                       value={newPlanTitle}
                       onChange={(e) => setNewPlanTitle(e.target.value)}
                       className="h-9 w-48"
@@ -1972,7 +1975,7 @@ export default function PlannerPage() {
               Kế hoạch sẽ tạm dừng; các ngày trôi qua không bị tính là bỏ lỡ. Khi tiếp tục, hệ thống sẽ giữ nguyên số ngày còn lại.
             </p>
             <Input
-              placeholder="Lý do tạm dừng (tùy chọn, ví dụ: Thi giữa kỳ môn khác)"
+              placeholder="Nhập lý do tạm dừng"
               value={pauseReason}
               onChange={(e) => setPauseReason(e.target.value)}
             />
@@ -2013,7 +2016,7 @@ export default function PlannerPage() {
                 min={0}
                 max={10}
                 step={0.1}
-                placeholder="Ví dụ: 8.5"
+                placeholder="Nhập điểm thi thực tế"
                 value={examResultScore}
                 onChange={(e) => setExamResultScore(e.target.value)}
               />
@@ -2021,7 +2024,7 @@ export default function PlannerPage() {
             <div>
               <p className="mb-1 text-xs font-medium text-muted-foreground">Ghi chú tổng kết (tùy chọn)</p>
               <Input
-                placeholder="Cảm nhận hoặc kinh nghiệm rút ra..."
+                placeholder="Nhập ghi chú tổng kết"
                 value={closingNote}
                 onChange={(e) => setClosingNote(e.target.value)}
               />

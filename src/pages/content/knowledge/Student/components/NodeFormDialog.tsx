@@ -1,10 +1,9 @@
 import { useState } from 'react';
-import { Pencil, Plus } from 'lucide-react';
-
 import { Checkbox } from '@/components/ui/checkbox';
-import { Dialog, DialogContent, DialogHeader } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import { FormDialogFooter, FormDialogTitle, FormField } from '@/components/DialogForm';
+import { DetailRow, FormField } from '@/components/DialogForm';
+import { EmptyValue } from '@/components/DetailView';
+import { RecordFormDialog } from '@/components/RecordFormDialog';
 import type { KnowledgeNode } from '@/services/knowledge/types';
 import { CHILD_LEVEL, LEVEL_LABEL } from '../treeUtils';
 
@@ -14,79 +13,60 @@ export interface NodeFormValues {
   examFocus: boolean;
 }
 
-interface NodeFormDialogProps {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  /** Node being edited. Omit to create a child of `parent`. */
-  node?: KnowledgeNode | null;
-  /** Parent of the node to create (null = a new chapter). */
-  parent?: KnowledgeNode | null;
+export type NodeFormTarget =
+  | { mode: 'create'; parent: KnowledgeNode | null }
+  | { mode: 'view'; node: KnowledgeNode }
+  | { mode: 'edit'; node: KnowledgeNode };
+
+/** FE-STU-24/25/27: identical fields for adding, inspecting and editing nodes. */
+export function NodeFormDialog({ target, nodes, submitting, onSubmit, onClose }: {
+  target: NodeFormTarget;
+  nodes: KnowledgeNode[];
   submitting?: boolean;
   onSubmit: (values: NodeFormValues) => void;
-}
-
-function NodeForm({
-  node,
-  parent,
-  submitting,
-  onSubmit,
-  onCancel,
-}: Omit<NodeFormDialogProps, 'open' | 'onOpenChange'> & { onCancel: () => void }) {
-  const editing = !!node;
-  const level = editing ? node.level : parent ? CHILD_LEVEL[parent.level] : 'chapter';
-  const label = level ? LEVEL_LABEL[level] : 'nút';
+  onClose: () => void;
+}) {
+  const { mode } = target;
+  const node = target.mode === 'create' ? null : target.node;
+  const parent = target.mode === 'create' ? target.parent : nodes.find((item) => item.id === target.node.parentNode);
+  const level = node?.level ?? (parent ? CHILD_LEVEL[parent.level] : 'chapter');
+  const label = level ? LEVEL_LABEL[level].toLowerCase() : 'nút kiến thức';
   const [name, setName] = useState(node?.name ?? '');
   const [description, setDescription] = useState(node?.description ?? '');
   const [examFocus, setExamFocus] = useState(node?.examFocus ?? false);
 
-  return (
-    <>
-      <DialogHeader>
-        <FormDialogTitle icon={editing ? Pencil : Plus}>
-          {editing ? `Chỉnh sửa ${label.toLowerCase()}` : `Thêm ${label.toLowerCase()}`}
-        </FormDialogTitle>
-      </DialogHeader>
-      {!editing && parent && (
-        <p className="text-sm text-muted-foreground">
-          Thêm vào «<strong>{parent.name}</strong>».
-        </p>
-      )}
-      <div className="grid gap-4">
-        <FormField label={`Tên ${label.toLowerCase()}`} required>
-          <Input value={name} maxLength={200} autoFocus onChange={(e) => setName(e.target.value)} />
-        </FormField>
-        <FormField label="Mô tả">
-          <textarea
-            className="min-h-24 rounded-control border border-input bg-card p-3 text-sm font-normal"
-            maxLength={2000}
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-          />
-        </FormField>
-        <label className="flex items-center gap-2 text-sm font-medium">
-          <Checkbox checked={examFocus} onCheckedChange={(checked) => setExamFocus(checked === true)} />
-          Đánh dấu trọng tâm kỳ thi
-        </label>
-      </div>
-      <FormDialogFooter
-        onCancel={onCancel}
-        submitLabel={editing ? 'Lưu lại' : 'Thêm mới'}
-        submitting={submitting}
-        disabled={!name.trim()}
-        onSubmit={() => onSubmit({ name: name.trim(), description: description.trim(), examFocus })}
-      />
-    </>
-  );
-}
+  const editableFields = [
+    {
+      label: `Tên ${label}`, required: true, display: name,
+      control: <Input value={name} maxLength={200} autoFocus placeholder={`Nhập tên ${label}`} onChange={(event) => setName(event.target.value)} />,
+    },
+    {
+      label: 'Mô tả', display: description.trim() ? description : <EmptyValue />,
+      control: <textarea className="min-h-24 rounded-control border border-input bg-card p-3 text-sm font-normal"
+        maxLength={2000} value={description} placeholder="Nhập mô tả" onChange={(event) => setDescription(event.target.value)} />,
+    },
+    {
+      label: 'Trọng tâm kỳ thi', display: examFocus ? 'Có' : 'Không',
+      control: <Checkbox checked={examFocus} onCheckedChange={(checked) => setExamFocus(checked === true)} />,
+    },
+  ];
 
-/** FE-STU-24 (add chapter/topic/concept) and FE-STU-25 (edit a node). */
-export function NodeFormDialog({ open, onOpenChange, ...rest }: NodeFormDialogProps) {
+  const prerequisiteNames = node?.prerequisites.map((id) => nodes.find((item) => item.id === id)?.name ?? id);
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg">
-        {/* Mounted only while open, so the fields reset every time the dialog opens. */}
-        <NodeForm {...rest} onCancel={() => onOpenChange(false)} />
-      </DialogContent>
-    </Dialog>
+    <RecordFormDialog entityName={label} mode={mode} onClose={onClose}
+      submitting={submitting} disabled={!name.trim()}
+      onSubmit={() => onSubmit({ name: name.trim(), description: description.trim(), examFocus })}>
+      <div className="grid min-w-0 grid-cols-1 gap-3 [overflow-wrap:anywhere]">
+        {editableFields.map((field) => mode === 'view'
+          ? <DetailRow key={field.label} label={field.label}>
+            <span className="whitespace-pre-wrap break-words">{field.display}</span>
+          </DetailRow>
+          : <FormField key={field.label} label={field.label} required={field.required}>{field.control}</FormField>)}
+        <DetailRow label="Nút cha"><span className="break-words">{parent?.name || <EmptyValue label="Kiến thức gốc" />}</span></DetailRow>
+        <DetailRow label="Quan hệ tiên quyết"><span className="break-words">{prerequisiteNames?.join(', ') || <EmptyValue />}</span></DetailRow>
+        <DetailRow label="Trạng thái">{node?.status === 'archived' ? 'Đã ngừng sử dụng' : 'Hoạt động'}</DetailRow>
+      </div>
+    </RecordFormDialog>
   );
 }

@@ -109,9 +109,12 @@ export function AppShell({
             aria-label="Hỗ trợ"
             whileHover={{ y: -2 }}
             whileTap={{ scale: 0.97 }}
-            className="fixed bottom-6 right-6 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className={cn(
+              'fixed right-6 z-40 flex items-center justify-center rounded-full bg-primary text-primary-foreground shadow-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
+              area === 'student' ? 'bottom-24 right-7 h-11 w-11' : 'bottom-6 h-14 w-14',
+            )}
           >
-            <Wrench className="h-6 w-6" />
+            <Wrench className={area === 'student' ? 'h-5 w-5' : 'h-6 w-6'} />
           </motion.button>
         </DropdownMenuTrigger>
         <DropdownMenuContent className="tw-scope" align="end">

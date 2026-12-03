@@ -65,19 +65,25 @@ export function AssessmentDialog({
   const { data: config } = useQuery({
     queryKey: ['assessment-config-detail', attempt?.assessmentConfig],
     queryFn: () => getAssessmentConfig(attempt!.assessmentConfig),
-    enabled: open && isTaking && !!attempt,
+    enabled: open && !!attempt?.assessmentConfig,
   });
 
-  const questionIds = useMemo(
-    () => (attempt?.questionsOverride.length ? attempt.questionsOverride : (config?.questions ?? [])),
-    [attempt, config],
-  );
+  const questionIds = useMemo(() => {
+    if (attempt?.questionsOverride.length) return attempt.questionsOverride;
+    if (config?.questions?.length) return config.questions;
+    return attempt?.answers?.map((a) => a.question) ?? [];
+  }, [attempt, config]);
 
   const { data: questions } = useQuery({
     queryKey: ['assessment-take-questions', questionIds],
     queryFn: () => Promise.all(questionIds.map((qId) => getQuestion(qId))),
-    enabled: open && isTaking && questionIds.length > 0,
+    enabled: open && questionIds.length > 0,
   });
+
+  const questionById = useMemo(
+    () => new Map((questions ?? []).map((q) => [q._id, q])),
+    [questions],
+  );
 
   const hasEssayQuestion = useMemo(() => (questions ?? []).some((q) => q.type === 'essay'), [questions]);
   const { data: rubricsRes } = useQuery({
@@ -222,16 +228,27 @@ export function AssessmentDialog({
                   )}
                 </div>
               )}
-              {view.answers.map((a) => (
+              {view.answers.map((a, idx) => {
+                const matchedQuestion = questionById.get(a.question);
+                const selectedOptionText =
+                  a.selectedOptionIndex != null
+                    ? matchedQuestion?.options?.[a.selectedOptionIndex]?.text
+                    : undefined;
+                return (
                 <div key={a.question} className="rounded-card border border-border p-4">
                   <div className="mb-1 flex items-center justify-between gap-2">
-                    <p className="font-medium text-foreground">{a.questionText || a.question}</p>
+                    <p className="font-medium text-foreground">
+                      Câu {idx + 1}: {a.questionText || matchedQuestion?.text || 'Nội dung câu hỏi đang cập nhật'}
+                    </p>
                     {a.isCorrect ? (
                       <CheckCircle2 className="h-4 w-4 shrink-0 text-success" />
                     ) : (
                       <XCircle className="h-4 w-4 shrink-0 text-danger" />
                     )}
                   </div>
+                  {selectedOptionText && (
+                    <p className="text-sm text-muted-foreground">Bạn đã chọn: {selectedOptionText}</p>
+                  )}
                   {a.essayText && <p className="text-sm text-muted-foreground">Bài làm: {a.essayText}</p>}
                   {a.correctAnswer && (
                     <p className="text-sm text-muted-foreground">Đáp án đúng: {a.correctAnswer}</p>
@@ -241,7 +258,8 @@ export function AssessmentDialog({
                   )}
                   <ReportQuestionIssueButton questionId={a.question} />
                 </div>
-              ))}
+                );
+              })}
             </div>
           )}
 

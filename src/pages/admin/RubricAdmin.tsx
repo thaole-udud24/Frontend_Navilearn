@@ -1,9 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import type { ColumnDef } from '@tanstack/react-table';
 import type { ApiError } from '@/services/apiError';
-import { Ban, Eye, Pencil, Plus, RotateCcw, Trash2 } from 'lucide-react';
+import { Ban, Eye, Pencil, RotateCcw, Trash2 } from 'lucide-react';
 
 import { AppShell } from '@/layouts/AppShell';
 import { useAuthStore } from '@/hooks/useAuth';
@@ -11,12 +11,13 @@ import { PATHS } from '@/routes/paths';
 import { adminMenu } from '@/config/menu.admin';
 import { AddButton } from '@/components/ui/add-button';
 import { Input } from '@/components/ui/input';
-import { Dialog, DialogContent, DialogHeader } from '@/components/ui/dialog';
-import { DetailRow, FormDialogFooter, FormDialogTitle, FormField } from '@/components/DialogForm';
+import { DetailFieldValue, FormField } from '@/components/DialogForm';
+import { RecordFormDialog } from '@/components/RecordFormDialog';
 import { DataTablePage } from '@/components/DataTablePage';
 import { PromptDialog } from '@/components/PromptDialog';
 import { StatusBadge } from '@/components/StatusBadge';
 import { SourceBadge } from '@/components/SourceBadge';
+import { getConcept } from '@/services/knowledge';
 import {
   createRubric,
   exportRubrics,
@@ -27,28 +28,43 @@ import {
 } from '@/services/assessment-config';
 import type { Rubric, RubricCriterion } from '@/services/assessment-config/types';
 
-function RubricFormDialog({
-  open,
-  onClose,
-  editing,
-  onSaved,
-}: {
-  open: boolean;
+type RubricRecord = { mode: 'create'; rubric?: never } | { mode: 'view' | 'edit'; rubric: Rubric };
+
+/** View/Thêm mới/Chỉnh sửa all render the exact same field list, order and grouping — only
+ * `readOnly` changes whether a field is an input or a display box (mirrors AssetRecordDialog, the
+ * Tài liệu nguồn reference pattern). */
+function RubricRecordDialog({ record, onClose, onSaved }: {
+  record: RubricRecord;
   onClose: () => void;
-  editing: Rubric | null;
   onSaved: () => void;
 }) {
-  const [title, setTitle] = useState('');
-  const [concept, setConcept] = useState('');
-  const [totalPoints, setTotalPoints] = useState(100);
-  const [criteria, setCriteria] = useState<RubricCriterion[]>([{ name: '', weightPct: 100 }]);
+  const { mode, rubric } = record;
+  const readOnly = mode === 'view';
+  const [title, setTitle] = useState(rubric?.title ?? '');
+  const [concept, setConcept] = useState(rubric?.concept ?? '');
+  const [totalPoints, setTotalPoints] = useState(rubric?.totalPoints ?? 100);
+  const [criteria, setCriteria] = useState<RubricCriterion[]>(
+    rubric?.criteria.length ? rubric.criteria : [{ name: '', weightPct: 100 }],
+  );
+  const [conceptName, setConceptName] = useState<string | null>(null);
 
-  const load = (r: Rubric | null) => {
-    setTitle(r?.title ?? '');
-    setConcept(r?.concept ?? '');
-    setTotalPoints(r?.totalPoints ?? 100);
-    setCriteria(r?.criteria.length ? r.criteria : [{ name: '', weightPct: 100 }]);
-  };
+  useEffect(() => {
+    if (!rubric?.concept) {
+      setConceptName(null);
+      return;
+    }
+    let cancelled = false;
+    getConcept(rubric.concept)
+      .then((c) => {
+        if (!cancelled) setConceptName(c.name);
+      })
+      .catch(() => {
+        if (!cancelled) setConceptName(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [rubric]);
 
   const cleanCriteria = criteria.filter((c) => c.name);
   const weightSum = cleanCriteria.reduce((s, c) => s + (Number(c.weightPct) || 0), 0);
@@ -60,9 +76,9 @@ function RubricFormDialog({
       return;
     }
     try {
-      if (editing) await updateRubric(editing._id, { title, totalPoints, criteria: cleanCriteria });
+      if (mode === 'edit') await updateRubric(rubric._id, { title, totalPoints, criteria: cleanCriteria });
       else await createRubric({ title, concept, totalPoints, criteria: cleanCriteria });
-      toast(editing ? 'Đã cập nhật rubric' : 'Đã tạo rubric mới');
+      toast(mode === 'edit' ? 'Đã cập nhật rubric' : 'Đã tạo rubric mới');
       onSaved();
       onClose();
     } catch (err) {
@@ -71,133 +87,128 @@ function RubricFormDialog({
   };
 
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(v) => {
-        if (v) load(editing);
-        if (!v) onClose();
-      }}
+    <RecordFormDialog
+      entityName="rubric"
+      mode={mode}
+      expandable
+      onClose={onClose}
+      onSubmit={submit}
+      disabled={!weightOk}
     >
-      <DialogContent size="md" className="tw-scope">
-        <DialogHeader>
-          <FormDialogTitle icon={editing ? Pencil : Plus}>
-            {editing ? 'Chỉnh sửa Rubric' : 'Thêm mới Rubric'}
-          </FormDialogTitle>
-        </DialogHeader>
-        <div className="flex flex-col gap-4">
-          <FormField label="Tên rubric" required>
+      <div className="flex flex-col gap-4">
+        <FormField label="Tên rubric" required={!readOnly}>
+          {readOnly ? <DetailFieldValue>{title}</DetailFieldValue> : (
             <Input
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="Ví dụ: Rubric tự luận — Chương 1"
+              placeholder="Nhập tên rubric"
             />
-          </FormField>
-          {!editing && (
-            <FormField label="Kiến thức" required>
-              <Input
-                value={concept}
-                onChange={(e) => setConcept(e.target.value)}
-                placeholder="Mã kiến thức (concept id)"
-              />
-            </FormField>
           )}
-          <FormField label="Tổng điểm (thang điểm chấm)" required>
+        </FormField>
+        <FormField label="Kiến thức" required={!readOnly}>
+          {readOnly ? <DetailFieldValue>{conceptName ?? concept}</DetailFieldValue> : (
+            // Backend keeps concept immutable after creation (updateRubricSchema has no concept
+            // field) — still shown, just read-only, so Edit never drops a field View/Create show.
+            <Input
+              value={concept}
+              onChange={(e) => setConcept(e.target.value)}
+              placeholder="Nhập mã kiến thức"
+              disabled={mode === 'edit'}
+            />
+          )}
+        </FormField>
+        <FormField label="Tổng điểm (thang điểm chấm)" required={!readOnly}>
+          {readOnly ? <DetailFieldValue>{totalPoints}</DetailFieldValue> : (
             <Input
               type="number"
               min={1}
               max={1000}
               value={totalPoints}
               onChange={(e) => setTotalPoints(Number(e.target.value))}
+              placeholder="Nhập tổng điểm"
               className="w-28"
             />
-          </FormField>
-          <p className="text-sm font-medium text-foreground">
-            Tiêu chí chấm (% trọng số, tổng phải bằng 100%)
-          </p>
-          {criteria.map((c, i) => (
-            <div key={i} className="flex items-center gap-2">
-              <Input
-                value={c.name}
-                onChange={(e) =>
-                  setCriteria(criteria.map((x, idx) => (idx === i ? { ...x, name: e.target.value } : x)))
-                }
-                placeholder="Tên tiêu chí"
-                className="flex-1"
-              />
-              <Input
-                type="number"
-                min={0.01}
-                max={100}
-                step={0.01}
-                value={c.weightPct}
-                onChange={(e) =>
-                  setCriteria(
-                    criteria.map((x, idx) => (idx === i ? { ...x, weightPct: Number(e.target.value) } : x)),
-                  )
-                }
-                placeholder="% trọng số"
-                className="w-28"
-              />
-              <span className="w-20 shrink-0 text-xs text-muted-foreground">
-                {totalPoints && c.weightPct ? ((c.weightPct / 100) * totalPoints).toFixed(1) : 0} điểm
-              </span>
-              <button type="button" onClick={() => setCriteria(criteria.filter((_, idx) => idx !== i))}>
-                <Trash2 className="h-4 w-4 text-muted-foreground hover:text-danger" />
-              </button>
-            </div>
-          ))}
-          <AddButton
-            variant="outline"
-            size="sm"
-            className="self-start"
-            onClick={() => setCriteria([...criteria, { name: '', weightPct: 0 }])}
-          >
-            Thêm tiêu chí
-          </AddButton>
-          <p className={`text-sm ${weightOk ? 'text-muted-foreground' : 'font-medium text-danger'}`}>
-            Tổng trọng số: {weightSum}% {weightOk ? '' : '(phải bằng 100%)'}
-          </p>
-        </div>
-        <FormDialogFooter
-          onCancel={onClose}
-          submitLabel={editing ? 'Lưu lại' : 'Thêm mới'}
-          onSubmit={submit}
-          disabled={!weightOk}
-        />
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function ViewRubricDialog({ rubric, onClose }: { rubric: Rubric | null; onClose: () => void }) {
-  return (
-    <Dialog open={!!rubric} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent size="md" className="tw-scope">
-        <DialogHeader>
-          <FormDialogTitle icon={Eye}>Chi tiết Rubric</FormDialogTitle>
-        </DialogHeader>
-        {rubric && (
-          <div className="flex flex-col">
-            <DetailRow label="Tên rubric">{rubric.title}</DetailRow>
-            <DetailRow label="Kiến thức">{rubric.concept}</DetailRow>
-            <DetailRow label={`Tiêu chí chấm (${rubric.criteria.length})`}>
-              <div className="flex flex-col gap-1">
-                {rubric.criteria.map((c, i) => (
-                  <span key={i}>
-                    • {c.name} —{' '}
-                    <span className="font-medium">
-                      {c.weightPct}% ({((c.weightPct / 100) * rubric.totalPoints).toFixed(1)} điểm)
+          )}
+        </FormField>
+        <FormField label="Trạng thái">
+          <DetailFieldValue>
+            {rubric ? (
+              <StatusBadge variant={rubric.status === 'active' ? 'success' : 'neutral'}>
+                {rubric.status === 'active' ? 'Hoạt động' : 'Đã ngừng'}
+              </StatusBadge>
+            ) : (
+              ''
+            )}
+          </DetailFieldValue>
+        </FormField>
+        <FormField label={`Tiêu chí chấm (${cleanCriteria.length})`}>
+          {readOnly ? (
+            <DetailFieldValue emptyLabel="Chưa có tiêu chí">
+              {rubric.criteria.length > 0 ? (
+                <div className="flex flex-col gap-1.5">
+                  {rubric.criteria.map((c, i) => (
+                    <span key={i}>
+                      • {c.name} —{' '}
+                      <span className="font-medium">
+                        {c.weightPct}% ({((c.weightPct / 100) * rubric.totalPoints).toFixed(1)} điểm)
+                      </span>
+                      {c.description ? ` (${c.description})` : ''}
                     </span>
-                    {c.description ? ` (${c.description})` : ''}
+                  ))}
+                </div>
+              ) : null}
+            </DetailFieldValue>
+          ) : (
+            <div className="flex flex-col gap-2">
+              <p className="text-xs text-muted-foreground">% trọng số, tổng phải bằng 100%</p>
+              {criteria.map((c, i) => (
+                <div key={i} className="flex items-center gap-2">
+                  <Input
+                    value={c.name}
+                    onChange={(e) =>
+                      setCriteria(criteria.map((x, idx) => (idx === i ? { ...x, name: e.target.value } : x)))
+                    }
+                    placeholder="Nhập tên tiêu chí"
+                    className="flex-1"
+                  />
+                  <Input
+                    type="number"
+                    min={0.01}
+                    max={100}
+                    step={0.01}
+                    value={c.weightPct}
+                    onChange={(e) =>
+                      setCriteria(
+                        criteria.map((x, idx) => (idx === i ? { ...x, weightPct: Number(e.target.value) } : x)),
+                      )
+                    }
+                    placeholder="Nhập % trọng số"
+                    className="w-28"
+                  />
+                  <span className="w-20 shrink-0 text-xs text-muted-foreground">
+                    {totalPoints && c.weightPct ? ((c.weightPct / 100) * totalPoints).toFixed(1) : 0} điểm
                   </span>
-                ))}
-              </div>
-            </DetailRow>
-            <DetailRow label="Tổng điểm">{rubric.totalPoints}</DetailRow>
-          </div>
-        )}
-      </DialogContent>
-    </Dialog>
+                  <button type="button" onClick={() => setCriteria(criteria.filter((_, idx) => idx !== i))}>
+                    <Trash2 className="h-4 w-4 text-muted-foreground hover:text-danger" />
+                  </button>
+                </div>
+              ))}
+              <AddButton
+                variant="outline"
+                size="sm"
+                className="self-start"
+                onClick={() => setCriteria([...criteria, { name: '', weightPct: 0 }])}
+              >
+                Thêm tiêu chí
+              </AddButton>
+              <p className={`text-sm ${weightOk ? 'text-muted-foreground' : 'font-medium text-danger'}`}>
+                Tổng trọng số: {weightSum}% {weightOk ? '' : '(phải bằng 100%)'}
+              </p>
+            </div>
+          )}
+        </FormField>
+      </div>
+    </RecordFormDialog>
   );
 }
 
@@ -206,9 +217,7 @@ export default function RubricAdmin() {
   const logout = useAuthStore((s) => s.logout);
   const user = useAuthStore((s) => s.user);
   const [tableKey, setTableKey] = useState(0);
-  const [formOpen, setFormOpen] = useState(false);
-  const [editing, setEditing] = useState<Rubric | null>(null);
-  const [viewing, setViewing] = useState<Rubric | null>(null);
+  const [record, setRecord] = useState<RubricRecord | null>(null);
   const [importOpen, setImportOpen] = useState(false);
 
   const reload = () => setTableKey((k) => k + 1);
@@ -250,12 +259,7 @@ export default function RubricAdmin() {
     >
       <div className="mb-4 flex items-center justify-between">
         <h1 className="text-xl font-bold text-foreground">Rubric chấm tự luận</h1>
-        <AddButton
-          onClick={() => {
-            setEditing(null);
-            setFormOpen(true);
-          }}
-        >
+        <AddButton onClick={() => setRecord({ mode: 'create' })}>
           Thêm mới
         </AddButton>
       </div>
@@ -276,10 +280,7 @@ export default function RubricAdmin() {
           {
             key: 'create',
             label: 'Tạo rubric mới',
-            onSelect: () => {
-              setEditing(null);
-              setFormOpen(true);
-            },
+            onSelect: () => setRecord({ mode: 'create' }),
           },
           {
             key: 'export',
@@ -302,15 +303,12 @@ export default function RubricAdmin() {
           },
         ]}
         rowActions={[
-          { key: 'view', label: 'Xem chi tiết', icon: <Eye />, onSelect: (row) => setViewing(row) },
+          { key: 'view', label: 'Xem chi tiết', icon: <Eye />, onSelect: (row) => setRecord({ mode: 'view', rubric: row }) },
           {
             key: 'edit',
             label: 'Chỉnh sửa',
             icon: <Pencil />,
-            onSelect: (row) => {
-              setEditing(row);
-              setFormOpen(true);
-            },
+            onSelect: (row) => setRecord({ mode: 'edit', rubric: row }),
           },
           {
             key: 'archive',
@@ -338,13 +336,14 @@ export default function RubricAdmin() {
         ]}
       />
 
-      <RubricFormDialog
-        open={formOpen}
-        onClose={() => setFormOpen(false)}
-        editing={editing}
-        onSaved={reload}
-      />
-      <ViewRubricDialog rubric={viewing} onClose={() => setViewing(null)} />
+      {record && (
+        <RubricRecordDialog
+          key={`${record.mode}:${record.rubric?._id ?? ''}`}
+          record={record}
+          onClose={() => setRecord(null)}
+          onSaved={reload}
+        />
+      )}
       <PromptDialog
         open={importOpen}
         onOpenChange={setImportOpen}

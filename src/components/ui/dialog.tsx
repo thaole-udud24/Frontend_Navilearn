@@ -45,13 +45,14 @@ const TRUE_FULLSCREEN_CLASS =
 
 interface DialogContentProps extends React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> {
   size?: DialogSize;
+  showClose?: boolean;
   /** Adds a "mở rộng" (expand-to-fullscreen) / "thu nhỏ" toggle next to the close (X) button.
    * Defaults to `false` — opt-in only for complex, multi-section, or long-content dialogs. */
   expandable?: boolean;
 }
 
 const DialogContent = React.forwardRef<React.ElementRef<typeof DialogPrimitive.Content>, DialogContentProps>(
-  ({ className, children, size = 'md', expandable = false, ...props }, ref) => {
+  ({ className, children, size = 'md', expandable = false, showClose = true, ...props }, ref) => {
     const [expanded, setExpanded] = React.useState(false);
     const canExpand = expandable && size !== 'full';
     const ExpandIcon = expanded ? Minimize2 : Maximize2;
@@ -76,27 +77,31 @@ const DialogContent = React.forwardRef<React.ElementRef<typeof DialogPrimitive.C
         >
           {children}
           {/* ── Window controls: expand toggle + close — separated with a gap so they never overlap ── */}
-          <div className="absolute right-3 top-3 flex items-center gap-0.5">
-            {canExpand && (
-              <button
-                type="button"
-                onClick={() => setExpanded((e) => !e)}
-                title={expanded ? 'Thu nhỏ' : 'Mở rộng toàn màn hình'}
-                aria-label={expanded ? 'Thu nhỏ' : 'Mở rộng toàn màn hình'}
-                className="flex h-7 w-7 items-center justify-center rounded-control text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
-              >
-                <ExpandIcon className="h-4 w-4" />
-              </button>
-            )}
-            <DialogPrimitive.Close
-              title="Đóng"
-              aria-label="Đóng"
-              className="flex h-7 w-7 items-center justify-center rounded-control text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none"
-            >
-              <X className="h-4 w-4" />
-              <span className="sr-only">Đóng</span>
-            </DialogPrimitive.Close>
-          </div>
+          {(canExpand || showClose) && (
+            <div className="absolute right-3 top-3 flex items-center gap-0.5">
+              {canExpand && (
+                <button
+                  type="button"
+                  onClick={() => setExpanded((e) => !e)}
+                  title={expanded ? 'Thu nhỏ' : 'Mở rộng toàn màn hình'}
+                  aria-label={expanded ? 'Thu nhỏ' : 'Mở rộng toàn màn hình'}
+                  className="flex h-7 w-7 items-center justify-center rounded-control text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
+                >
+                  <ExpandIcon className="h-4 w-4" />
+                </button>
+              )}
+              {showClose && (
+                <DialogPrimitive.Close
+                  title="Đóng"
+                  aria-label="Đóng"
+                  className="flex h-7 w-7 items-center justify-center rounded-control text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none"
+                >
+                  <X className="h-4 w-4" />
+                  <span className="sr-only">Đóng</span>
+                </DialogPrimitive.Close>
+              )}
+            </div>
+          )}
         </DialogPrimitive.Content>
       </DialogPortal>
     );
@@ -109,7 +114,7 @@ DialogContent.displayName = DialogPrimitive.Content.displayName;
  * `size="xl"` + `className="flex max-h-[85vh] flex-col"`). The negative margin bleeds the scroll
  * track to the dialog's true edge instead of sitting inset by the body's own padding. */
 const DialogBody = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
-  <div className={cn('-mx-6 min-h-0 flex-1 overflow-y-auto px-6', className)} {...props} />
+  <div className={cn('-mx-6 min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-6', className)} {...props} />
 );
 DialogBody.displayName = 'DialogBody';
 

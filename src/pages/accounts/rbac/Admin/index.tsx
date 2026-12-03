@@ -189,9 +189,7 @@ export default function AdminRbacItemsPage() {
                       </p>
                     </div>
                   </div>
-                  <span className="rounded-full bg-muted px-2.5 py-1 text-xs font-semibold text-muted-foreground">
-                    Cố định
-                  </span>
+                  <StatusBadge variant="neutral">Cố định</StatusBadge>
                 </div>
                 <p className="mt-4 text-sm leading-6 text-muted-foreground">{role.description}</p>
                 <div className="mt-5 grid grid-cols-2 gap-3 border-t border-border pt-4 text-sm">
@@ -273,9 +271,7 @@ export default function AdminRbacItemsPage() {
                     ) : (
                       <StatusBadge variant="warning">Chưa xác minh</StatusBadge>
                     )}
-                    <span className="rounded-full bg-primary-soft px-2.5 py-1 text-xs font-semibold text-primary">
-                      {effectiveQuery.data.user.role}
-                    </span>
+                    <StatusBadge variant="primary">{effectiveQuery.data.user.role}</StatusBadge>
                   </div>
                 </div>
                 {effectiveQuery.data.permissions.length ? (
@@ -332,14 +328,27 @@ export default function AdminRbacItemsPage() {
           <DataTablePage<DeniedAccessLog>
             columns={deniedColumns}
             getRowId={(r) => r.id}
+            searchPlaceholder="Tìm theo người dùng, đường dẫn…"
             emptyLabel="Chưa có truy cập nào bị từ chối."
-            fetcher={async ({ page, pageSize }) => {
+            fetcher={async ({ page, pageSize, search }) => {
+              // shortcut: BE denied-access-log list has no text-search param yet — fetch one page
+              // (cap 100) and filter/paginate client-side; upgrade to a server `q` param if it
+              // grows past that.
               const res = await listDeniedAccessLogs({
-                page,
-                limit: pageSize,
+                page: 1,
+                limit: 100,
                 role: logRole === 'all' ? undefined : logRole,
               });
-              return { data: res.data, total: res.meta?.total ?? res.data.length };
+              const q = search.trim().toLowerCase();
+              const filtered = q
+                ? res.data.filter((log) =>
+                    (log.user?.fullName ?? '').toLowerCase().includes(q) ||
+                    (log.user?.email ?? '').toLowerCase().includes(q) ||
+                    log.path.toLowerCase().includes(q),
+                  )
+                : res.data;
+              const start = (page - 1) * pageSize;
+              return { data: filtered.slice(start, start + pageSize), total: filtered.length };
             }}
           />
         </TabsContent>

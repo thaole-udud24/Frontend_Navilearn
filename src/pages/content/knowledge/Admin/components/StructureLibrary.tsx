@@ -23,6 +23,7 @@ type ImportReport = {
 interface LibraryProps {
   revision: number;
   onCreate: (parent: Concept) => void;
+  onView: (concept: Concept) => void;
   onEdit: (concept: Concept) => void;
   onValidate: (root: Concept) => void;
   onCopy: (root: Concept) => void;
@@ -33,12 +34,13 @@ interface LibraryProps {
 const refId = (ref: NonNullable<Concept['parentConcept']>) => typeof ref === 'string' ? ref : ref._id;
 const csvSafe = (value: string) => /^[=+@\-\t\r]/.test(value) ? `'${value}` : value;
 
-function StructureNodes({ childrenByParent, parent, depth, names, onCreate, onEdit }: {
+function StructureNodes({ childrenByParent, parent, depth, names, onCreate, onView, onEdit }: {
   childrenByParent: Map<string, Concept[]>;
   parent: string;
   depth: number;
   names: Map<string, string>;
   onCreate: LibraryProps['onCreate'];
+  onView: LibraryProps['onView'];
   onEdit: LibraryProps['onEdit'];
 }) {
   const nodes = childrenByParent.get(parent) ?? [];
@@ -51,7 +53,8 @@ function StructureNodes({ childrenByParent, parent, depth, names, onCreate, onEd
           <StatusBadge variant={node.status === 'active' ? 'success' : 'neutral'}>
             {node.status === 'active' ? ['Chương', 'Chủ đề', 'Khái niệm'][depth - 1] ?? 'Kiến thức' : 'Đã ngừng'}
           </StatusBadge>
-          <Button variant="ghost" size="sm" onClick={() => onEdit(node)}>Sửa</Button>
+          <Button variant="ghost" size="sm" onClick={() => onView(node)}>Xem chi tiết</Button>
+          <Button variant="ghost" size="sm" onClick={() => onEdit(node)}>Chỉnh sửa</Button>
           {depth < 3 && <Button variant="outline" size="sm" onClick={() => onCreate(node)}>
             {depth === 1 ? 'Thêm chủ đề' : 'Thêm khái niệm'}
           </Button>}
@@ -60,7 +63,7 @@ function StructureNodes({ childrenByParent, parent, depth, names, onCreate, onEd
           </p>}
         </div>
         <StructureNodes childrenByParent={childrenByParent} parent={node._id} depth={depth + 1}
-          names={names} onCreate={onCreate} onEdit={onEdit} />
+          names={names} onCreate={onCreate} onView={onView} onEdit={onEdit} />
       </li>
     ))}
   </ul>;
@@ -129,7 +132,7 @@ function StructureImport({ endpoint, onImported }: { endpoint: string; onImporte
   </section>;
 }
 
-export function StructureLibrary({ revision, onCreate, onEdit, onValidate, onCopy, onStatus, onReload }: LibraryProps) {
+export function StructureLibrary({ revision, onCreate, onView, onEdit, onValidate, onCopy, onStatus, onReload }: LibraryProps) {
   const [subject, setSubject] = useState('');
   const endpoint = `${ENDPOINTS.knowledgeItems.detail(subject)}/structure`;
   const structure = useQuery({
@@ -179,7 +182,8 @@ export function StructureLibrary({ revision, onCreate, onEdit, onValidate, onCop
         </Button>
       </div>
       {!result.nodes.length && <p className="text-sm text-muted-foreground">Môn này chưa có cấu trúc mẫu.</p>}
-      <StructureNodes childrenByParent={childrenByParent} parent={subject} depth={1} names={names} onCreate={onCreate} onEdit={onEdit} />
+      <StructureNodes childrenByParent={childrenByParent} parent={subject} depth={1} names={names}
+        onCreate={onCreate} onView={onView} onEdit={onEdit} />
       <StructureImport key={subject} endpoint={endpoint} onImported={onReload} />
     </>}
   </div>;

@@ -14,7 +14,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { Download, FileCheck, LineChart as LineChartIcon, Route, Target, TrendingUp } from 'lucide-react';
+import { Award, Download, FileCheck, LineChart as LineChartIcon, Route, Target, TrendingUp } from 'lucide-react';
 import type { ColumnDef } from '@tanstack/react-table';
 
 import { AppShell } from '@/layouts/AppShell';
@@ -28,7 +28,8 @@ import { PATHS } from '@/routes/paths';
 import { studentMenu } from '@/config/menu.student';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { RecordFormDialog } from '@/components/RecordFormDialog';
+import { FormField } from '@/components/DialogForm';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import { exportMasteryReport, getMasteryProgressAnalysis, getMasteryTrend, listMasteries, setMasteryGoal } from '@/services/mastery';
@@ -110,14 +111,18 @@ export default function MasteryPage() {
   const submitGoal = async () => {
     if (!goalTarget) return;
     const value = Number(goalValue);
-    if (Number.isNaN(value) || value < 0 || value > 100) {
+    if (goalValue.trim() === '' || !Number.isFinite(value) || value < 0 || value > 100) {
       toast('Mục tiêu phải là số từ 0 đến 100');
       return;
     }
-    await setMasteryGoal(goalTarget._id, value);
-    toast('Đã đặt mục tiêu Mastery');
-    setGoalTarget(null);
-    refetch();
+    try {
+      await setMasteryGoal(goalTarget._id, value);
+      toast('Đã đặt mục tiêu Mastery');
+      setGoalTarget(null);
+      refetch();
+    } catch {
+      toast.error('Không thể lưu mục tiêu thành thạo');
+    }
   };
 
   const handleExport = async () => {
@@ -163,110 +168,222 @@ export default function MasteryPage() {
       </div>
 
       <div className="flex flex-col gap-5">
+        {/* Zone 1: Mức sẵn sàng thi — 3 Bento KPI Cards */}
+        <section aria-label="Mức sẵn sàng thi" className="space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-base font-bold text-foreground">Mức sẵn sàng thi</h2>
+            <p className="text-xs text-muted-foreground">
+              Ba chỉ số riêng biệt — không phải điểm dự đoán kết quả thi thật.
+            </p>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-3">
+            <Card tone="overview" artwork="target" className="p-5">
+              <div className="relative z-10 flex items-center gap-2.5">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[var(--brand-500)] to-[var(--cyan)] text-white shadow-sm">
+                  <Route className="h-4.5 w-4.5" />
+                </span>
+                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  Tiến độ lộ trình
+                </p>
+              </div>
+              <p className="relative z-10 mt-3 text-3xl font-extrabold tabular-nums text-foreground">
+                {readiness.progressPercent != null ? `${readiness.progressPercent}%` : '0%'}
+              </p>
+              <div className="relative z-10 mt-3 h-1.5 w-full overflow-hidden rounded-full bg-black/5 dark:bg-white/10">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-[var(--brand-500)] to-[var(--cyan)] transition-[width] duration-700"
+                  style={{ width: `${Math.min(100, readiness.progressPercent ?? 0)}%` }}
+                />
+              </div>
+            </Card>
+
+            <Card tone="achievement" artwork="medal" className="p-5">
+              <div className="relative z-10 flex items-center gap-2.5">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[var(--brand-500)] to-[var(--status-success)] text-white shadow-sm">
+                  <TrendingUp className="h-4.5 w-4.5" />
+                </span>
+                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  Thành thạo (Mastery)
+                </p>
+              </div>
+              <p className="relative z-10 mt-3 text-3xl font-extrabold tabular-nums text-foreground">
+                {avgMastery}%
+              </p>
+              <div className="relative z-10 mt-3 h-1.5 w-full overflow-hidden rounded-full bg-black/5 dark:bg-white/10">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-[var(--brand-500)] to-[var(--status-success)] transition-[width] duration-700"
+                  style={{ width: `${Math.min(100, avgMastery)}%` }}
+                />
+              </div>
+            </Card>
+
+            <Card tone="progress" artwork="document" className="p-5">
+              <div className="relative z-10 flex items-center gap-2.5">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[var(--indigo-brand)] to-[var(--brand-500)] text-white shadow-sm">
+                  <FileCheck className="h-4.5 w-4.5" />
+                </span>
+                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  Kết quả thi thử
+                </p>
+              </div>
+              <p className="relative z-10 mt-3 text-3xl font-extrabold tabular-nums text-foreground">
+                {readiness.latestMockScore != null ? `${readiness.latestMockScore}%` : 'Chưa có'}
+              </p>
+              <div className="relative z-10 mt-3 h-1.5 w-full overflow-hidden rounded-full bg-black/5 dark:bg-white/10">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-[var(--indigo-brand)] to-[var(--brand-500)] transition-[width] duration-700"
+                  style={{ width: `${Math.min(100, readiness.latestMockScore ?? 0)}%` }}
+                />
+              </div>
+            </Card>
+          </div>
+        </section>
+
+        {/* Zone 2: Phân tích tiến độ, điểm mạnh và điểm yếu */}
         <Card className="p-5">
-          <h2 className="relative z-10 mb-3 text-base font-semibold text-foreground">Phân tích tiến độ, điểm mạnh và điểm yếu</h2>
+          <div className="relative z-10 mb-4 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-base font-bold text-foreground">Phân tích tiến độ, điểm mạnh và điểm yếu</h2>
+              {analysis?.assessedCount ? (
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  Tổng hợp từ kết quả luyện tập và kiểm tra gần đây
+                </p>
+              ) : null}
+            </div>
+            {analysis?.assessedCount ? (
+              <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                <span className="rounded-full bg-muted px-2.5 py-0.5 font-semibold text-foreground">
+                  {analysis.assessedCount} đã đánh giá
+                </span>
+                <span className="rounded-full bg-[var(--status-info-soft)] px-2.5 py-0.5 font-semibold text-[var(--brand-deep)] dark:text-[var(--brand-primary)]">
+                  TB {analysis.averageScore}%
+                </span>
+                <span className="rounded-full bg-[var(--status-success-soft)] px-2.5 py-0.5 font-semibold text-[var(--mint-foreground)] dark:text-[var(--status-success)]">
+                  {analysis.strongCount} điểm mạnh
+                </span>
+                <span className="rounded-full bg-[var(--status-warning-soft)] px-2.5 py-0.5 font-semibold text-[var(--amber-foreground)] dark:text-[var(--status-warning)]">
+                  {analysis.weakCount} cần củng cố
+                </span>
+              </div>
+            ) : null}
+          </div>
+
           {analysisLoading ? (
             <p className="text-sm text-muted-foreground">Đang tải phân tích…</p>
           ) : analysisError ? (
             <p role="alert" className="text-sm text-danger">Không thể tải phân tích tiến độ.</p>
           ) : !analysis?.assessedCount ? (
-            <p className="text-sm text-muted-foreground">Chưa có kết quả đánh giá cho môn học này.</p>
+            <p className="rounded-xl border border-dashed border-border bg-muted/20 px-4 py-6 text-center text-sm text-muted-foreground">
+              Chưa có kết quả đánh giá cho môn học này.
+            </p>
           ) : (
-            <>
-              <p className="mb-4 text-sm text-muted-foreground">
-                Đã đánh giá {analysis.assessedCount} kiến thức · Trung bình {analysis.averageScore}% ·
-                {' '}{analysis.strongCount} điểm mạnh · {analysis.weakCount} cần củng cố
-              </p>
-              <div className="grid gap-4 md:grid-cols-2">
-                {([
-                  { title: 'Điểm mạnh', entries: analysis.strong, empty: 'Chưa có kiến thức đạt mức thành thạo.' },
-                  { title: 'Cần củng cố', entries: analysis.weak, empty: 'Chưa có kiến thức cần củng cố.' },
-                ] as const).map(({ title, entries, empty }) => (
-                  <div key={title} className="rounded-xl border border-border bg-muted/20 p-4">
-                    <h3 className="mb-2 font-medium text-foreground">{title}</h3>
-                    {entries.length ? entries.map((entry) => (
-                      <div key={entry.concept._id} className="flex items-center justify-between gap-3 border-t border-border py-2 text-sm">
-                        <span className="min-w-0 truncate" title={entry.concept.name}>{entry.concept.name}</span>
-                        <span className="shrink-0 font-semibold">{entry.score}%
-                          <span className="ml-1 font-normal text-muted-foreground">
-                            ({entry.change > 0 ? '+' : ''}{entry.change} điểm)
-                          </span>
-                        </span>
-                      </div>
-                    )) : <p className="text-sm text-muted-foreground">{empty}</p>}
+            <div className="grid gap-4 md:grid-cols-2">
+              {([
+                {
+                  title: 'Điểm mạnh',
+                  entries: analysis.strong,
+                  empty: 'Chưa có kiến thức đạt mức thành thạo.',
+                  isStrong: true,
+                },
+                {
+                  title: 'Cần củng cố',
+                  entries: analysis.weak,
+                  empty: 'Chưa có kiến thức cần củng cố.',
+                  isStrong: false,
+                },
+              ] as const).map(({ title, entries, empty, isStrong }) => (
+                <div key={title} className="rounded-xl border border-border/80 bg-muted/20 p-4">
+                  <div className="mb-3 flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={cn(
+                          'flex h-7 w-7 items-center justify-center rounded-lg',
+                          isStrong
+                            ? 'bg-[var(--status-success-soft)] text-[var(--status-success)]'
+                            : 'bg-[var(--status-warning-soft)] text-[var(--status-warning)]',
+                        )}
+                      >
+                        {isStrong ? <Award className="h-4 w-4" /> : <Target className="h-4 w-4" />}
+                      </span>
+                      <h3 className="text-sm font-bold text-foreground">{title}</h3>
+                    </div>
+                    <span className="text-xs font-medium text-muted-foreground">{entries.length} mục</span>
                   </div>
-                ))}
-              </div>
-            </>
+                  {entries.length ? (
+                    <div className="space-y-2.5">
+                      {entries.map((entry) => (
+                        <div key={entry.concept._id} className="rounded-lg border border-border/70 bg-card px-3 py-2.5">
+                          <div className="flex items-center justify-between gap-3 text-sm">
+                            <span className="min-w-0 truncate font-medium text-foreground" title={entry.concept.name}>
+                              {entry.concept.name}
+                            </span>
+                            <div className="flex shrink-0 items-center gap-1.5">
+                              <span
+                                className={cn(
+                                  'rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums',
+                                  entry.change > 0
+                                    ? 'bg-[var(--status-success-soft)] text-[var(--mint-foreground)] dark:text-[var(--status-success)]'
+                                    : entry.change < 0
+                                      ? 'bg-[var(--status-danger-soft)] text-[var(--blush-foreground)] dark:text-[var(--status-danger)]'
+                                      : 'bg-muted text-muted-foreground',
+                                )}
+                              >
+                                {entry.change > 0 ? `+${entry.change}` : entry.change}đ
+                              </span>
+                              <span className="font-bold tabular-nums text-foreground">{entry.score}%</span>
+                            </div>
+                          </div>
+                          <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                            <div
+                              className={cn(
+                                'h-full rounded-full transition-[width] duration-500',
+                                isStrong ? 'bg-[var(--status-success)]' : 'bg-[var(--status-warning)]',
+                              )}
+                              style={{ width: `${Math.min(100, entry.score)}%` }}
+                            />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="py-4 text-center text-sm text-muted-foreground">{empty}</p>
+                  )}
+                </div>
+              ))}
+            </div>
           )}
         </Card>
-        {/* Mức sẵn sàng thi */}
-        <Card tone="achievement" artwork="medal" className="p-5">
-          <div className="relative z-10 mb-3.5 flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-base font-semibold text-foreground">Mức sẵn sàng thi</h2>
-            <p className="text-xs text-muted-foreground">
-              Ba chỉ số riêng biệt — không phải điểm dự đoán kết quả thi thật.
-            </p>
-          </div>
-          <div className="grid gap-3 md:grid-cols-3">
-            <div className="flex items-center justify-between rounded-xl border border-border bg-muted/20 px-4 py-3.5">
-              <div>
-                <p className="text-xs font-medium text-muted-foreground">Tiến độ lộ trình</p>
-                <p className="mt-1 text-2xl font-bold text-foreground">
-                  {readiness.progressPercent != null ? `${readiness.progressPercent}%` : '0%'}
-                </p>
-              </div>
-              <span className="flex h-9 w-9 items-center justify-center rounded-full bg-muted text-muted-foreground">
-                <Route className="h-4 w-4" />
-              </span>
-            </div>
 
-            <div className="flex items-center justify-between rounded-xl border border-primary/40 bg-primary-soft/25 px-4 py-3.5">
-              <div>
-                <p className="text-xs font-medium text-muted-foreground">Thành thạo (Mastery)</p>
-                <p className="mt-1 text-2xl font-bold text-primary">
-                  {avgMastery}%
-                </p>
-              </div>
-              <span className="flex h-9 w-9 items-center justify-center rounded-full bg-primary-soft text-primary">
-                <TrendingUp className="h-4 w-4" />
-              </span>
-            </div>
-
-            <div className="flex items-center justify-between rounded-xl border border-border bg-muted/20 px-4 py-3.5">
-              <div>
-                <p className="text-xs font-medium text-muted-foreground">Kết quả thi thử</p>
-                <p className="mt-1 text-2xl font-bold text-foreground">
-                  {readiness.latestMockScore != null ? `${readiness.latestMockScore}%` : 'Chưa có'}
-                </p>
-              </div>
-              <span className="flex h-9 w-9 items-center justify-center rounded-full bg-muted text-muted-foreground">
-                <FileCheck className="h-4 w-4" />
-              </span>
-            </div>
-          </div>
-        </Card>
-
-        {/* Tiến độ theo kiến thức */}
+        {/* Zone 3: Tiến độ theo kiến thức */}
         <Card className="p-5">
           <div className="relative z-10 mb-3.5 flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-base font-semibold text-foreground">Tiến độ theo kiến thức</h2>
-            <span className="text-xs font-medium text-muted-foreground">
+            <h2 className="text-base font-bold text-foreground">Tiến độ theo kiến thức</h2>
+            <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-semibold text-muted-foreground">
               {items.length} chủ đề · Trung bình {avgMastery}%
             </span>
           </div>
           {chartData.length > 0 ? (
-            <div className="h-72 rounded-xl border border-border/60 bg-muted/20 p-4">
+            <div className="h-80 rounded-xl border border-border/60 bg-muted/15 p-4">
               <ResponsiveContainer>
-                <BarChart data={chartData} margin={{ top: 20, right: 12, left: -12, bottom: 4 }}>
+                <BarChart data={chartData} margin={{ top: 20, right: 12, left: -12, bottom: 24 }}>
+                  <defs>
+                    <linearGradient id="masteryBarGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="var(--brand-primary)" />
+                      <stop offset="100%" stopColor="var(--cyan)" stopOpacity={0.85} />
+                    </linearGradient>
+                  </defs>
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" />
                   <XAxis
                     dataKey="name"
                     axisLine={false}
                     tickLine={false}
-                    tick={{ fontSize: 12, fill: 'var(--muted-foreground)' }}
+                    interval={0}
+                    angle={chartData.length > 6 ? -22 : 0}
+                    textAnchor={chartData.length > 6 ? 'end' : 'middle'}
+                    height={chartData.length > 6 ? 60 : 32}
+                    tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }}
                   />
-                  <YAxis hide domain={[0, 105]} />
+                  <YAxis hide domain={[0, 108]} />
                   <Tooltip
                     formatter={(val) => [`${val ?? 0}%`, 'Thành thạo']}
                     labelFormatter={(_, payload) => payload?.[0]?.payload?.fullName ?? ''}
@@ -274,14 +391,14 @@ export default function MasteryPage() {
                   <Bar
                     dataKey="score"
                     radius={[8, 8, 0, 0]}
-                    maxBarSize={48}
-                    fill="var(--primary)"
+                    maxBarSize={44}
+                    fill="url(#masteryBarGrad)"
                   >
                     <LabelList
                       dataKey="score"
                       position="top"
                       formatter={(v) => `${v ?? 0}%`}
-                      style={{ fontSize: 12, fill: 'var(--muted-foreground)', fontWeight: 600 }}
+                      style={{ fontSize: 11, fill: 'var(--muted-foreground)', fontWeight: 600 }}
                     />
                   </Bar>
                 </BarChart>
@@ -377,35 +494,30 @@ export default function MasteryPage() {
         />
       </div>
 
-      <Dialog open={!!goalTarget} onOpenChange={(v) => !v && setGoalTarget(null)}>
-        <DialogContent size="sm" className="tw-scope">
-          <DialogHeader>
-            <DialogTitle>Đặt mục tiêu Mastery — {goalTarget && conceptName(goalTarget.concept)}</DialogTitle>
-          </DialogHeader>
-          <Input
-            type="number"
-            min={0}
-            max={100}
-            value={goalValue}
-            onChange={(e) => setGoalValue(e.target.value)}
-            placeholder="Mục tiêu (%)"
-          />
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setGoalTarget(null)}>
-              Hủy
-            </Button>
-            <Button type="button" onClick={submitGoal}>
-              Lưu mục tiêu
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {goalTarget && <RecordFormDialog onClose={() => setGoalTarget(null)} mode="edit" entityName="Mục tiêu thành thạo" size="sm" onSubmit={submitGoal}>
+        <div className="grid gap-4">
+          <FormField label="Kiến thức">
+            <Input value={goalTarget ? conceptName(goalTarget.concept) : ''} disabled />
+          </FormField>
+          <FormField label="Mục tiêu (%)" required>
+            <Input
+              type="number"
+              min={0}
+              max={100}
+              value={goalValue}
+              onChange={(e) => setGoalValue(e.target.value)}
+              placeholder="Mục tiêu (%)"
+            />
+          </FormField>
+        </div>
+      </RecordFormDialog>}
 
-      <Dialog open={!!trendTarget} onOpenChange={(v) => !v && setTrendTarget(null)}>
-        <DialogContent size="md" className="tw-scope">
-          <DialogHeader>
-            <DialogTitle>Xu hướng Mastery — {trendTarget && conceptName(trendTarget.concept)}</DialogTitle>
-          </DialogHeader>
+      {trendTarget && <RecordFormDialog onClose={() => setTrendTarget(null)} mode="view" entityName="Xu hướng thành thạo">
+        <div className="mb-4 grid gap-4">
+          <FormField label="Kiến thức">
+            <Input value={trendTarget ? conceptName(trendTarget.concept) : ''} disabled />
+          </FormField>
+        </div>
           {trend && trend.points.length > 0 ? (
             <div className="h-64">
               <ResponsiveContainer>
@@ -427,8 +539,7 @@ export default function MasteryPage() {
           ) : (
             <p className="text-sm text-muted-foreground">Chưa có đủ dữ liệu lịch sử để vẽ xu hướng.</p>
           )}
-        </DialogContent>
-      </Dialog>
+      </RecordFormDialog>}
     </AppShell>
   );
 }

@@ -1,4 +1,4 @@
-export type RuleCategory = 'AI' | 'RISK' | 'REVISION' | 'MASTERY' | 'GENERAL';
+export type RuleCategory = 'AI' | 'RISK' | 'REVISION' | 'MASTERY' | 'GENERAL' | 'PLANNING';
 
 export interface RuleHistoryEntry {
   oldValue: string;

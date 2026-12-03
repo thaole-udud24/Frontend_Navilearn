@@ -8,8 +8,8 @@ import { AppShell } from '@/layouts/AppShell';
 import { useAuthStore } from '@/hooks/useAuth';
 import { PATHS } from '@/routes/paths';
 import { adminMenu } from '@/config/menu.admin';
-import { Dialog, DialogContent, DialogHeader } from '@/components/ui/dialog';
-import { DetailRow, FormDialogTitle } from '@/components/DialogForm';
+import { DetailFieldValue, FormField } from '@/components/DialogForm';
+import { RecordFormDialog } from '@/components/RecordFormDialog';
 import { ClampLine, DataTablePage } from '@/components/DataTablePage';
 import { StatusBadge } from '@/components/StatusBadge';
 import type { ApiSuccess } from '@/types/api.d';
@@ -48,30 +48,30 @@ function ViewScaffoldItemDialog<T extends ScaffoldItem>({
   itemLabel: string;
   onClose: () => void;
 }) {
+  if (!item) return null;
   return (
-    <Dialog open={!!item} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent size="md" className="tw-scope">
-        <DialogHeader>
-          <FormDialogTitle icon={Eye}>Chi tiết {itemLabel}</FormDialogTitle>
-        </DialogHeader>
-        {item && (
-          <div className="flex flex-col">
-            <DetailRow label="Tiêu đề">{item.title}</DetailRow>
-            <DetailRow label="Nội dung">{item.content}</DetailRow>
-            <DetailRow label="Trạng thái">
-              <StatusBadge
-                variant={
-                  item.status === 'resolved' ? 'success' : item.status === 'in_progress' ? 'info' : 'neutral'
-                }
-              >
-                {STATUS_LABEL[item.status]}
-              </StatusBadge>
-            </DetailRow>
-            <DetailRow label="Tạo lúc">{new Date(item.createdAt).toLocaleString('vi-VN')}</DetailRow>
-          </div>
-        )}
-      </DialogContent>
-    </Dialog>
+    <RecordFormDialog entityName={itemLabel} mode="view" expandable onClose={onClose}>
+      <FormField label="Tiêu đề">
+        <DetailFieldValue>{item.title}</DetailFieldValue>
+      </FormField>
+      <FormField label="Nội dung">
+        <DetailFieldValue>{item.content}</DetailFieldValue>
+      </FormField>
+      <FormField label="Trạng thái">
+        <DetailFieldValue>
+          <StatusBadge
+            variant={
+              item.status === 'resolved' ? 'success' : item.status === 'in_progress' ? 'info' : 'neutral'
+            }
+          >
+            {STATUS_LABEL[item.status]}
+          </StatusBadge>
+        </DetailFieldValue>
+      </FormField>
+      <FormField label="Tạo lúc">
+        <DetailFieldValue>{new Date(item.createdAt).toLocaleString('vi-VN')}</DetailFieldValue>
+      </FormField>
+    </RecordFormDialog>
   );
 }
 

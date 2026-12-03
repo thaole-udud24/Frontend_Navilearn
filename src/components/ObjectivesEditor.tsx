@@ -23,7 +23,7 @@ export function ObjectivesEditor({
           <Input
             value={o}
             onChange={(e) => onChange(objectives.map((x, idx) => (idx === i ? e.target.value : x)))}
-            placeholder={`Mục tiêu ${i + 1}`}
+            placeholder={`Nhập mục tiêu ${i + 1}`}
           />
           <button type="button" onClick={() => onChange(objectives.filter((_, idx) => idx !== i))}>
             <Trash2 className="h-3.5 w-3.5 text-muted-foreground hover:text-danger" />

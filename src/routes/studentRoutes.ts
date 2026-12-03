@@ -1,74 +1,54 @@
 import { createElement } from 'react';
 import { Navigate } from 'react-router-dom';
+import { lazyRoute } from '@/routes/lazyRoute';
 import StudentDashboard from '@/pages/student/Dashboard';
-import CoursesPage from '@/pages/student/Courses';
-import KnowledgeMapPage from '@/pages/student/KnowledgeMap';
-import ExamLibraryPage from '@/pages/student/ExamLibrary';
-import AssessmentPage from '@/pages/student/Assessment';
-import MasteryPage from '@/pages/student/Mastery';
-import AiAssistPage from '@/pages/student/AiAssist';
-import PracticePage from '@/pages/student/Practice';
-import WrongItemsPage from '@/pages/student/WrongItems';
-import FlashcardReviewPage from '@/pages/student/FlashcardReview';
-import PlannerPage from '@/pages/student/Planner';
-import LearningRoadmapPage from '@/pages/student/LearningRoadmap';
-import LessonPlayerPage from '@/pages/student/LessonPlayer';
-import TodayPage from '@/pages/student/Today';
-import ResourcesPage from '@/pages/student/Resources';
-import MyDocumentsPage from '@/pages/student/MyDocuments';
-import CourseResourcesPage from '@/pages/student/CourseResources';
-import StudentAccountItemsPage from '@/pages/accounts/account/Student';
-import StudentRiskItemsPage from '@/pages/planning/risk/Student';
-import StudentProfilePage from '@/pages/accounts/account/Student/Profile';
-import StudentChangePasswordPage from '@/pages/accounts/account/Student/ChangePassword';
-import StudentSupportItemsPage from '@/pages/ops/support/Student';
-import AdminReportItemsStudentPage from '@/pages/ops/admin-report/Student';
-import ReviewItemsStudentPage from '@/pages/content/review/Student';
-import NotificationsPage from '@/pages/student/Notifications';
-import PracticeHubPage from '@/pages/student/PracticeHub';
-import PracticeResultPage from '@/pages/student/PracticeResult';
-import LearningReportsPage from '@/pages/student/LearningReports';
 
 // The real dashboard brings its own full AppShell (sidebar + header), so it must render as a
 // sibling of StudentLayout, not nested inside its antd Sider — see routes/index.tsx.
+//
+// Every other student page is route-level code-split (lazyRoute → React.lazy + Suspense): each
+// page's JS now only downloads when that route is actually visited, instead of every student page
+// shipping in the one entry chunk on every login. The dashboard itself stays eager since it's the
+// first thing a student sees — no benefit to adding a fetch waterfall there.
 export const studentIndexRoute = { index: true, element: createElement(StudentDashboard) };
 
 // Sidebar links whose real feature isn't built yet. These also render as AppShell siblings (not
 // under the legacy StudentLayout) so clicking them stays on the new design instead of jumping to
 // the old antd shell. Swap each entry for its real page, under the same path, once it ships.
 export const studentComingSoonRoutes = [
-  { path: 'learning-reports', element: createElement(LearningReportsPage) },
-  { path: 'courses', element: createElement(CoursesPage) },
-  { path: 'knowledge-map', element: createElement(KnowledgeMapPage) },
+  { path: 'learning-reports', element: lazyRoute(() => import('@/pages/student/LearningReports')) },
+  { path: 'courses', element: lazyRoute(() => import('@/pages/student/Courses')) },
+  { path: 'knowledge-map', element: lazyRoute(() => import('@/pages/student/KnowledgeMap')) },
   // "Cấu trúc kiến thức" merged into "Bản đồ tri thức" (?mode=tree) — redirect old bookmarks.
   { path: 'knowledge-structure', element: createElement(Navigate, { to: '/student/knowledge-map?mode=tree', replace: true }) },
-  { path: 'practice-hub', element: createElement(PracticeHubPage) },
-  { path: 'practice', element: createElement(PracticePage) },
-  { path: 'practice-result/:attemptId', element: createElement(PracticeResultPage) },
-  { path: 'wrong-items', element: createElement(WrongItemsPage) },
-  { path: 'flashcard-review', element: createElement(FlashcardReviewPage) },
-  { path: 'assessment', element: createElement(AssessmentPage) },
-  { path: 'mastery', element: createElement(MasteryPage) },
-  { path: 'planner', element: createElement(PlannerPage) },
-  { path: 'learning-roadmap', element: createElement(LearningRoadmapPage) },
-  { path: 'lessons/:planId/:sessionId', element: createElement(LessonPlayerPage) },
+  { path: 'practice-hub', element: lazyRoute(() => import('@/pages/student/PracticeHub')) },
+  { path: 'practice', element: lazyRoute(() => import('@/pages/student/Practice')) },
+  { path: 'practice-result/:attemptId', element: lazyRoute(() => import('@/pages/student/PracticeResult')) },
+  { path: 'wrong-items', element: lazyRoute(() => import('@/pages/student/WrongItems')) },
+  { path: 'flashcard-review', element: lazyRoute(() => import('@/pages/student/FlashcardReview')) },
+  { path: 'assessment', element: lazyRoute(() => import('@/pages/student/Assessment')) },
+  { path: 'mastery', element: lazyRoute(() => import('@/pages/student/Mastery')) },
+  { path: 'planner', element: lazyRoute(() => import('@/pages/student/Planner')) },
+  { path: 'learning-roadmap', element: lazyRoute(() => import('@/pages/student/LearningRoadmap')) },
+  { path: 'lessons/:planId/:sessionId', element: lazyRoute(() => import('@/pages/student/LessonPlayer')) },
   { path: 'goal-roadmap', element: createElement(Navigate, { to: '/student/learning-roadmap', replace: true }) },
-  { path: 'today', element: createElement(TodayPage) },
-  { path: 'resources', element: createElement(ResourcesPage) },
-  { path: 'my-documents', element: createElement(MyDocumentsPage) },
-  { path: 'exam-library', element: createElement(ExamLibraryPage) },
-  { path: 'course-resources', element: createElement(CourseResourcesPage) },
-  { path: 'ai-assist', element: createElement(AiAssistPage) },
-  { path: 'notifications', element: createElement(NotificationsPage) },
-  { path: 'settings', element: createElement(StudentAccountItemsPage) },
-  { path: 'risk-items', element: createElement(StudentRiskItemsPage) },
-  { path: 'support-items', element: createElement(StudentSupportItemsPage) },
-  { path: 'report-issue', element: createElement(AdminReportItemsStudentPage) },
-  { path: 'reviews', element: createElement(ReviewItemsStudentPage) },
+  { path: 'today', element: lazyRoute(() => import('@/pages/student/Today')) },
+  { path: 'resources', element: lazyRoute(() => import('@/pages/student/Resources')) },
+  { path: 'my-documents', element: lazyRoute(() => import('@/pages/student/MyDocuments')) },
+  // "Thư viện đề thi" merged into "Bài kiểm tra và thi thử" (tab "Thư viện đề") — redirect old bookmarks.
+  { path: 'exam-library', element: createElement(Navigate, { to: '/student/assessment?tab=library', replace: true }) },
+  { path: 'course-resources', element: lazyRoute(() => import('@/pages/student/CourseResources')) },
+  { path: 'ai-assist', element: lazyRoute(() => import('@/pages/student/AiAssist')) },
+  { path: 'notifications', element: lazyRoute(() => import('@/pages/student/Notifications')) },
+  { path: 'settings', element: lazyRoute(() => import('@/pages/accounts/account/Student')) },
+  { path: 'risk-items', element: lazyRoute(() => import('@/pages/planning/risk/Student')) },
+  { path: 'support-items', element: lazyRoute(() => import('@/pages/ops/support/Student')) },
+  { path: 'report-issue', element: lazyRoute(() => import('@/pages/ops/admin-report/Student')) },
+  { path: 'reviews', element: lazyRoute(() => import('@/pages/content/review/Student')) },
 ];
 
 // Pages that only provide their content: StudentAppShellLayout supplies the sidebar, header and sign-out.
 export const studentShellRoutes = [
-  { path: 'profile', element: createElement(StudentProfilePage) },
-  { path: 'change-password', element: createElement(StudentChangePasswordPage) },
+  { path: 'profile', element: lazyRoute(() => import('@/pages/accounts/account/Student/Profile')) },
+  { path: 'change-password', element: lazyRoute(() => import('@/pages/accounts/account/Student/ChangePassword')) },
 ];

@@ -1,56 +1,62 @@
 import { useState } from 'react';
-import { Loader2, Pencil, Trash2 } from 'lucide-react';
-
+import { Eye, Pencil, Plus, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { DetailRow, FormField } from '@/components/DialogForm';
+import { RecordFormDialog } from '@/components/RecordFormDialog';
 import type { ConceptNote, KnowledgeNode } from '@/services/knowledge/types';
 import { useConceptNotes, useStructureActions } from '../hooks/useKnowledgeStructure';
 
-const TEXTAREA = 'min-h-20 w-full rounded-control border border-input bg-card p-3 text-sm';
+type NoteDialogTarget = { mode: 'create' } | { mode: 'view' | 'edit'; note: ConceptNote };
 
-/** FE-STU-28/29/30: the student's own notes on one knowledge node (add, edit, delete). */
+function NoteFormDialog({ target, submitting, onClose, onSave }: {
+  target: NoteDialogTarget;
+  submitting: boolean;
+  onClose: () => void;
+  onSave: (content: string) => void;
+}) {
+  const note = target.mode === 'create' ? null : target.note;
+  const [content, setContent] = useState(note?.content ?? '');
+
+  return (
+    <RecordFormDialog entityName="ghi chú" mode={target.mode} onClose={onClose}
+      submitting={submitting} disabled={!content.trim()} onSubmit={() => onSave(content.trim())}>
+      {target.mode === 'view' ? (
+        <DetailRow label="Nội dung ghi chú"><span className="whitespace-pre-wrap [overflow-wrap:anywhere]">{content}</span></DetailRow>
+      ) : (
+        <FormField label="Nội dung ghi chú" required>
+          <textarea className="min-h-20 w-full rounded-control border border-input bg-card p-3 text-sm"
+            value={content} onChange={(event) => setContent(event.target.value)} maxLength={5000}
+            placeholder="Viết ghi chú cho kiến thức này…" />
+        </FormField>
+      )}
+      <DetailRow label="Cập nhật lúc">{note ? new Date(note.updatedAt).toLocaleString('vi-VN') : 'Tự ghi nhận khi tạo'}</DetailRow>
+    </RecordFormDialog>
+  );
+}
+
+/** FE-STU-28/29/30: the student's own notes on one knowledge node. */
 export function NotesSection({ node }: { node: KnowledgeNode }) {
   const notes = useConceptNotes(node.id);
   const actions = useStructureActions(node.subject);
-  const [draft, setDraft] = useState('');
-  const [editing, setEditing] = useState<ConceptNote | null>(null);
-  const [editText, setEditText] = useState('');
+  const [form, setForm] = useState<NoteDialogTarget | null>(null);
   const [deleting, setDeleting] = useState<ConceptNote | null>(null);
-  const archived = node.status === 'archived';
 
-  const add = () =>
-    actions.addNote.mutate({ nodeId: node.id, content: draft.trim() }, { onSuccess: () => setDraft('') });
-  const save = () =>
-    editing &&
-    actions.editNote.mutate({ id: editing.id, content: editText.trim() }, { onSuccess: () => setEditing(null) });
+  function save(content: string) {
+    if (!form || form.mode === 'view') return;
+    const after = { onSuccess: () => setForm(null) };
+    if (form.mode === 'create') actions.addNote.mutate({ nodeId: node.id, content }, after);
+    else actions.editNote.mutate({ id: form.note.id, content }, after);
+  }
 
   return (
-    <section aria-labelledby="notes-heading" className="flex flex-col gap-3">
-      <h3 id="notes-heading" className="text-sm font-semibold">
-        Ghi chú của tôi {notes.data ? `(${notes.data.length})` : ''}
-      </h3>
-
-      {!archived && (
-        <div className="flex flex-col gap-2">
-          <label className="sr-only" htmlFor="new-note">
-            Ghi chú mới
-          </label>
-          <textarea
-            id="new-note"
-            className={TEXTAREA}
-            maxLength={5000}
-            placeholder="Viết ghi chú cho khái niệm này…"
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-          />
-          <div>
-            <Button size="sm" disabled={!draft.trim() || actions.addNote.isPending} onClick={add}>
-              {actions.addNote.isPending && <Loader2 className="animate-spin" />}
-              Thêm ghi chú
-            </Button>
-          </div>
-        </div>
-      )}
+    <section aria-labelledby="notes-heading" className="flex min-w-0 flex-col gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 id="notes-heading" className="text-sm font-semibold">Ghi chú của tôi {notes.data ? `(${notes.data.length})` : ''}</h3>
+        {node.status !== 'archived' && (
+          <Button size="sm" onClick={() => setForm({ mode: 'create' })}><Plus /> Thêm ghi chú</Button>
+        )}
+      </div>
 
       {notes.isLoading && <p className="text-sm text-muted-foreground">Đang tải ghi chú…</p>}
       {notes.isError && <p className="text-sm text-danger">Không tải được ghi chú.</p>}
@@ -60,60 +66,25 @@ export function NotesSection({ node }: { node: KnowledgeNode }) {
 
       <ul className="flex flex-col gap-2">
         {notes.data?.map((note) => (
-          <li key={note.id} className="rounded-control border border-border p-3 text-sm">
-            {editing?.id === note.id ? (
-              <div className="flex flex-col gap-2">
-                <textarea
-                  className={TEXTAREA}
-                  maxLength={5000}
-                  value={editText}
-                  aria-label="Sửa ghi chú"
-                  onChange={(e) => setEditText(e.target.value)}
-                />
-                <div className="flex gap-2">
-                  <Button size="sm" disabled={!editText.trim() || actions.editNote.isPending} onClick={save}>
-                    Lưu
-                  </Button>
-                  <Button size="sm" variant="outline" onClick={() => setEditing(null)}>
-                    Hủy
-                  </Button>
-                </div>
-              </div>
-            ) : (
-              <>
-                <p className="whitespace-pre-wrap break-words">{note.content}</p>
-                <div className="mt-2 flex items-center justify-between gap-2 text-xs text-muted-foreground">
-                  <span>{new Date(note.updatedAt).toLocaleString('vi-VN')}</span>
-                  <span className="flex gap-1">
-                    <button
-                      type="button"
-                      title="Sửa ghi chú"
-                      aria-label="Sửa ghi chú"
-                      className="flex h-7 w-7 items-center justify-center rounded hover:bg-muted"
-                      onClick={() => {
-                        setEditing(note);
-                        setEditText(note.content);
-                      }}
-                    >
-                      <Pencil className="h-4 w-4" />
-                    </button>
-                    <button
-                      type="button"
-                      title="Xóa ghi chú"
-                      aria-label="Xóa ghi chú"
-                      className="flex h-7 w-7 items-center justify-center rounded text-danger hover:bg-danger/10"
-                      onClick={() => setDeleting(note)}
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  </span>
-                </div>
-              </>
-            )}
+          <li key={note.id} className="min-w-0 rounded-control border border-border p-3 text-sm">
+            <p className="whitespace-pre-wrap break-words">{note.content}</p>
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+              <span>{new Date(note.updatedAt).toLocaleString('vi-VN')}</span>
+              <span className="flex gap-1">
+                <Button type="button" variant="ghost" size="icon" aria-label="Xem chi tiết ghi chú"
+                  onClick={() => setForm({ mode: 'view', note })}><Eye /></Button>
+                <Button type="button" variant="ghost" size="icon" aria-label="Sửa ghi chú"
+                  onClick={() => setForm({ mode: 'edit', note })}><Pencil /></Button>
+                <Button type="button" variant="ghost" size="icon" aria-label="Xóa ghi chú"
+                  className="text-danger hover:bg-danger/10" onClick={() => setDeleting(note)}><Trash2 /></Button>
+              </span>
+            </div>
           </li>
         ))}
       </ul>
 
+      {form && <NoteFormDialog target={form} submitting={actions.addNote.isPending || actions.editNote.isPending}
+        onClose={() => setForm(null)} onSave={save} />}
       <ConfirmDialog
         open={!!deleting}
         onOpenChange={(open) => !open && setDeleting(null)}
