@@ -1,5 +1,6 @@
 import { createBrowserRouter } from 'react-router-dom';
 import NotFound from '@/pages/exception/404';
+import RouteError from '@/pages/exception/RouteError';
 import { StudentLayout } from '@/layouts/StudentLayout';
 import { StudentAppShellLayout } from '@/layouts/StudentAppShellLayout';
 import { AdminAppShellLayout } from '@/layouts/AdminAppShellLayout';
@@ -18,6 +19,11 @@ import {
 } from '@/routes/studentRoutes';
 import { adminIndexRoute, adminLegacyRoutes, adminNewRoutes, adminShellRoutes } from '@/routes/adminRoutes';
 
+// A page that throws while rendering gets this instead of the router's default error page, and
+// inside a shell layout it replaces only the page — the sidebar and header stay.
+const withErrorElement = <T extends object>(routes: T[]) =>
+  routes.map((route) => ({ ...route, errorElement: <RouteError /> }));
+
 // Every link in the app resolves through PATHS, never a raw string.
 export const router = createBrowserRouter([
   { path: '/', element: <LandingPage /> },
@@ -32,8 +38,8 @@ export const router = createBrowserRouter([
         path: PATHS.student.root,
         children: [
           studentIndexRoute,
-          ...studentComingSoonRoutes,
-          { element: <StudentAppShellLayout />, children: studentShellRoutes },
+          ...withErrorElement(studentComingSoonRoutes),
+          { element: <StudentAppShellLayout />, children: withErrorElement(studentShellRoutes) },
           { element: <StudentLayout />, children: studentLegacyRoutes },
         ],
       },
@@ -46,8 +52,8 @@ export const router = createBrowserRouter([
         path: PATHS.admin.root,
         children: [
           adminIndexRoute,
-          ...adminNewRoutes,
-          { element: <AdminAppShellLayout />, children: [...adminShellRoutes, ...adminLegacyRoutes] },
+          ...withErrorElement(adminNewRoutes),
+          { element: <AdminAppShellLayout />, children: withErrorElement([...adminShellRoutes, ...adminLegacyRoutes]) },
         ],
       },
     ],

@@ -66,8 +66,8 @@ export function ProfileSection({ variant }: ProfileSectionProps) {
 
   useEffect(() => {
     if (!profileId || !savedAvailability) return;
-    setFullName(savedName);
-    setLearningGoal(savedGoal);
+    setFullName(savedName ?? '');
+    setLearningGoal(savedGoal ?? '');
     setLocale(savedLocale);
     setTimezone(savedTimezone);
     setAvailability(savedAvailability);
@@ -163,7 +163,7 @@ export function ProfileSection({ variant }: ProfileSectionProps) {
           {avatar ? (
             <img src={avatar} alt="" className="h-full w-full object-cover" />
           ) : (
-            profile.fullName.trim().charAt(0).toUpperCase()
+            (profile.fullName ?? '').trim().charAt(0).toUpperCase() || '?'
           )}
           <span className="absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
             {avatarMutation.isPending ? <Loader2 className="h-5 w-5 animate-spin" /> : <Camera className="h-5 w-5" />}
