@@ -1,4 +1,3 @@
-import { ConfigProvider } from 'antd';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider } from 'react-router-dom';
 import { queryClient } from '@/services/queryClient';
@@ -20,12 +19,10 @@ function AppProviders() {
 
   return (
     <ErrorBoundary>
-      <ConfigProvider>
-        <QueryClientProvider client={queryClient}>
-          <RouterProvider router={router} />
-          <Toaster position="top-right" />
-        </QueryClientProvider>
-      </ConfigProvider>
+      <QueryClientProvider client={queryClient}>
+        <RouterProvider router={router} />
+        <Toaster position="top-right" />
+      </QueryClientProvider>
     </ErrorBoundary>
   );
 }

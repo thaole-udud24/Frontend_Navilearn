@@ -29,10 +29,10 @@ DialogOverlay.displayName = DialogPrimitive.Overlay.displayName;
 export type DialogSize = 'sm' | 'md' | 'lg' | 'xl' | 'full';
 
 const DIALOG_SIZE_CLASS: Record<Exclude<DialogSize, 'full'>, string> = {
-  sm: 'max-w-sm',
-  md: 'max-w-lg',
-  lg: 'max-w-2xl',
-  xl: 'max-w-4xl',
+  sm: 'max-w-md',
+  md: 'max-w-2xl',
+  lg: 'max-w-3xl',
+  xl: 'max-w-5xl',
 };
 
 const FULLSCREEN_CLASS =
@@ -41,19 +41,19 @@ const FULLSCREEN_CLASS =
 /** What the "mở rộng" toggle always expands *to* — true edge-to-edge fullscreen, using `!`
  * overrides so caller classes like `max-h-[85vh]` never cap the fullscreen height or width. */
 const TRUE_FULLSCREEN_CLASS =
-  '!fixed !inset-0 !left-0 !top-0 !translate-x-0 !translate-y-0 !h-screen !w-screen !max-h-none !max-w-none overflow-y-auto !rounded-none !border-0';
+  '!fixed !inset-0 !left-0 !top-0 !translate-x-0 !translate-y-0 !flex !flex-col !h-[100dvh] !w-screen !max-h-none !max-w-none overflow-y-auto !rounded-none !border-0';
 
 interface DialogContentProps extends React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> {
   size?: DialogSize;
   /** Adds a "mở rộng" (expand-to-fullscreen) / "thu nhỏ" toggle next to the close (X) button.
-   * Defaults to `true` — every dialog gets it unless a screen opts out (e.g. a 2-line confirm
-   * prompt, via `expandable={false}`), per the design system's modal spec. */
+   * Defaults to `false` — opt-in only for complex, multi-section, or long-content dialogs. */
   expandable?: boolean;
 }
 
 const DialogContent = React.forwardRef<React.ElementRef<typeof DialogPrimitive.Content>, DialogContentProps>(
-  ({ className, children, size = 'md', expandable = true, ...props }, ref) => {
+  ({ className, children, size = 'md', expandable = false, ...props }, ref) => {
     const [expanded, setExpanded] = React.useState(false);
+    const canExpand = expandable && size !== 'full';
     const ExpandIcon = expanded ? Minimize2 : Maximize2;
 
     return (
@@ -62,11 +62,11 @@ const DialogContent = React.forwardRef<React.ElementRef<typeof DialogPrimitive.C
         <DialogPrimitive.Content
           ref={ref}
           className={cn(
-            'fixed z-50 grid gap-4 border border-border bg-card p-6 shadow-card duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 rounded-card',
+            'fixed z-50 flex flex-col gap-4 border border-border bg-card p-6 shadow-card duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 rounded-card',
             size === 'full'
               ? FULLSCREEN_CLASS
               : cn(
-                  'left-[50%] top-[50%] w-[calc(100%-2rem)] max-h-[90vh] translate-x-[-50%] translate-y-[-50%]',
+                  'left-[50%] top-[50%] w-[calc(100%-2rem)] max-h-[90dvh] overflow-y-auto translate-x-[-50%] translate-y-[-50%]',
                   DIALOG_SIZE_CLASS[size],
                 ),
             className,
@@ -77,7 +77,7 @@ const DialogContent = React.forwardRef<React.ElementRef<typeof DialogPrimitive.C
           {children}
           {/* ── Window controls: expand toggle + close — separated with a gap so they never overlap ── */}
           <div className="absolute right-3 top-3 flex items-center gap-0.5">
-            {expandable && (
+            {canExpand && (
               <button
                 type="button"
                 onClick={() => setExpanded((e) => !e)}
@@ -114,7 +114,7 @@ const DialogBody = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement
 DialogBody.displayName = 'DialogBody';
 
 const DialogHeader = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
-  <div className={cn('flex shrink-0 flex-col space-y-1.5 text-center sm:text-left', className)} {...props} />
+  <div className={cn('flex shrink-0 flex-col space-y-1.5 pr-10 text-center sm:text-left', className)} {...props} />
 );
 DialogHeader.displayName = 'DialogHeader';
 

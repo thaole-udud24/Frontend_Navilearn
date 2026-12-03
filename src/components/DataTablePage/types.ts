@@ -1,13 +1,15 @@
 import type { ColumnDef } from '@tanstack/react-table';
 import type { ReactNode } from 'react';
 
+export type FilterOption = string | { value: string; label: string };
+
 // Lets caller columns declare the header search/filter chrome from spec 2.2
 // via `meta` without an `as` cast at every call site.
 declare module '@tanstack/react-table' {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   interface ColumnMeta<TData, TValue> {
     enableColumnSearch?: boolean;
-    filterOptions?: string[];
+    filterOptions?: FilterOption[];
   }
 }
 
