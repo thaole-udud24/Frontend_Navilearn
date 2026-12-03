@@ -1,4 +1,4 @@
-import { Eye, Loader2, Pencil, Plus } from 'lucide-react';
+import { CircleAlert, Eye, Loader2, Pencil, Plus } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { FormDialogTitle } from '@/components/DialogForm';
 import { Button } from '@/components/ui/button';
@@ -13,31 +13,38 @@ import {
 } from '@/components/ui/dialog';
 
 export type RecordDialogMode = 'view' | 'create' | 'edit';
+type DialogMode = RecordDialogMode | 'action';
 
 const modeLabels = {
   view: { title: 'Xem chi tiết', action: 'Đóng', icon: Eye },
   create: { title: 'Thêm mới', action: 'Thêm mới', icon: Plus },
   edit: { title: 'Chỉnh sửa', action: 'Lưu lại', icon: Pencil },
+  action: { title: '', action: 'Xác nhận', icon: CircleAlert },
 } as const;
 
 interface RecordFormDialogProps {
   entityName: string;
-  mode: RecordDialogMode;
+  mode: DialogMode;
   onClose: () => void;
   onSubmit?: () => void;
   submitting?: boolean;
   disabled?: boolean;
   size?: DialogSize;
   description?: string;
-  children: ReactNode;
+  actionLabel?: string;
+  cancelLabel?: string;
+  actionVariant?: 'default' | 'destructive';
+  children?: ReactNode;
 }
 
 export function RecordFormDialog({
-  entityName, mode, onClose, onSubmit, submitting = false, disabled = false, size = 'md', description, children,
+  entityName, mode, onClose, onSubmit, submitting = false, disabled = false, size = 'md', description,
+  actionLabel, cancelLabel = 'Hủy', actionVariant = 'default', children,
 }: RecordFormDialogProps) {
   const labels = modeLabels[mode];
   const view = mode === 'view';
   const canSubmit = !view && !disabled && !submitting && Boolean(onSubmit);
+  const title = mode === 'action' ? entityName : `${labels.title} ${entityName}`;
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open && !submitting) onClose(); }}>
@@ -51,10 +58,10 @@ export function RecordFormDialog({
       >
         <DialogHeader className="pr-0 text-left">
           <FormDialogTitle icon={labels.icon}>
-            <span className="min-w-0 break-words leading-snug">{labels.title} {entityName}</span>
+            <span className="min-w-0 break-words leading-snug">{title}</span>
           </FormDialogTitle>
           <DialogDescription className={description ? undefined : 'sr-only'}>
-            {description ?? `${labels.title} ${entityName}`}
+            {description ?? title}
           </DialogDescription>
         </DialogHeader>
         <form
@@ -65,16 +72,16 @@ export function RecordFormDialog({
             if (canSubmit) onSubmit?.();
           }}
         >
-          <DialogBody className="space-y-4 overflow-x-hidden pb-1">{children}</DialogBody>
+          {children != null && <DialogBody className="space-y-4 overflow-x-hidden pb-1">{children}</DialogBody>}
           <DialogFooter className="gap-2 sm:space-x-0">
             {view ? (
               <Button type="button" onClick={onClose}>{labels.action}</Button>
             ) : (
               <>
-                <Button type="button" variant="outline" disabled={submitting} onClick={onClose}>Hủy</Button>
-                <Button type="submit" disabled={!canSubmit}>
+                <Button type="button" variant="outline" disabled={submitting} onClick={onClose}>{cancelLabel}</Button>
+                <Button type="submit" variant={actionVariant} disabled={!canSubmit}>
                   {submitting && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
-                  {labels.action}
+                  {actionLabel ?? labels.action}
                 </Button>
               </>
             )}
