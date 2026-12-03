@@ -1,7 +1,9 @@
+import type { AxiosRequestConfig } from 'axios';
 import { request } from '@/utils/request';
 import { ENDPOINTS } from '@/services/endpoints';
 import type { ApiSuccess } from '@/types/api.d';
 import type {
+  GoogleAuthPayload,
   LoginPayload,
   LoginResponse,
   OtpPurpose,
@@ -13,8 +15,18 @@ import type {
   VerifyResetOtpPayload,
 } from './account.auth.types';
 
-export async function login(payload: LoginPayload): Promise<LoginResponse> {
-  const { data } = await request.post<ApiSuccess<LoginResponse>>(ENDPOINTS.auth.login, payload);
+export async function login(payload: LoginPayload, signal?: AbortSignal): Promise<LoginResponse> {
+  const { data } = await request.post<ApiSuccess<LoginResponse>>(ENDPOINTS.auth.login, payload, { signal });
+  return data.data;
+}
+
+export async function loginWithGoogle(payload: GoogleAuthPayload, signal: AbortSignal): Promise<LoginResponse> {
+  const { data } = await request.post<ApiSuccess<LoginResponse>>(ENDPOINTS.auth.google, payload, { signal });
+  return data.data;
+}
+
+export async function linkGoogleAccount(payload: GoogleAuthPayload, signal: AbortSignal): Promise<User> {
+  const { data } = await request.post<ApiSuccess<User>>(ENDPOINTS.auth.linkGoogle, payload, { signal });
   return data.data;
 }
 
@@ -52,7 +64,8 @@ export async function resetPassword(payload: ResetPasswordPayload): Promise<void
   await request.post(ENDPOINTS.auth.resetPassword, payload);
 }
 
-export async function me(): Promise<User> {
-  const { data } = await request.get<ApiSuccess<User>>(ENDPOINTS.auth.me);
+export async function me(authSessionId?: string): Promise<User> {
+  const config: AxiosRequestConfig & { authSessionId?: string } = { authSessionId };
+  const { data } = await request.get<ApiSuccess<User>>(ENDPOINTS.auth.me, config);
   return data.data;
 }

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import type { ApiSuccess } from '@/types/api.d';
 import { downloadFile } from '@/utils/download';
 import { request } from '@/utils/request';
@@ -43,22 +43,24 @@ export function DocumentPreviewDialog({ title, filename, mimeType, endpoint, des
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent size="xl" className="tw-scope">
+      <DialogContent size="xl" className="tw-scope flex max-h-[90dvh] flex-col">
         <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
+          <DialogTitle className="break-words pr-14">{title}</DialogTitle>
         </DialogHeader>
-        <p className="text-sm text-muted-foreground">{filename}</p>
-        {description && <p className="text-sm">{description}</p>}
-        {failed && <p role="alert">Không mở được bản xem trước. Bạn có thể thử tải tệp xuống.</p>}
-        {!failed && !preview && <p role="status">Đang tải nội dung…</p>}
-        {preview && 'pdfUrl' in preview && (
-          <iframe title={`Nội dung ${title}`} src={preview.pdfUrl} className="h-[60vh] w-full rounded-control border" />
-        )}
-        {preview && 'text' in preview && (
-          <div className="max-h-[60vh] overflow-auto whitespace-pre-wrap rounded-control border p-4 text-sm">
-            {preview.text || 'Tệp này chưa có văn bản có thể hiển thị.'}
-          </div>
-        )}
+        <DialogBody className="space-y-3 break-words">
+          <p className="text-sm text-muted-foreground">{filename}</p>
+          {description && <p className="text-sm">{description}</p>}
+          {failed && <p role="alert">Không mở được bản xem trước. Bạn có thể thử tải tệp xuống.</p>}
+          {!failed && !preview && <p role="status">Đang tải nội dung…</p>}
+          {preview && 'pdfUrl' in preview && (
+            <iframe title={`Nội dung ${title}`} src={preview.pdfUrl} className="h-[60dvh] w-full rounded-control border" />
+          )}
+          {preview && 'text' in preview && (
+            <div className="whitespace-pre-wrap rounded-control border p-4 text-sm">
+              {preview.text || 'Tệp này chưa có văn bản có thể hiển thị.'}
+            </div>
+          )}
+        </DialogBody>
         <DialogFooter>
           <Button type="button" variant="outline" onClick={onClose}>Đóng</Button>
           <Button type="button" onClick={() => void downloadFile(`${endpoint}/file`, filename)

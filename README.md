@@ -10,6 +10,10 @@ npm install
 npm run dev              # http://localhost:5173
 ```
 
+Để bật nút Google, đặt `VITE_GOOGLE_CLIENT_ID` trong `.env` bằng Client ID đang
+dùng ở backend, rồi khởi động lại Vite. Thêm địa chỉ frontend vào danh sách
+**Authorized JavaScript origins** của OAuth client. [Hướng dẫn của Google](https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid)
+
 ## Script
 
 | Script | Việc |

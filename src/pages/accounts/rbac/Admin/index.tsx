@@ -266,7 +266,13 @@ export default function AdminRbacItemsPage() {
                     <p className="text-sm text-muted-foreground">{effectiveQuery.data.user.email}</p>
                   </div>
                   <div className="flex gap-2">
-                    <AccessBadge value={effectiveQuery.data.user.isActive ? 'view' : 'none'} />
+                    {!effectiveQuery.data.user.isActive ? (
+                      <StatusBadge variant="danger">Đã khóa</StatusBadge>
+                    ) : effectiveQuery.data.user.emailVerified ? (
+                      <StatusBadge variant="success">Hoạt động</StatusBadge>
+                    ) : (
+                      <StatusBadge variant="warning">Chưa xác minh</StatusBadge>
+                    )}
                     <span className="rounded-full bg-primary-soft px-2.5 py-1 text-xs font-semibold text-primary">
                       {effectiveQuery.data.user.role}
                     </span>
@@ -291,7 +297,9 @@ export default function AdminRbacItemsPage() {
                   <div className="p-4">
                     <EmptyState
                       bordered
-                      title="Tài khoản đang bị khóa nên không có quyền hiệu lực."
+                      title={effectiveQuery.data.user.isActive
+                        ? 'Tài khoản chưa xác minh email nên chưa có quyền hiệu lực.'
+                        : 'Tài khoản đang bị khóa nên không có quyền hiệu lực.'}
                     />
                   </div>
                 )}

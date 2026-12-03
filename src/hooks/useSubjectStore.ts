@@ -110,10 +110,10 @@ export function useSelectedSubject() {
   const loadSubjects = useSubjectStore((s) => s.loadSubjects);
 
   useEffect(() => {
-    if (!loaded && !loading) {
+    if (!loaded && !loading && !error) {
       void loadSubjects();
     }
-  }, [loaded, loading, loadSubjects]);
+  }, [error, loaded, loading, loadSubjects]);
 
   const catalogSubjects = useMemo(
     () => subjects.filter((s) => Boolean(getSubjectId(s))),

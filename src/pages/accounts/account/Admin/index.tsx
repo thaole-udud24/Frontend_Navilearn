@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
@@ -23,12 +23,13 @@ import { AppShell } from '@/layouts/AppShell';
 import { adminMenu } from '@/config/menu.admin';
 import { useAuthStore } from '@/hooks/useAuth';
 import { PATHS } from '@/routes/paths';
+import { toApiError } from '@/services/apiError';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { FormDialogFooter, FormDialogTitle, FormField } from '@/components/DialogForm';
 import { DataTablePage } from '@/components/DataTablePage';
-import type { RowAction } from '@/components/DataTablePage/types';
+import type { FetchParams, RowAction } from '@/components/DataTablePage/types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { StatCard } from '@/components/StatCard';
 import { StatusBadge } from '@/components/StatusBadge';
@@ -56,6 +57,44 @@ function UserStatus({ user }: { user: AdminUser }) {
   return <StatusBadge variant="success">Hoạt động</StatusBadge>;
 }
 
+function LogTableState({ loading, failed, empty, emptyText, onRetry }: {
+  loading: boolean;
+  failed: boolean;
+  empty: boolean;
+  emptyText: string;
+  onRetry: () => void;
+}) {
+  if (loading) return <p role="status" className="p-6 text-center text-muted-foreground">Đang tải nhật ký…</p>;
+  if (failed) return (
+    <div className="flex flex-wrap items-center justify-center gap-3 p-6">
+      <p role="alert" className="text-sm text-danger">Không tải được nhật ký.</p>
+      <Button type="button" variant="outline" size="sm" onClick={onRetry}>Thử lại</Button>
+    </div>
+  );
+  return empty ? <p className="p-6 text-center text-muted-foreground">{emptyText}</p> : null;
+}
+
+function LogPagination({ page, totalPages, busy, label, onPageChange }: {
+  page: number;
+  totalPages: number;
+  busy: boolean;
+  label: string;
+  onPageChange: (page: number) => void;
+}) {
+  if (page <= 1 && totalPages <= 1) return null;
+  return (
+    <nav aria-label={label} className="flex shrink-0 flex-wrap items-center justify-center gap-3 text-sm">
+      <Button variant="outline" size="sm" disabled={busy || page <= 1} onClick={() => onPageChange(page - 1)}>
+        Trang trước
+      </Button>
+      <span aria-live="polite">Trang {page}{totalPages >= page ? ` / ${totalPages}` : ''}</span>
+      <Button variant="outline" size="sm" disabled={busy || page >= totalPages} onClick={() => onPageChange(page + 1)}>
+        Trang sau
+      </Button>
+    </nav>
+  );
+}
+
 export default function AdminAccountPage() {
   const navigate = useNavigate();
   const currentUser = useAuthStore((s) => s.user);
@@ -69,22 +108,34 @@ export default function AdminAccountPage() {
   const [editing, setEditing] = useState<AdminUser | null>(null);
   const [form, setForm] = useState<UserForm>(EMPTY_FORM);
   const [logUser, setLogUser] = useState<AdminUser | null>(null);
+  const [loginPage, setLoginPage] = useState(1);
   const [auditOpen, setAuditOpen] = useState(false);
   const [auditAction, setAuditAction] = useState('');
+  const [auditPage, setAuditPage] = useState(1);
   const [lockTarget, setLockTarget] = useState<AdminUser | null>(null);
   const [lockReason, setLockReason] = useState('');
   const [deleteTarget, setDeleteTarget] = useState<AdminUser | null>(null);
 
   const loginLogs = useQuery({
-    queryKey: ['admin-login-logs', logUser?.id],
-    queryFn: () => listLoginLogs(logUser!.id),
+    queryKey: ['admin-login-logs', logUser?.id, loginPage],
+    queryFn: () => listLoginLogs(logUser!.id, loginPage),
     enabled: !!logUser,
   });
   const auditLogs = useQuery({
-    queryKey: ['admin-audit-logs', auditAction],
-    queryFn: () => listAuditLogs(1, auditAction),
+    queryKey: ['admin-audit-logs', auditAction, auditPage],
+    queryFn: () => listAuditLogs(auditPage, auditAction),
     enabled: auditOpen,
   });
+  const fetchUsers = useCallback(async ({ page, pageSize, search }: FetchParams) => {
+    const res = await listUsers({
+      page,
+      limit: pageSize,
+      search: search || undefined,
+      role: role === 'all' ? undefined : role,
+      status: status === 'all' ? undefined : status,
+    });
+    return { data: res.data, total: res.meta?.total ?? res.data.length };
+  }, [role, status]);
   const refresh = () => setTableKey((k) => k + 1);
 
   const openCreate = () => {
@@ -109,8 +160,8 @@ export default function AdminAccountPage() {
       toast.success(editing ? 'Đã cập nhật tài khoản' : 'Đã tạo tài khoản');
       setFormOpen(false);
       refresh();
-    } catch {
-      toast.error('Không thể lưu tài khoản. Kiểm tra lại dữ liệu.');
+    } catch (error) {
+      toast.error(toApiError(error).message);
     }
   };
   const signOut = () => {
@@ -120,7 +171,13 @@ export default function AdminAccountPage() {
 
   const userRowActions: RowAction<AdminUser>[] = [
     { key: 'edit', label: 'Chỉnh sửa', icon: <Pencil />, onSelect: (r) => openEdit(r) },
-    { key: 'logins', label: 'Lịch sử đăng nhập', icon: <History />, onSelect: (r) => setLogUser(r) },
+    {
+      key: 'logins', label: 'Lịch sử đăng nhập', icon: <History />,
+      onSelect: (r) => {
+        setLoginPage(1);
+        setLogUser(r);
+      },
+    },
     {
       key: 'reset-link',
       label: 'Gửi link đặt lại mật khẩu',
@@ -298,7 +355,10 @@ export default function AdminAccountPage() {
               </SelectContent>
             </Select>
           </div>
-          <Button variant="outline" onClick={() => setAuditOpen(true)}>
+          <Button variant="outline" onClick={() => {
+            setAuditPage(1);
+            setAuditOpen(true);
+          }}>
             <FileClock />
             Nhật ký quản trị
           </Button>
@@ -316,28 +376,19 @@ export default function AdminAccountPage() {
               setItems(data);
               setTotal(meta.total);
             }}
-            fetcher={async ({ page, pageSize, search }) => {
-              const res = await listUsers({
-                page,
-                limit: pageSize,
-                search: search || undefined,
-                role: role === 'all' ? undefined : role,
-                status: status === 'all' ? undefined : status,
-              });
-              return { data: res.data, total: res.meta?.total ?? res.data.length };
-            }}
+            fetcher={fetchUsers}
           />
         </div>
       </div>
 
       <Dialog open={formOpen} onOpenChange={setFormOpen}>
-        <DialogContent>
+        <DialogContent className="flex max-h-[90dvh] flex-col">
           <DialogHeader>
             <FormDialogTitle icon={editing ? Pencil : Plus}>
               {editing ? 'Chỉnh sửa Tài khoản' : 'Thêm mới Tài khoản'}
             </FormDialogTitle>
           </DialogHeader>
-          <div className="grid gap-4">
+          <DialogBody className="space-y-4">
             <FormField label="Họ tên" required>
               <Input
                 value={form.fullName}
@@ -374,7 +425,7 @@ export default function AdminAccountPage() {
                 />
               </FormField>
             )}
-          </div>
+          </DialogBody>
           <FormDialogFooter
             onCancel={() => setFormOpen(false)}
             submitLabel={editing ? 'Lưu lại' : 'Thêm mới'}
@@ -406,10 +457,14 @@ export default function AdminAccountPage() {
               disabled={!lockReason.trim()}
               onClick={async () => {
                 if (!lockTarget) return;
-                await lockUser(lockTarget.id, lockReason);
-                setLockTarget(null);
-                refresh();
-                toast.success('Đã khóa tài khoản');
+                try {
+                  await lockUser(lockTarget.id, lockReason);
+                  setLockTarget(null);
+                  refresh();
+                  toast.success('Đã khóa tài khoản');
+                } catch (error) {
+                  toast.error(toApiError(error).message);
+                }
               }}
             >
               Xác nhận khóa
@@ -435,10 +490,14 @@ export default function AdminAccountPage() {
               variant="destructive"
               onClick={async () => {
                 if (!deleteTarget) return;
-                await removeUser(deleteTarget.id);
-                setDeleteTarget(null);
-                refresh();
-                toast.success('Đã xóa tài khoản');
+                try {
+                  await removeUser(deleteTarget.id);
+                  setDeleteTarget(null);
+                  refresh();
+                  toast.success('Đã xóa tài khoản');
+                } catch (error) {
+                  toast.error(toApiError(error).message);
+                }
               }}
             >
               Xóa vĩnh viễn
@@ -448,11 +507,11 @@ export default function AdminAccountPage() {
       </Dialog>
 
       <Dialog open={!!logUser} onOpenChange={(open) => !open && setLogUser(null)}>
-        <DialogContent size="lg">
+        <DialogContent size="lg" className="flex max-h-[90dvh] flex-col">
           <DialogHeader>
             <DialogTitle>Lịch sử đăng nhập — {logUser?.email}</DialogTitle>
           </DialogHeader>
-          <div className="max-h-96 overflow-auto rounded-control border border-border">
+          <div className="min-h-0 overflow-auto rounded-control border border-border">
             <table className="w-full text-sm">
               <thead className="sticky top-0 bg-muted">
                 <tr>
@@ -477,15 +536,26 @@ export default function AdminAccountPage() {
                 ))}
               </tbody>
             </table>
-            {!loginLogs.isLoading && !loginLogs.data?.data.length && (
-              <p className="p-6 text-center text-muted-foreground">Chưa có lịch sử đăng nhập.</p>
-            )}
+            <LogTableState
+              loading={loginLogs.isPending}
+              failed={loginLogs.isError}
+              empty={!loginLogs.data?.data.length}
+              emptyText="Chưa có lịch sử đăng nhập."
+              onRetry={() => void loginLogs.refetch()}
+            />
           </div>
+          <LogPagination
+            page={loginPage}
+            totalPages={loginLogs.data?.meta?.totalPages ?? 1}
+            busy={loginLogs.isFetching}
+            label="Phân trang lịch sử đăng nhập"
+            onPageChange={setLoginPage}
+          />
         </DialogContent>
       </Dialog>
 
       <Dialog open={auditOpen} onOpenChange={setAuditOpen}>
-        <DialogContent size="xl">
+        <DialogContent size="xl" className="flex max-h-[90dvh] flex-col">
           <DialogHeader>
             <DialogTitle>Nhật ký thao tác quản trị</DialogTitle>
           </DialogHeader>
@@ -494,11 +564,14 @@ export default function AdminAccountPage() {
             <Input
               className="pl-9"
               value={auditAction}
-              onChange={(e) => setAuditAction(e.target.value)}
+              onChange={(e) => {
+                setAuditAction(e.target.value);
+                setAuditPage(1);
+              }}
               placeholder="Lọc theo hành động, ví dụ user.lock"
             />
           </div>
-          <div className="max-h-96 overflow-auto rounded-control border border-border">
+          <div className="min-h-0 overflow-auto rounded-control border border-border">
             <table className="w-full text-sm">
               <thead className="sticky top-0 bg-muted">
                 <tr>
@@ -523,10 +596,21 @@ export default function AdminAccountPage() {
                 ))}
               </tbody>
             </table>
-            {!auditLogs.isLoading && !auditLogs.data?.data.length && (
-              <p className="p-6 text-center text-muted-foreground">Chưa có nhật ký phù hợp.</p>
-            )}
+            <LogTableState
+              loading={auditLogs.isPending}
+              failed={auditLogs.isError}
+              empty={!auditLogs.data?.data.length}
+              emptyText="Chưa có nhật ký phù hợp."
+              onRetry={() => void auditLogs.refetch()}
+            />
           </div>
+          <LogPagination
+            page={auditPage}
+            totalPages={auditLogs.data?.meta?.totalPages ?? 1}
+            busy={auditLogs.isFetching}
+            label="Phân trang nhật ký quản trị"
+            onPageChange={setAuditPage}
+          />
         </DialogContent>
       </Dialog>
     </AppShell>

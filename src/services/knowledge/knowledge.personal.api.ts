@@ -25,9 +25,9 @@ export async function getKnowledgeTree(subjectId: string, filters: TreeFilters =
   return data.data;
 }
 
-export async function searchKnowledgeNodes(subjectId: string, q: string): Promise<SearchResult[]> {
+export async function searchKnowledgeNodes(subjectId: string, q: string, filters: TreeFilters = {}): Promise<SearchResult[]> {
   const { data } = await request.get<ApiSuccess<SearchResult[]>>(ENDPOINTS.myKnowledge.search(subjectId), {
-    params: { q },
+    params: { q, ...filters },
   });
   return data.data;
 }

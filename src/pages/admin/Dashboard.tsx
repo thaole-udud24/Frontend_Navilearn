@@ -156,7 +156,7 @@ export default function AdminDashboard() {
         </div>
 
         <DashboardOverview days={days} onDaysChange={setDays} onRefresh={() => setRefresh((current) => current + 1)} />
-        <ActiveUsersCard key={refresh} reportDays={days} />
+        <ActiveUsersCard reportDays={days} />
 
         <div className="grid gap-4 lg:grid-cols-2">
           <Card>

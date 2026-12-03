@@ -5,20 +5,22 @@ import { motion } from 'framer-motion';
 import { AtSign, Eye, EyeOff, Lock } from 'lucide-react';
 import { toast } from 'sonner';
 
+import { GoogleSignInButton } from '@/components/GoogleSignInButton';
 import { Checkbox } from '@/components/ui/checkbox';
 import { fieldSlideUp, formStagger } from '@/lib/motion';
 import { loginSchema, type LoginFormValues } from '@/schemas/auth';
+import type { GoogleAuthPayload } from '@/services/account/account.auth.types';
 import { FloatingInput } from './FloatingInput';
-import { GoogleButton } from './GoogleButton';
 import { SubmitButton, type SubmitStatus } from './SubmitButton';
 
 interface LoginFormProps {
   onSubmit: (values: LoginFormValues) => Promise<void>;
+  onGoogleSignIn?: (payload: GoogleAuthPayload, signal: AbortSignal) => Promise<void>;
   onForgotPassword: () => void;
   onSwitchToRegister: () => void;
 }
 
-export function LoginForm({ onSubmit, onForgotPassword, onSwitchToRegister }: LoginFormProps) {
+export function LoginForm({ onSubmit, onGoogleSignIn, onForgotPassword, onSwitchToRegister }: LoginFormProps) {
   // The desktop/mobile layouts both mount this form at once (one hidden via CSS, not unmounted —
   // see AuthPage.tsx), so hardcoded ids collided; useId keeps each mounted instance unique.
   const uid = useId();
@@ -126,15 +128,18 @@ export function LoginForm({ onSubmit, onForgotPassword, onSwitchToRegister }: Lo
           <SubmitButton label="Đăng nhập" status={status} />
         </motion.div>
 
-        <motion.div variants={fieldSlideUp} className="flex items-center gap-3 text-xs text-muted-foreground">
-          <span className="h-px flex-1 bg-border" />
-          Hoặc
-          <span className="h-px flex-1 bg-border" />
-        </motion.div>
-
-        <motion.div variants={fieldSlideUp}>
-          <GoogleButton />
-        </motion.div>
+        {onGoogleSignIn && (
+          <>
+            <motion.div variants={fieldSlideUp} className="flex items-center gap-3 text-xs text-muted-foreground">
+              <span className="h-px flex-1 bg-border" />
+              Hoặc
+              <span className="h-px flex-1 bg-border" />
+            </motion.div>
+            <motion.div variants={fieldSlideUp}>
+              <GoogleSignInButton intent="login" onCredential={onGoogleSignIn} />
+            </motion.div>
+          </>
+        )}
       </motion.div>
 
       <p className="flex items-center justify-center gap-1.5 text-sm text-muted-foreground">

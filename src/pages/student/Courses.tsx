@@ -1070,10 +1070,10 @@ export default function CoursesPage() {
       ) : (
         <>
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <Tabs value={tab} onValueChange={(v) => setTab(v as 'all' | 'active' | 'done')}>
-              <TabsList>
+            <Tabs className="w-full min-w-0 sm:w-auto" value={tab} onValueChange={(v) => setTab(v as 'all' | 'active' | 'done')}>
+              <TabsList className="grid h-auto w-full grid-cols-3 sm:inline-flex sm:h-10 sm:w-auto">
                 {(['all', 'active', 'done'] as const).map((t) => (
-                  <TabsTrigger key={t} value={t}>
+                  <TabsTrigger key={t} value={t} className="min-w-0 whitespace-normal px-1 text-center text-xs sm:whitespace-nowrap sm:px-3 sm:text-sm">
                     {TAB_LABEL[t]} ({t === 'all' ? cards.length : t === 'active' ? activeCount : doneCount})
                   </TabsTrigger>
                 ))}

@@ -47,7 +47,7 @@ export default function StudentKnowledgeStructurePage({
   const [formParent, setFormParent] = useState<KnowledgeNode | null | undefined>(undefined);
   const [editing, setEditing] = useState<KnowledgeNode | null>(null);
   const [prereqNode, setPrereqNode] = useState<KnowledgeNode | null>(null);
-  const [templateOpen, setTemplateOpen] = useState(false);
+  const [templateSubjectId, setTemplateSubjectId] = useState<string | null>(null);
   const [proposalOpen, setProposalOpen] = useState(false);
   const [showGraph, setShowGraph] = useState(false);
 
@@ -64,15 +64,20 @@ export default function StudentKnowledgeStructurePage({
         setSubjectId(matched._id);
         setSelectedId(null);
         setSearch('');
+        setTemplateSubjectId((openId) => openId === matched._id ? openId : null);
         return;
       }
     }
     setSubjectId((current) => courses.some((course) => course._id === current) ? current : courses[0]._id);
   }, [courses, embeddedSubjectId]);
 
-  const tree = useKnowledgeTree(subjectId, { includeArchived, examFocus: examFocusOnly || undefined });
-  const results = useKnowledgeSearch(subjectId, q);
+  const filters = { includeArchived, examFocus: examFocusOnly || undefined };
+  const tree = useKnowledgeTree(subjectId, filters);
+  const results = useKnowledgeSearch(subjectId, q, filters);
   const actions = useStructureActions(subjectId);
+  const loadedSubject = tree.data?.subject;
+  const currentSubject = loadedSubject?.id === subjectId ? loadedSubject : null;
+  const templateSubject = currentSubject?.id === templateSubjectId ? currentSubject : null;
 
   // The prerequisite picker needs every node, regardless of the tree filters.
   const everything = useKnowledgeTree(subjectId, { includeArchived: true });
@@ -105,6 +110,7 @@ export default function StudentKnowledgeStructurePage({
     setSubjectId(id);
     setSelectedId(null);
     setSearch('');
+    setTemplateSubjectId(null);
   };
 
   const submitForm = (values: { name: string; description: string; examFocus: boolean }) => {
@@ -123,16 +129,18 @@ export default function StudentKnowledgeStructurePage({
     );
   };
 
-  const applyTemplate = (conceptId?: string) =>
+  const applyTemplate = (conceptId?: string) => {
+    if (!templateSubject) return;
     actions.applyTemplate.mutate(conceptId, {
       onSuccess: (result) => {
-        setTemplateOpen(false);
+        setTemplateSubjectId((openId) => openId === templateSubject.id ? null : openId);
         toast.success(
           `Đã thêm ${result.created} nút, giữ nguyên ${result.reused} nút trùng tên` +
             (result.skipped > 0 ? `, bỏ qua ${result.skipped} nút quá sâu` : ''),
         );
       },
     });
+  };
 
   if (subjects.isLoading) return <Skeleton className="mx-auto h-64 max-w-6xl rounded-card" />;
   if (subjects.isError) return <p className="text-sm text-danger">Không tải được danh sách môn học.</p>;
@@ -190,7 +198,7 @@ export default function StudentKnowledgeStructurePage({
           <label className="relative block w-full sm:w-72">
             <span className="sr-only">Tìm khái niệm</span>
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input className="pl-9" value={search} placeholder="Tìm khái niệm.." onChange={(e) => setSearch(e.target.value)} />
+            <Input className="pl-9" value={search} placeholder="Tìm khái niệm.." maxLength={100} onChange={(e) => setSearch(e.target.value)} />
           </label>
           <label className="flex cursor-pointer items-center gap-2 text-sm text-foreground">
             <Checkbox checked={examFocusOnly} onCheckedChange={(c) => setExamFocusOnly(c === true)} />
@@ -206,7 +214,7 @@ export default function StudentKnowledgeStructurePage({
             <Network className="h-4 w-4" />
             {showGraph ? 'Ẩn sơ đồ tiên quyết' : 'Sơ đồ tiên quyết của tôi'}
           </Button>
-          <Button variant="outline" size="sm" onClick={() => setTemplateOpen(true)}>
+          <Button variant="outline" size="sm" disabled={!currentSubject} onClick={() => setTemplateSubjectId(currentSubject?.id ?? null)}>
             <LayoutTemplate className="h-4 w-4" />
             Áp dụng cấu trúc mẫu
           </Button>
@@ -264,6 +272,12 @@ export default function StudentKnowledgeStructurePage({
           {searching ? (
             <ul className="flex flex-col gap-1">
               {results.isLoading && <li className="text-sm text-muted-foreground">Đang tìm…</li>}
+              {results.isError && (
+                <li className="flex flex-wrap items-center gap-2 text-sm text-danger">
+                  Không tìm được khái niệm.
+                  <Button variant="outline" size="sm" onClick={() => void results.refetch()}>Thử lại</Button>
+                </li>
+              )}
               {results.isSuccess && results.data.length === 0 && (
                 <li className="py-6 text-center text-sm text-muted-foreground">Không tìm thấy khái niệm phù hợp.</li>
               )}
@@ -333,9 +347,9 @@ export default function StudentKnowledgeStructurePage({
         }
       />
       <ApplyTemplateDialog
-        open={templateOpen}
-        onOpenChange={setTemplateOpen}
-        subject={tree.data?.subject ?? null}
+        open={!!templateSubject}
+        onOpenChange={(open) => !open && setTemplateSubjectId(null)}
+        subject={templateSubject}
         applying={actions.applyTemplate.isPending}
         onApply={applyTemplate}
       />

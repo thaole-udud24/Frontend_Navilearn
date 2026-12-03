@@ -1,9 +1,11 @@
 import axios, { type AxiosError, type InternalAxiosRequestConfig } from 'axios';
 import { STORAGE_KEYS } from '@/constants/storageKeys';
 import { ENDPOINTS } from '@/services/endpoints';
-import { toApiError } from '@/services/apiError';
+import { ApiError, toApiError } from '@/services/apiError';
+import { clearAuthSession, getTabSessionId, readAuthSession, saveAuthSession } from './authSession';
 
 const baseURL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:5000/api/v1';
+const PEER_REFRESH_TIMEOUT_MS = 2_000;
 
 export const request = axios.create({ baseURL, withCredentials: false });
 
@@ -11,44 +13,125 @@ export const request = axios.create({ baseURL, withCredentials: false });
 // backend serves outside the API itself, like uploaded assets under /uploads/*.
 export const apiOrigin = baseURL.replace(/\/api\/v\d+\/?$/, '');
 
+const publicAuthPaths = new Set<string>([
+  ENDPOINTS.auth.login,
+  ENDPOINTS.auth.google,
+  ENDPOINTS.auth.register,
+  ENDPOINTS.auth.verifyEmail,
+  ENDPOINTS.auth.resendOtp,
+  ENDPOINTS.auth.forgotPassword,
+  ENDPOINTS.auth.verifyResetOtp,
+  ENDPOINTS.auth.resetPassword,
+  ENDPOINTS.auth.refresh,
+  ENDPOINTS.auth.logout,
+]);
+
+interface SessionRequest extends InternalAxiosRequestConfig {
+  authGeneration?: number;
+  authSessionId?: string | null;
+  retried?: boolean;
+}
+
+let authGeneration = 0;
+let refreshing: Promise<void> | undefined;
+
+export function invalidateAuthRequests() {
+  authGeneration += 1;
+  refreshing = undefined;
+}
+
+const sessionChanged = () => new ApiError('Phiên đăng nhập đã thay đổi.', 'SESSION_CHANGED');
+
+function assertCurrentSession(config: SessionRequest) {
+  const stored = readAuthSession();
+  if (config.authGeneration !== authGeneration || config.authSessionId !== (stored?.id ?? null)) {
+    throw sessionChanged();
+  }
+  return stored;
+}
+
 request.interceptors.request.use((config) => {
-  const token = localStorage.getItem(STORAGE_KEYS.ACCESS_TOKEN);
+  const original = config as SessionRequest;
+  if (publicAuthPaths.has(config.url ?? '')) return config;
+  original.authGeneration ??= authGeneration;
+  if (original.authSessionId === undefined) original.authSessionId = getTabSessionId();
+  const token = assertCurrentSession(original)?.accessToken;
   if (token) config.headers.Authorization = `Bearer ${token}`;
   return config;
 });
 
-let refreshing: Promise<string> | null = null;
+async function refreshAccessToken(refreshToken: string, original: SessionRequest) {
+  const rotate = async () => {
+    const session = assertCurrentSession(original);
+    if (!session) throw sessionChanged();
+    if (session.refreshToken !== refreshToken) return;
+    const { data } = await axios.post(`${baseURL}${ENDPOINTS.auth.refresh}`, { refreshToken });
+    if (assertCurrentSession(original)?.refreshToken !== refreshToken) throw sessionChanged();
+    const { accessToken, refreshToken: newRefreshToken } = data.data;
+    saveAuthSession({ ...session, accessToken, refreshToken: newRefreshToken });
+  };
+  if (navigator.locks) await navigator.locks.request('navilearn-auth-refresh', rotate);
+  else await rotate();
+}
 
-async function refreshAccessToken(): Promise<string> {
-  const refreshToken = localStorage.getItem(STORAGE_KEYS.REFRESH_TOKEN);
-  if (!refreshToken) throw new Error('No refresh token');
-  const { data } = await axios.post(`${baseURL}${ENDPOINTS.auth.refresh}`, { refreshToken });
-  const { accessToken, refreshToken: newRefreshToken } = data.data;
-  localStorage.setItem(STORAGE_KEYS.ACCESS_TOKEN, accessToken);
-  localStorage.setItem(STORAGE_KEYS.REFRESH_TOKEN, newRefreshToken);
-  return accessToken;
+function waitForPeerRefresh(id: string, previousRefreshToken: string): Promise<boolean> {
+  return new Promise((resolve) => {
+    const timeout = window.setTimeout(() => finish(false), PEER_REFRESH_TIMEOUT_MS);
+    function finish(updated: boolean) {
+      window.clearTimeout(timeout);
+      window.removeEventListener('storage', checkStorage);
+      resolve(updated);
+    }
+    function checkStorage(event?: StorageEvent) {
+      if (event?.key && event.key !== STORAGE_KEYS.AUTH_SESSION) return;
+      const session = readAuthSession();
+      if (session?.id !== id) finish(false);
+      else if (session.refreshToken !== previousRefreshToken) finish(true);
+    }
+    window.addEventListener('storage', checkStorage);
+    checkStorage();
+  });
 }
 
 request.interceptors.response.use(
-  (res) => res,
+  (res) => {
+    const original = res.config as SessionRequest;
+    if (original.authGeneration !== undefined) assertCurrentSession(original);
+    return res;
+  },
   async (error: AxiosError) => {
-    const original = error.config as (InternalAxiosRequestConfig & { _retry?: boolean }) | undefined;
-    if (error.response?.status === 401 && original && !original._retry) {
-      original._retry = true;
-      try {
-        refreshing = refreshing ?? refreshAccessToken();
-        const token = await refreshing;
-        refreshing = null;
-        original.headers.Authorization = `Bearer ${token}`;
-        return request(original);
-      } catch (refreshError) {
-        refreshing = null;
-        localStorage.removeItem(STORAGE_KEYS.ACCESS_TOKEN);
-        localStorage.removeItem(STORAGE_KEYS.REFRESH_TOKEN);
-        window.location.href = '/login';
-        return Promise.reject(toApiError(refreshError));
-      }
+    const original = error.config as SessionRequest | undefined;
+    const generation = original?.authGeneration;
+    const session = original && generation !== undefined ? assertCurrentSession(original) : null;
+    if (error.response?.status !== 401 || !original || generation === undefined || original.retried) {
+      throw toApiError(error);
     }
-    return Promise.reject(toApiError(error));
+
+    if (!session?.refreshToken) throw toApiError(error);
+    const { refreshToken } = session;
+    original.retried = true;
+    const pending = refreshing ?? refreshAccessToken(refreshToken, original);
+    refreshing = pending;
+
+    try {
+      await pending;
+      return request(original);
+    } catch (refreshError) {
+      const failure = toApiError(refreshError);
+      const current = readAuthSession();
+      if (generation === authGeneration && current?.id === session.id) {
+        if (current.refreshToken !== refreshToken) return request(original);
+        if (failure.code === 'SESSION_ALREADY_REFRESHED') {
+          if (await waitForPeerRefresh(session.id, refreshToken)) return request(original);
+        } else if (failure.status === 401) {
+          invalidateAuthRequests();
+          clearAuthSession();
+          window.location.href = '/login';
+        }
+      }
+      throw failure;
+    } finally {
+      if (refreshing === pending) refreshing = undefined;
+    }
   },
 );

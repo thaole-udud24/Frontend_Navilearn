@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   AnimatePresence,
@@ -13,14 +13,13 @@ import { toast } from 'sonner';
 
 import { cn } from '@/lib/utils';
 import { cardEntrance, popIn, springTransition, textLineReveal } from '@/lib/motion';
-import { STORAGE_KEYS } from '@/constants/storageKeys';
 import { APP_FOOTER_TEXT } from '@/constants/app';
 import { ROLES } from '@/constants/enums';
 import { PATHS } from '@/routes/paths';
 import { useAuthStore } from '@/hooks/useAuth';
-import { toApiError } from '@/services/apiError';
-import { login, register as registerApi, resendOtp } from '@/services/account/account.auth.api';
-import type { LoginResponse } from '@/services/account/account.auth.types';
+import { ApiError, toApiError } from '@/services/apiError';
+import { login, loginWithGoogle, register as registerApi, resendOtp } from '@/services/account/account.auth.api';
+import type { GoogleAuthPayload, LoginResponse } from '@/services/account/account.auth.types';
 import type { LoginFormValues, RegisterFormValues } from '@/schemas/auth';
 import { LoginForm } from './LoginForm';
 import { RegisterForm } from './RegisterForm';
@@ -67,7 +66,7 @@ function toFriendlyMessage(error: unknown, kind: 'login' | 'register'): string {
 
 export default function AuthPage() {
   const navigate = useNavigate();
-  const setUser = useAuthStore((s) => s.setUser);
+  const startSession = useAuthStore((s) => s.startSession);
   const reduced = Boolean(useReducedMotion());
   const isMobile = useIsMobile();
 
@@ -80,6 +79,7 @@ export default function AuthPage() {
   const [verifyEmailAddress, setVerifyEmailAddress] = useState('');
   const [resetToken, setResetToken] = useState('');
   const [searchParams, setSearchParams] = useSearchParams();
+  const authInProgress = useRef(false);
 
   // An admin-sent reset link looks like /login?resetToken=...: jump straight to the new-password step.
   useEffect(() => {
@@ -112,17 +112,17 @@ export default function AuthPage() {
   }, [parallaxEnabled, mvX, mvY]);
 
   const redirectTimerRef = useRef<number | null>(null);
+  const passwordLoginRef = useRef<AbortController | null>(null);
   useEffect(
     () => () => {
+      passwordLoginRef.current?.abort();
       if (redirectTimerRef.current !== null) window.clearTimeout(redirectTimerRef.current);
     },
     [],
   );
 
   async function completeAuth(result: LoginResponse) {
-    localStorage.setItem(STORAGE_KEYS.ACCESS_TOKEN, result.accessToken);
-    localStorage.setItem(STORAGE_KEYS.REFRESH_TOKEN, result.refreshToken);
-    setUser(result.user);
+    startSession(result);
     setRevealing(true);
     redirectTimerRef.current = window.setTimeout(() => {
       navigate(result.user.role === ROLES.ADMIN ? PATHS.admin.root : PATHS.student.root);
@@ -130,20 +130,47 @@ export default function AuthPage() {
   }
 
   async function handleLoginSubmit(values: LoginFormValues) {
+    if (authInProgress.current) throw new Error('Đang xử lý đăng nhập. Vui lòng chờ.');
+    authInProgress.current = true;
+    const controller = new AbortController();
+    passwordLoginRef.current = controller;
     try {
-      const result = await login({ email: values.identifier, password: values.password });
-      await completeAuth(result);
+      const result = await login({ email: values.identifier, password: values.password }, controller.signal);
+      if (!controller.signal.aborted) await completeAuth(result);
     } catch (error) {
+      if (controller.signal.aborted) return;
       if (toApiError(error).code === 'EMAIL_NOT_VERIFIED') {
         // The password was right but the email was never confirmed: send a fresh code and continue there.
         const email = values.identifier;
-        await resendOtp(email, 'verify').catch(() => undefined);
         setVerifyEmailAddress(email);
         setView('verify');
-        toast.info('Email chưa được xác minh. Chúng tôi đã gửi mã xác minh mới.');
+        try {
+          await resendOtp(email, 'verify');
+          toast.info('Email chưa được xác minh. Mã xác minh mới đã được gửi.');
+        } catch (resendError) {
+          const error = toApiError(resendError);
+          if (error.code === 'OTP_COOLDOWN') toast.info('Nhập mã xác minh vừa được gửi tới email của bạn.');
+          else toast.error('Chưa gửi được mã xác minh mới. Bạn có thể thử gửi lại.');
+        }
         return;
       }
       throw new Error(toFriendlyMessage(error, 'login'));
+    } finally {
+      passwordLoginRef.current = null;
+      authInProgress.current = false;
+    }
+  }
+
+  async function handleGoogleSignIn(payload: GoogleAuthPayload, signal: AbortSignal) {
+    if (authInProgress.current) {
+      throw new ApiError('Đang xử lý đăng nhập. Vui lòng chờ.', 'AUTH_IN_PROGRESS');
+    }
+    authInProgress.current = true;
+    try {
+      const result = await loginWithGoogle(payload, signal);
+      if (!signal.aborted) await completeAuth(result);
+    } finally {
+      authInProgress.current = false;
     }
   }
 
@@ -193,13 +220,13 @@ export default function AuthPage() {
               <div className="hidden min-h-screen grid-cols-2 lg:grid">
                 {mode === 'login' ? (
                   <>
-                    <FormHalf key="form" mode={mode} />
+                    <FormHalf key="form" mode={mode}>{renderForm(mode, !isMobile)}</FormHalf>
                     <OverlayHalf key="overlay" mode={mode} />
                   </>
                 ) : (
                   <>
                     <OverlayHalf key="overlay" mode={mode} />
-                    <FormHalf key="form" mode={mode} />
+                    <FormHalf key="form" mode={mode}>{renderForm(mode, !isMobile)}</FormHalf>
                   </>
                 )}
               </div>
@@ -216,7 +243,7 @@ export default function AuthPage() {
                     exit={{ opacity: 0, x: mode === 'login' ? 30 : -30 }}
                     transition={{ duration: 0.3 }}
                   >
-                    {renderForm(mode)}
+                    {renderForm(mode, isMobile)}
                   </motion.div>
                 </AnimatePresence>
                 <p className="text-center text-xs text-muted-foreground">{APP_FOOTER_TEXT}</p>
@@ -302,42 +329,16 @@ export default function AuthPage() {
     </div>
   );
 
-  function renderForm(m: Mode) {
+  function renderForm(m: Mode, visibleLayout: boolean) {
     return m === 'login' ? (
       <LoginForm
         onSubmit={handleLoginSubmit}
+        onGoogleSignIn={visibleLayout && !revealing ? handleGoogleSignIn : undefined}
         onForgotPassword={() => setView('forgot')}
         onSwitchToRegister={() => setView('register')}
       />
     ) : (
       <RegisterForm onSubmit={handleRegisterSubmit} onSwitchToLogin={() => setView('login')} />
-    );
-  }
-
-  function FormHalf({ mode: m }: { mode: Mode }) {
-    return (
-      <motion.div
-        layout
-        transition={springTransition}
-        className="relative flex min-h-screen items-center justify-center bg-card p-10"
-      >
-        <div className="flex w-full max-w-sm flex-col items-center gap-6">
-          <Logo />
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.div
-              key={m}
-              initial={{ opacity: 0, x: m === 'login' ? -40 : 40 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: m === 'login' ? 40 : -40 }}
-              transition={{ duration: 0.4 }}
-              className="w-full"
-            >
-              {renderForm(m)}
-            </motion.div>
-          </AnimatePresence>
-          <p className="text-center text-xs text-muted-foreground">{APP_FOOTER_TEXT}</p>
-        </div>
-      </motion.div>
     );
   }
 
@@ -348,6 +349,33 @@ export default function AuthPage() {
       </motion.div>
     );
   }
+}
+
+function FormHalf({ mode, children }: { mode: Mode; children: ReactNode }) {
+  return (
+    <motion.div
+      layout
+      transition={springTransition}
+      className="relative flex min-h-screen items-center justify-center bg-card p-10"
+    >
+      <div className="flex w-full max-w-sm flex-col items-center gap-6">
+        <Logo />
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div
+            key={mode}
+            initial={{ opacity: 0, x: mode === 'login' ? -40 : 40 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: mode === 'login' ? 40 : -40 }}
+            transition={{ duration: 0.4 }}
+            className="w-full"
+          >
+            {children}
+          </motion.div>
+        </AnimatePresence>
+        <p className="text-center text-xs text-muted-foreground">{APP_FOOTER_TEXT}</p>
+      </div>
+    </motion.div>
+  );
 }
 
 function Logo() {

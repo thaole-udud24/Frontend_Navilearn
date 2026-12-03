@@ -11,7 +11,8 @@ export const myKnowledgeKeys = {
   tree: (subjectId: string, filters: Record<string, unknown>) =>
     [...myKnowledgeKeys.all, 'tree', subjectId, filters] as const,
   treesOf: (subjectId: string) => [...myKnowledgeKeys.all, 'tree', subjectId] as const,
-  search: (subjectId: string, q: string) => [...myKnowledgeKeys.all, 'search', subjectId, q] as const,
+  search: (subjectId: string, q: string, filters: Record<string, unknown>) =>
+    [...myKnowledgeKeys.all, 'search', subjectId, q, filters] as const,
   notes: (nodeId: string) => [...myKnowledgeKeys.all, 'notes', nodeId] as const,
   proposals: (subjectId: string) => [...myKnowledgeKeys.all, 'proposals', subjectId] as const,
 };

@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Eye, EyeOff, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { changePassword } from '@/services/account/account.profile.api';
+import { accountKeys } from '@/services/account/queryKeys';
 import { toApiError } from '@/services/apiError';
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, validateNewPassword } from './passwordRules';
 
@@ -47,6 +48,7 @@ function PasswordField({
 
 /** FE-STU-76 / FE-ADM-86: change the password of the signed-in account. */
 export function PasswordSection() {
+  const queryClient = useQueryClient();
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
   const [confirm, setConfirm] = useState('');
@@ -59,6 +61,7 @@ export function PasswordSection() {
       setNext('');
       setConfirm('');
       toast.success('Đã đổi mật khẩu. Các phiên đăng nhập khác đã bị đăng xuất.');
+      return queryClient.invalidateQueries({ queryKey: accountKeys.sessions });
     },
     onError: (error) => setFormError(toApiError(error).message),
   });
