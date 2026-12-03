@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import type { ColumnDef } from '@tanstack/react-table';
-import { ArchiveRestore, Ban, Pencil, Plus } from 'lucide-react';
+import { ArchiveRestore, Ban, Eye, Pencil, Plus } from 'lucide-react';
 import { toast } from 'sonner';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { DataTablePage } from '@/components/DataTablePage';
-import type { RowAction } from '@/components/DataTablePage/types';
+import type { FetchParams, RowAction } from '@/components/DataTablePage/types';
 import { StatusBadge } from '@/components/StatusBadge';
 import { EmptyValue } from '@/components/DetailView';
 import { toApiError } from '@/services/apiError';
@@ -24,6 +24,7 @@ import {
 import { SubjectFormDialog } from '../shared/SubjectFormDialog';
 
 type StatusFilter = 'all' | ConceptStatus;
+type SubjectDialogRecord = { mode: 'create'; subject?: never } | { mode: 'view' | 'edit'; subject: Concept };
 
 const columns: ColumnDef<Concept>[] = [
   {
@@ -65,8 +66,7 @@ const columns: ColumnDef<Concept>[] = [
 export default function AdminSubjectCatalogPage() {
   const [status, setStatus] = useState<StatusFilter>('all');
   const [tableKey, setTableKey] = useState(0);
-  const [formOpen, setFormOpen] = useState(false);
-  const [editing, setEditing] = useState<Concept | null>(null);
+  const [record, setRecord] = useState<SubjectDialogRecord | null>(null);
   const [deactivating, setDeactivating] = useState<Concept | null>(null);
 
   const queryClient = useQueryClient();
@@ -100,20 +100,18 @@ export default function AdminSubjectCatalogPage() {
     }),
   };
 
-  const openCreate = () => {
-    setEditing(null);
-    setFormOpen(true);
-  };
-
   const rowActions: RowAction<Concept>[] = [
+    {
+      key: 'view',
+      label: 'Xem chi tiết',
+      icon: <Eye />,
+      onSelect: (subject) => setRecord({ mode: 'view', subject }),
+    },
     {
       key: 'edit',
       label: 'Chỉnh sửa',
       icon: <Pencil />,
-      onSelect: (subject) => {
-        setEditing(subject);
-        setFormOpen(true);
-      },
+      onSelect: (subject) => setRecord({ mode: 'edit', subject }),
     },
     {
       key: 'deactivate',
@@ -131,6 +129,16 @@ export default function AdminSubjectCatalogPage() {
       onSelect: (subject) => actions.restore.mutate(subject._id),
     },
   ];
+  const fetchSubjects = useCallback(async ({ page, pageSize, search }: FetchParams) => {
+    const res = await listConcepts({
+      parentConcept: 'null',
+      page,
+      limit: pageSize,
+      q: search || undefined,
+      status: status === 'all' ? undefined : status,
+    });
+    return { data: res.data, total: res.meta?.total ?? res.data.length };
+  }, [status]);
 
   return (
     <div className="flex flex-col gap-6">
@@ -152,7 +160,7 @@ export default function AdminSubjectCatalogPage() {
               <SelectItem value="archived">Ngừng sử dụng</SelectItem>
             </SelectContent>
           </Select>
-          <Button onClick={openCreate}>
+          <Button onClick={() => setRecord({ mode: 'create' })}>
             <Plus />
             Thêm môn học
           </Button>
@@ -166,30 +174,20 @@ export default function AdminSubjectCatalogPage() {
         rowActions={rowActions}
         searchPlaceholder="Tìm theo tên môn học…"
         emptyLabel="Chưa có môn học nào trong danh mục"
-        fetcher={async ({ page, pageSize, search }) => {
-          const res = await listConcepts({
-            parentConcept: 'null',
-            page,
-            limit: pageSize,
-            q: search || undefined,
-            status: status === 'all' ? undefined : status,
-          });
-          return { data: res.data, total: res.meta?.total ?? res.data.length };
-        }}
+        fetcher={fetchSubjects}
       />
 
-      <SubjectFormDialog
-        open={formOpen}
-        onOpenChange={setFormOpen}
-        subject={editing}
-        noun="môn học chung"
+      {record && <SubjectFormDialog
+        key={`${record.mode}:${record.subject?._id ?? ''}`}
+        record={record}
+        onClose={() => setRecord(null)}
         submitting={actions.create.isPending || actions.update.isPending}
         onSubmit={(input) => {
-          const done = { onSuccess: () => setFormOpen(false) };
-          if (editing) actions.update.mutate({ id: editing._id, input }, done);
-          else actions.create.mutate(input, done);
+          const done = { onSuccess: () => setRecord(null) };
+          if (record.mode === 'edit') actions.update.mutate({ id: record.subject._id, input }, done);
+          if (record.mode === 'create') actions.create.mutate(input, done);
         }}
-      />
+      />}
 
       <ConfirmDialog
         open={!!deactivating}

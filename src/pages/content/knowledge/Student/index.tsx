@@ -14,7 +14,7 @@ import type { Concept, KnowledgeNode } from '@/services/knowledge/types';
 import type { StudentSubject } from '@/services/student-subject';
 import { ApplyTemplateDialog } from './components/ApplyTemplateDialog';
 import { NodeDetailPanel } from './components/NodeDetailPanel';
-import { NodeFormDialog } from './components/NodeFormDialog';
+import { NodeFormDialog, type NodeFormTarget, type NodeFormValues } from './components/NodeFormDialog';
 import { NodeTree } from './components/NodeTree';
 import { PrerequisiteDialog } from './components/PrerequisiteDialog';
 import { ProposalDialog } from './components/ProposalDialog';
@@ -44,8 +44,7 @@ export default function StudentKnowledgeStructurePage({
   const q = useDebounce(search.trim(), 300);
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
-  const [formParent, setFormParent] = useState<KnowledgeNode | null | undefined>(undefined);
-  const [editing, setEditing] = useState<KnowledgeNode | null>(null);
+  const [nodeForm, setNodeForm] = useState<NodeFormTarget | null>(null);
   const [prereqNode, setPrereqNode] = useState<KnowledgeNode | null>(null);
   const [templateSubjectId, setTemplateSubjectId] = useState<string | null>(null);
   const [proposalOpen, setProposalOpen] = useState(false);
@@ -64,6 +63,7 @@ export default function StudentKnowledgeStructurePage({
         setSubjectId(matched._id);
         setSelectedId(null);
         setSearch('');
+        setNodeForm(null);
         setTemplateSubjectId((openId) => openId === matched._id ? openId : null);
         return;
       }
@@ -110,19 +110,21 @@ export default function StudentKnowledgeStructurePage({
     setSubjectId(id);
     setSelectedId(null);
     setSearch('');
+    setNodeForm(null);
     setTemplateSubjectId(null);
   };
 
-  const submitForm = (values: { name: string; description: string; examFocus: boolean }) => {
-    if (editing) {
-      actions.updateNode.mutate({ id: editing.id, input: values }, { onSuccess: () => setEditing(null) });
+  const submitForm = (values: NodeFormValues) => {
+    if (!nodeForm || nodeForm.mode === 'view') return;
+    if (nodeForm.mode === 'edit') {
+      actions.updateNode.mutate({ id: nodeForm.node.id, input: values }, { onSuccess: () => setNodeForm(null) });
       return;
     }
     actions.createNode.mutate(
-      { ...values, parentNode: formParent ? formParent.id : null },
+      { ...values, parentNode: nodeForm.parent?.id ?? null },
       {
         onSuccess: (node) => {
-          setFormParent(undefined);
+          setNodeForm(null);
           setSelectedId(node.id);
         },
       },
@@ -222,7 +224,7 @@ export default function StudentKnowledgeStructurePage({
             <Sparkles className="h-4 w-4" />
             Đề xuất từ AI
           </Button>
-          <Button size="sm" onClick={() => setFormParent(null)}>
+          <Button size="sm" onClick={() => setNodeForm({ mode: 'create', parent: null })}>
             <Plus className="h-4 w-4" />
             Thêm chương
           </Button>
@@ -307,8 +309,9 @@ export default function StudentKnowledgeStructurePage({
               node={selected}
               nodes={allNodes}
               onSelect={setSelectedId}
-              onAddChild={setFormParent}
-              onEdit={setEditing}
+              onAddChild={(parent) => setNodeForm({ mode: 'create', parent })}
+              onView={(node) => setNodeForm({ mode: 'view', node })}
+              onEdit={(node) => setNodeForm({ mode: 'edit', node })}
               onEditPrerequisites={setPrereqNode}
               onShowGraph={() => setShowGraph(true)}
             />
@@ -320,19 +323,13 @@ export default function StudentKnowledgeStructurePage({
         </section>
       </div>
 
-      <NodeFormDialog
-        open={formParent !== undefined || !!editing}
-        onOpenChange={(open) => {
-          if (!open) {
-            setFormParent(undefined);
-            setEditing(null);
-          }
-        }}
-        node={editing}
-        parent={formParent ?? null}
+      {nodeForm && <NodeFormDialog
+        target={nodeForm}
+        nodes={allNodes}
+        onClose={() => setNodeForm(null)}
         submitting={actions.createNode.isPending || actions.updateNode.isPending}
         onSubmit={submitForm}
-      />
+      />}
       <PrerequisiteDialog
         node={prereqNode}
         nodes={allNodes}
