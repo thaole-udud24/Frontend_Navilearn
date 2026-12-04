@@ -69,7 +69,7 @@ export function GenericScaffoldStudentPage<T extends ScaffoldItem>({
     setSubmitting(true);
     try {
       await create({ title: title.trim(), content: content.trim() });
-      toast.success('Đã gửi yêu cầu thành công');
+      toast.success('Đã gửi yêu cầu hỗ trợ');
       setOpen(false);
       setTitle('');
       setContent('');

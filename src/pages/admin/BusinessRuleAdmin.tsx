@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import type { ColumnDef } from '@tanstack/react-table';
-import type { ApiError } from '@/services/apiError';
+import { describeApiError } from '@/services/apiError';
 import { History, Pencil, Plus, RotateCcw, Trash2 } from 'lucide-react';
 
 import { AppShell } from '@/layouts/AppShell';
@@ -47,11 +47,11 @@ function ResetRuleDialog({
       await resetBusinessRule(rule._id, {
         reason: reason.trim() || 'Khôi phục về giá trị mặc định của hệ thống',
       });
-      toast.success(`Đã khôi phục quy tắc ${rule.ruleCode} về mặc định`);
+      toast.success('Đã khôi phục giá trị mặc định');
       onSaved();
       onClose();
     } catch (err) {
-      toast.error((err as ApiError)?.message || 'Khôi phục thất bại');
+      toast.error(describeApiError(err, 'Khôi phục thất bại'));
     } finally {
       setSubmitting(false);
     }
@@ -104,7 +104,7 @@ function HistoryDialog({ rule, onClose }: { rule: BusinessRule | null; onClose: 
         const history = await getBusinessRuleHistory(ruleId);
         if (!cancelled) setList(history);
       } catch (err) {
-        if (!cancelled) setLoadError((err as ApiError)?.message || 'Không thể lấy lịch sử thay đổi');
+        if (!cancelled) setLoadError(describeApiError(err, 'Không thể lấy lịch sử thay đổi'));
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -187,7 +187,7 @@ export default function BusinessRuleAdmin() {
       URL.revokeObjectURL(url);
       toast.success('Đã xuất danh mục quy tắc thành công');
     } catch (err) {
-      toast.error((err as ApiError)?.message || 'Xuất danh mục quy tắc thất bại');
+      toast.error(describeApiError(err, 'Xuất danh mục quy tắc thất bại'));
     }
   };
 
@@ -195,10 +195,10 @@ export default function BusinessRuleAdmin() {
     if (!deletingRule) return;
     try {
       await removeBusinessRule(deletingRule._id);
-      toast.success(`Đã xoá quy tắc ${deletingRule.ruleCode}`);
+      toast.success('Xóa quy tắc thành công');
       reload();
     } catch (err) {
-      toast.error((err as ApiError)?.message || 'Xoá quy tắc thất bại');
+      toast.error(describeApiError(err, 'Xoá quy tắc thất bại'));
     } finally {
       setDeletingRule(null);
     }
@@ -321,8 +321,8 @@ export default function BusinessRuleAdmin() {
       <ConfirmDialog
         open={!!deletingRule}
         onOpenChange={(v) => !v && setDeletingRule(null)}
-        title="Xoá quy tắc nghiệp vụ?"
-        description={`Quy tắc ${deletingRule?.ruleCode ?? ''} sẽ bị xoá khỏi danh sách. Hành động này không thể hoàn tác.`}
+        title="Xóa quy tắc nghiệp vụ?"
+        description={`${deletingRule?.ruleCode ?? 'Quy tắc này'} sẽ bị xóa khỏi hệ thống.`}
         onConfirm={handleDelete}
       />
     </AppShell>

@@ -58,6 +58,8 @@ export async function saveBackupPolicy(input: Pick<BackupPolicy, 'retentionDays'
   return data.data;
 }
 
+export const getExpiredBackupCount = () => get<{ count: number }>(ENDPOINTS.dataOps.expiredCount);
+
 export async function cleanupExpiredBackups() {
   const { data } = await request.post<ApiSuccess<{ deleted: number }>>(ENDPOINTS.dataOps.cleanup);
   return data.data;

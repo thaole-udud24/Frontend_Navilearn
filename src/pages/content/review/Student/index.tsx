@@ -53,7 +53,7 @@ export default function ReviewItemsStudentPage() {
     setSubmitting(true);
     try {
       await createReviewItem({ title: title.trim(), content: content.trim(), rating, category });
-      toast.success('Đã gửi đánh giá của bạn');
+      toast.success('Đã gửi đánh giá, cảm ơn bạn');
       setOpen(false);
       setTitle('');
       setContent('');
@@ -61,7 +61,7 @@ export default function ReviewItemsStudentPage() {
       setCategory('khac');
       setTableKey((k) => k + 1);
     } catch {
-      toast.error('Gửi đánh giá thất bại, vui lòng thử lại');
+      toast.error('Hệ thống đang gặp sự cố, vui lòng thử lại sau ít phút');
     } finally {
       setSubmitting(false);
     }
@@ -162,6 +162,7 @@ export default function ReviewItemsStudentPage() {
               value={content}
               onChange={(e) => setContent(e.target.value)}
               placeholder="Nội dung đánh giá"
+              maxLength={2000}
             />
           </div>
           <DialogFooter>

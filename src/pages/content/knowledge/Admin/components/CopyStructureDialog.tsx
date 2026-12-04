@@ -32,7 +32,7 @@ function CopyForm({
     try {
       const result = await copyStructure(concept._id, undefined, targetId);
       const dropped = result.relationsDropped > 0 ? `, bỏ ${result.relationsDropped} quan hệ trỏ ra ngoài` : '';
-      toast.success(`Đã sao chép ${result.nodeCount} nút, giữ ${result.relationsCopied} quan hệ${dropped}`);
+      toast.success(`Sao chép cấu trúc thành công — ${result.nodeCount} nút, giữ ${result.relationsCopied} quan hệ${dropped}`);
       onCopied();
       onCancel();
     } catch (error) {

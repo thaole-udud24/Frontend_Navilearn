@@ -112,18 +112,23 @@ export default function MasteryPage() {
     if (!goalTarget) return;
     const value = Number(goalValue);
     if (goalValue.trim() === '' || !Number.isFinite(value) || value < 0 || value > 100) {
-      toast('Mục tiêu phải là số từ 0 đến 100');
+      toast('Điểm mục tiêu phải từ 0 đến 100');
       return;
     }
     try {
       await setMasteryGoal(goalTarget._id, value);
-      toast('Đã đặt mục tiêu Mastery');
+      toast('Cập nhật mục tiêu thành thạo thành công');
       setGoalTarget(null);
       refetch();
     } catch {
-      toast.error('Không thể lưu mục tiêu thành thạo');
+      toast.error('Cập nhật mục tiêu thành thạo thất bại');
     }
   };
+
+  // BUG-08: topics/entries in this page had no click handler at all — nothing to navigate to a
+  // lesson/practice for that concept. Route to the practice list filtered by that concept, the
+  // closest existing screen to "làm bài luyện tập củng cố chủ đề đó".
+  const goPracticeConcept = (conceptId: string) => navigate(`${PATHS.student.practice}?concept=${conceptId}`);
 
   const handleExport = async () => {
     const report = await exportMasteryReport({});
@@ -312,7 +317,12 @@ export default function MasteryPage() {
                   {entries.length ? (
                     <div className="space-y-2.5">
                       {entries.map((entry) => (
-                        <div key={entry.concept._id} className="rounded-lg border border-border/70 bg-card px-3 py-2.5">
+                        <button
+                          type="button"
+                          key={entry.concept._id}
+                          onClick={() => goPracticeConcept(entry.concept._id)}
+                          className="w-full rounded-lg border border-border/70 bg-card px-3 py-2.5 text-left transition-colors hover:border-primary/40 hover:bg-primary-soft/30"
+                        >
                           <div className="flex items-center justify-between gap-3 text-sm">
                             <span className="min-w-0 truncate font-medium text-foreground" title={entry.concept.name}>
                               {entry.concept.name}
@@ -342,7 +352,7 @@ export default function MasteryPage() {
                               style={{ width: `${Math.min(100, entry.score)}%` }}
                             />
                           </div>
-                        </div>
+                        </button>
                       ))}
                     </div>
                   ) : (
@@ -475,6 +485,13 @@ export default function MasteryPage() {
           searchPlaceholder="Tìm theo tên chủ đề kiến thức…"
           emptyLabel="Chưa có dữ liệu thành thạo cho môn học này."
           rowActions={[
+            {
+              key: 'practice',
+              label: 'Luyện tập chủ đề này',
+              icon: <Target className="h-4 w-4" />,
+              hidden: (m) => !m.concept || typeof m.concept === 'string',
+              onSelect: (m) => typeof m.concept !== 'string' && m.concept && goPracticeConcept(m.concept._id),
+            },
             {
               key: 'goal',
               label: 'Đặt mục tiêu',

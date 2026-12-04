@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useMutation } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import type { ColumnDef } from '@tanstack/react-table';
-import type { ApiError } from '@/services/apiError';
+import { describeApiError, toApiError } from '@/services/apiError';
 import { Eye, FileText, FolderTree, Pencil, Sparkles, Star, Trash2, Upload } from 'lucide-react';
 
 import { AppShell } from '@/layouts/AppShell';
@@ -102,15 +102,15 @@ function AssetRecordDialog({ record, onClose, onSaved }: {
       };
       if (mode === 'edit') return updateAsset(asset._id, fields);
       if (mode === 'create' && file) return uploadAsset({ ...fields, description: description || undefined, file });
-      throw new Error('Chọn tệp tài liệu để tải lên');
+      throw new Error('Vui lòng chọn tệp');
     },
     onSuccess: () => {
-      toast.success('Lưu thành công');
+      toast.success(mode === 'create' ? 'Thêm tài liệu thành công' : 'Cập nhật tài liệu thành công');
       onClose();
       onSaved();
     },
-    onError: (error) => toast.error((error as ApiError)?.message || (mode === 'create'
-      ? 'Tải lên thất bại — chỉ nhận PDF/DOCX, tối đa 20 MB'
+    onError: (error) => toast.error(describeApiError(error, mode === 'create'
+      ? 'Tệp không đúng định dạng hoặc vượt quá dung lượng cho phép'
       : 'Cập nhật thất bại')),
   });
 
@@ -204,7 +204,7 @@ function ImportDialog({ open, onOpenChange, onImported }: { open: boolean; onOpe
   const mutation = useMutation({
     mutationFn: () => importAssets(files, concept || undefined, []),
     onSuccess: (report) => {
-      toast.success(`Đã nhập ${report.createdCount}/${report.createdCount + report.errorCount} tài liệu`);
+      toast.success(`Nhập thành công ${report.createdCount} tài liệu`);
       if (report.errorCount > 0) {
         report.errors.forEach((e) => toast.error(`${e.file}: ${e.message}`));
       }
@@ -213,7 +213,7 @@ function ImportDialog({ open, onOpenChange, onImported }: { open: boolean; onOpe
       onOpenChange(false);
       onImported();
     },
-    onError: (err) => toast.error((err as ApiError)?.message || 'Nhập hàng loạt thất bại'),
+    onError: (err) => toast.error(describeApiError(err, 'Nhập hàng loạt thất bại')),
   });
 
   return (
@@ -270,7 +270,7 @@ function BulkConceptDialog({
       onOpenChange(false);
       onDone();
     } catch (err) {
-      toast.error((err as ApiError)?.message || 'Gắn vào kho tri thức thất bại');
+      toast.error(describeApiError(err, 'Gắn vào kho tri thức thất bại'));
     } finally {
       setSaving(false);
     }
@@ -315,10 +315,19 @@ export default function AssetAdmin() {
     if (!deleting) return;
     try {
       await removeAsset(deleting._id);
-      toast.success(`Đã xoá "${deleting.title}"`);
+      toast.success('Xóa tài liệu thành công');
       reload();
     } catch (err) {
-      toast.error((err as ApiError)?.message || 'Xoá thất bại');
+      const apiErr = toApiError(err);
+      if (apiErr.code === 'DOCUMENT_IN_USE') {
+        toast.error(apiErr.message, {
+          description: apiErr.fieldErrors?.length
+            ? `Đang dùng trong ${apiErr.fieldErrors.length} mục tiêu`
+            : undefined,
+        });
+      } else {
+        toast.error(describeApiError(err, 'Xóa thất bại'));
+      }
     } finally {
       setDeleting(null);
     }

@@ -32,6 +32,7 @@ export function ResetPasswordView({ onBack, onDone, resetToken }: ResetPasswordV
     try {
       await resetPassword({ resetToken, password: values.password });
       setStatus('success');
+      toast.success('Đặt lại mật khẩu thành công, vui lòng đăng nhập');
       window.setTimeout(onDone, 600);
     } catch (error) {
       setStatus('error');

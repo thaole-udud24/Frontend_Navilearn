@@ -22,6 +22,8 @@ interface GoogleIdentity {
       type: 'standard';
       theme: 'outline';
       size: 'large';
+      shape?: 'rectangular' | 'pill' | 'circle' | 'square';
+      logo_alignment?: 'left' | 'center';
       text: 'signin_with' | 'continue_with';
       locale: 'vi';
       state: string;

@@ -25,11 +25,11 @@ export function ReportQuestionIssueButton({ questionId }: { questionId: string }
     setSubmitting(true);
     try {
       await reportQuestionIssue(questionId, { reason, description: description || undefined });
-      toast('Đã gửi báo lỗi câu hỏi, cảm ơn bạn!');
+      toast('Đã gửi báo lỗi, cảm ơn bạn');
       setOpen(false);
       setDescription('');
     } catch {
-      toast('Gửi báo lỗi thất bại, thử lại sau.');
+      toast('Hệ thống đang gặp sự cố, vui lòng thử lại sau ít phút');
     } finally {
       setSubmitting(false);
     }
@@ -68,6 +68,7 @@ export function ReportQuestionIssueButton({ questionId }: { questionId: string }
             onChange={(e) => setDescription(e.target.value)}
             placeholder="Mô tả thêm (không bắt buộc)…"
             rows={3}
+            maxLength={1000}
             className="w-full rounded-control border border-input bg-card px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           />
         </div>

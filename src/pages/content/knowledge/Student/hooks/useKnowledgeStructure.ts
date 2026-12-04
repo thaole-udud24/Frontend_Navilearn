@@ -76,30 +76,30 @@ export function useKnowledgeProposals(subjectId: string, enabled: boolean) {
 export function useStructureActions(subjectId: string) {
   const queryClient = useQueryClient();
   const refresh = () => void queryClient.invalidateQueries({ queryKey: myKnowledgeKeys.all });
-  const options = (successMessage: string | null) => ({
+  const options = (successMessage: string | null, errorFallback?: string) => ({
     onSuccess: () => {
       refresh();
       if (successMessage) toast.success(successMessage);
     },
-    onError: (error: unknown) => toast.error(toApiError(error).message),
+    onError: (error: unknown) => toast.error(errorFallback ?? toApiError(error).message),
   });
 
   return {
     createNode: useMutation({
       mutationFn: (input: CreateNodeInput) => createKnowledgeNode(subjectId, input),
-      ...options('Đã thêm nút kiến thức'),
+      ...options('Thêm kiến thức thành công'),
     }),
     updateNode: useMutation({
       mutationFn: ({ id, input }: { id: string; input: UpdateNodeInput }) => updateKnowledgeNode(id, input),
-      ...options('Đã cập nhật'),
+      ...options('Cập nhật kiến thức thành công'),
     }),
     archiveNode: useMutation({
       mutationFn: (id: string) => archiveKnowledgeNode(id),
-      ...options('Đã ngừng sử dụng nút kiến thức'),
+      ...options('Đã ngừng sử dụng kiến thức'),
     }),
     restoreNode: useMutation({
       mutationFn: (id: string) => restoreKnowledgeNode(id),
-      ...options('Đã khôi phục nút kiến thức'),
+      ...options('Đã khôi phục kiến thức'),
     }),
     applyTemplate: useMutation({
       mutationFn: (conceptId?: string) => applyKnowledgeTemplate(subjectId, conceptId),
@@ -107,23 +107,26 @@ export function useStructureActions(subjectId: string) {
     }),
     addNote: useMutation({
       mutationFn: ({ nodeId, content }: { nodeId: string; content: string }) => createConceptNote(nodeId, content),
-      ...options('Đã thêm ghi chú'),
+      ...options('Thêm ghi chú thành công'),
     }),
     editNote: useMutation({
       mutationFn: ({ id, content }: { id: string; content: string }) => updateConceptNote(id, content),
-      ...options('Đã cập nhật ghi chú'),
+      ...options('Cập nhật ghi chú thành công'),
     }),
     removeNote: useMutation({
       mutationFn: (id: string) => deleteConceptNote(id),
-      ...options('Đã xóa ghi chú'),
+      ...options('Xóa ghi chú thành công'),
     }),
     generateProposal: useMutation({
       mutationFn: (hint?: string) => generateKnowledgeProposal(subjectId, hint),
-      ...options('AI đã đề xuất một cấu trúc. Hãy xem và xác nhận hoặc từ chối.'),
+      ...options(
+        'AI đã đề xuất một cấu trúc. Hãy xem và xác nhận hoặc từ chối.',
+        'Dịch vụ AI tạm thời không khả dụng, vui lòng thử lại sau',
+      ),
     }),
     confirmProposal: useMutation({
       mutationFn: (id: string) => confirmKnowledgeProposal(id),
-      ...options('Đã thêm cấu trúc AI đề xuất vào môn học'),
+      ...options('Đã áp dụng đề xuất'),
     }),
     rejectProposal: useMutation({
       mutationFn: (id: string) => rejectKnowledgeProposal(id),

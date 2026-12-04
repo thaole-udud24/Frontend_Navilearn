@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { ArrowDownRight, ArrowRight, ArrowUpRight, type LucideIcon } from 'lucide-react';
 
@@ -133,22 +133,33 @@ export function StatCard({
       whileHover={reduced ? undefined : { y: -2 }}
       transition={{ duration: 0.22, ease: 'easeOut' }}
       style={CARD_TONE_STYLE[cardTone]}
+      // BUG-11: only the small corner arrow used to be clickable — the card's body (icon, number,
+      // label, the part people actually click) had no handler at all, so it looked like a dead card.
+      {...(onViewMore
+        ? {
+            role: 'button',
+            tabIndex: 0,
+            onClick: onViewMore,
+            onKeyDown: (e: KeyboardEvent) => {
+              if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onViewMore(); }
+            },
+          }
+        : {})}
       className={cn(
         'group relative overflow-hidden rounded-card border p-4 shadow-card transition-shadow duration-200 hover:shadow-[0_14px_30px_rgba(29,53,87,0.14)] dark:hover:shadow-[0_14px_32px_rgba(4,9,18,0.52)]',
+        onViewMore && 'cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
         className,
       )}
     >
       <CardArtwork variant={resolvedArtwork} tone={cardTone} />
 
       {onViewMore && (
-        <button
-          type="button"
-          onClick={onViewMore}
-          aria-label={`Xem chi tiết: ${label}`}
-          className="absolute right-3.5 top-3.5 z-10 flex h-7 w-7 items-center justify-center rounded-full border border-border/80 bg-card/90 text-foreground shadow-sm backdrop-blur-sm transition-transform hover:translate-x-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        <span
+          aria-hidden="true"
+          className="absolute right-3.5 top-3.5 z-10 flex h-7 w-7 items-center justify-center rounded-full border border-border/80 bg-card/90 text-foreground shadow-sm backdrop-blur-sm transition-transform group-hover:translate-x-0.5"
         >
           <ArrowRight className="h-3.5 w-3.5" />
-        </button>
+        </span>
       )}
 
       <div className={cn('relative z-10 flex min-w-0 items-center gap-3', onViewMore && 'pr-8')}>

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import type { ColumnDef } from '@tanstack/react-table';
-import type { ApiError } from '@/services/apiError';
+import { describeApiError } from '@/services/apiError';
 import { Archive, Eye, Pencil, Sparkles, Trash2 } from 'lucide-react';
 
 import { AppShell } from '@/layouts/AppShell';
@@ -71,8 +71,12 @@ function LessonRecordDialog({
   const [saving, setSaving] = useState(false);
 
   const submit = async () => {
-    if (!title.trim() || !concept) {
-      toast.error('Cần có tên bài và môn học');
+    if (!title.trim()) {
+      toast.error('Tên bài học không được để trống');
+      return;
+    }
+    if (!concept) {
+      toast.error('Vui lòng chọn môn học');
       return;
     }
     setSaving(true);
@@ -87,11 +91,11 @@ function LessonRecordDialog({
       };
       if (mode === 'create') await createLesson(payload);
       else if (lesson) await updateLesson(lesson._id, payload);
-      toast.success(mode === 'create' ? 'Đã tạo bài học' : 'Đã cập nhật bài học');
+      toast.success(mode === 'create' ? 'Thêm bài học thành công' : 'Cập nhật bài học thành công');
       onSaved();
       onClose();
     } catch (err) {
-      toast.error((err as ApiError)?.message || 'Lưu bài học thất bại');
+      toast.error(describeApiError(err, 'Lưu bài học thất bại'));
     } finally {
       setSaving(false);
     }
@@ -212,10 +216,10 @@ export default function LessonAdmin() {
     if (!deleting) return;
     try {
       await removeLesson(deleting._id);
-      toast.success(`Đã xoá bài học "${deleting.title}"`);
+      toast.success('Xóa bài học thành công');
       reload();
     } catch (err) {
-      toast.error((err as ApiError)?.message || 'Xoá bài học thất bại');
+      toast.error(describeApiError(err, 'Xóa bài học thất bại'));
     } finally {
       setDeleting(null);
     }
@@ -281,7 +285,7 @@ export default function LessonAdmin() {
             hidden: (row) => row.status === 'published',
             onSelect: async (row) => {
               await publishLesson(row._id);
-              toast.success(`Đã xuất bản "${row.title}"`);
+              toast.success('Đã xuất bản bài học');
               reload();
             },
           },
@@ -292,7 +296,7 @@ export default function LessonAdmin() {
             hidden: (row) => row.status === 'archived',
             onSelect: async (row) => {
               await archiveLesson(row._id);
-              toast.success(`Đã lưu trữ "${row.title}"`);
+              toast.success('Đã lưu trữ bài học');
               reload();
             },
           },
@@ -317,8 +321,8 @@ export default function LessonAdmin() {
       <ConfirmDialog
         open={!!deleting}
         onOpenChange={(v) => !v && setDeleting(null)}
-        title="Xoá bài học?"
-        description={`Bài học "${deleting?.title ?? ''}" sẽ bị xoá khỏi thư viện.`}
+        title="Xóa bài học?"
+        description={`${deleting?.title ?? 'Bài học này'} sẽ bị xóa khỏi hệ thống.`}
         onConfirm={handleDelete}
       />
     </AppShell>

@@ -1,26 +1,3 @@
-export type AiConfigItemStatus = 'open' | 'in_progress' | 'resolved';
-
-export interface AiConfigItem {
-  _id: string;
-  owner: string;
-  title: string;
-  content: string;
-  status: AiConfigItemStatus;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface AiConfigItemFilters {
-  page?: number;
-  limit?: number;
-  status?: AiConfigItemStatus;
-}
-
-export interface CreateAiConfigItemInput {
-  title: string;
-  content: string;
-}
-
 export type AiFeatureKey =
   | 'qa' | 'explain_wrong' | 'practice_question' | 'essay_feedback'
   | 'generate_plan' | 'generate_question' | 'generate_concept'
@@ -46,4 +23,71 @@ export interface AiConfigTestResult {
   model: string;
   maxOutputTokens: number | null;
   latencyMs: number;
+}
+
+export interface AiUsageReport {
+  range: { from: string; to: string };
+  timezone: 'UTC';
+  retentionDays: number;
+  totals: {
+    requests: number;
+    errors: number;
+    inputTokens: number;
+    outputTokens: number;
+    pricedRequests: number;
+    estimatedCostUsd: number | null;
+  };
+  days: { date: string; requests: number; errors: number }[];
+  features: { feature: string; requests: number; errors: number }[];
+}
+
+export interface AiHelpDistribution {
+  range: { from: string; to: string };
+  timezone: 'UTC';
+  totalAttempts: number;
+  assistedAttempts: number;
+  helpCount: number;
+  averageHelpRatio: number;
+  verificationRequired: number;
+  levels: { level: number; attempts: number; percent: number }[];
+}
+
+export type AiAnswerReportStatus = 'open' | 'resolved';
+
+export interface AiAnswerReport {
+  _id: string;
+  owner: string;
+  kind: string;
+  prompt: string;
+  response: string;
+  sources?: unknown[];
+  rating?: number | null;
+  reportReason?: string | null;
+  reportedAt: string;
+  reportStatus: AiAnswerReportStatus;
+  resolutionNote?: string | null;
+  resolvedAt?: string | null;
+  resolvedBy?: string | null;
+  createdAt: string;
+}
+
+export interface AiServiceStatus {
+  provider: string;
+  model: string;
+  mode: 'live' | 'stub';
+  apiKeyConfigured: boolean;
+  documentAnalysisEnabled: boolean;
+  lastUsage: { success: boolean; createdAt: string; feature: string; model: string } | null;
+  index: {
+    personal: { total: number; indexed: number; pending: number; failed: number };
+    shared: { total: number; indexed: number; pending: number; failed: number };
+  };
+  checkedAt: string;
+}
+
+export interface AiReindexResult {
+  queued: number;
+  scope: 'personal' | 'shared';
+  documentId: string | null;
+  conceptId: string | null;
 }

@@ -21,7 +21,7 @@ import { ListSkeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 import { cardStateKeys, listDueCards, listSuspendedCards, reviewCard, unsuspendCard } from '@/services/card-state';
 import type { DueCardState, ReviewGrade } from '@/services/card-state/types';
-import type { ApiError } from '@/services/apiError';
+import { describeApiError } from '@/services/apiError';
 
 const ALL_DECKS_ID = '__all__';
 
@@ -140,12 +140,15 @@ export function FlashcardReviewContent() {
 
   const reviewMutation = useMutation({
     mutationFn: (grade: ReviewGrade) => reviewCard(current.card._id, grade),
-    onSuccess: () => {
+    onSuccess: (updated) => {
+      if (updated.status === 'suspended') {
+        toast('Thẻ này bị sai nhiều lần và đã chuyển sang Thẻ khó');
+      }
       setQueue((q) => q.slice(1));
       setFlipped(false);
       queryClient.invalidateQueries({ queryKey: cardStateKeys.all });
     },
-    onError: (err) => toast.error((err as ApiError).message || 'Không ghi nhận được kết quả ôn thẻ'),
+    onError: (err) => toast.error(describeApiError(err, 'Không ghi nhận được kết quả ôn thẻ')),
   });
 
   // WP-16 (BR-N11.2) — "Thẻ khó"
@@ -156,10 +159,10 @@ export function FlashcardReviewContent() {
   const unsuspendMutation = useMutation({
     mutationFn: (cardId: string) => unsuspendCard(cardId),
     onSuccess: () => {
-      toast.success('Đã gỡ treo thẻ, sẽ xuất hiện lại trong lượt ôn tiếp theo');
+      toast.success('Đã gỡ treo thẻ');
       queryClient.invalidateQueries({ queryKey: cardStateKeys.all });
     },
-    onError: (err) => toast.error((err as ApiError).message || 'Không gỡ treo được thẻ này'),
+    onError: (err) => toast.error(describeApiError(err, 'Không gỡ treo được thẻ này')),
   });
 
   const columns = useMemo<ColumnDef<DeckGroup>[]>(

@@ -22,7 +22,7 @@ import { listWrongItems, markWrongItemMastered, wrongItemKeys } from '@/services
 import type { WrongItem, WrongItemStatus } from '@/services/wrong-item/types';
 import { startRetryWrongItems } from '@/services/assessment';
 import { AssessmentDialog } from './components/AssessmentDialog';
-import type { ApiError } from '@/services/apiError';
+import { describeApiError } from '@/services/apiError';
 
 type StatusFilter = 'open' | 'mastered' | 'all';
 
@@ -74,6 +74,17 @@ export function WrongItemsContent() {
       if (!firstOpen) throw new Error('Không có câu chưa khắc phục để luyện lại');
       const firstConceptId =
         typeof firstOpen.concept === 'string' ? firstOpen.concept : firstOpen.concept?._id;
+      // BUG-07: một lượt luyện tập chỉ thuộc một chủ đề (concept) — nếu các câu sai đang mở trải
+      // trên nhiều chủ đề khác nhau mà không báo trước, bấm "Làm lại tất cả" sẽ âm thầm bỏ qua phần
+      // còn lại (nhiều khi chỉ còn đúng 1 câu của chủ đề đầu tiên). Báo rõ thay vì làm lặng lẽ.
+      const distinctConceptIds = new Set(
+        openItems.map((i) => (typeof i.concept === 'string' ? i.concept : i.concept?._id)),
+      );
+      if (distinctConceptIds.size > 1) {
+        throw new Error(
+          'Câu sai đang trải trên nhiều chủ đề khác nhau — hãy chọn một chủ đề cụ thể ở bộ lọc bên dưới để làm lại toàn bộ câu sai của chủ đề đó.',
+        );
+      }
       const sameConceptIds = openItems
         .filter((i) => (typeof i.concept === 'string' ? i.concept : i.concept?._id) === firstConceptId)
         .map((i) => i._id);
@@ -82,8 +93,7 @@ export function WrongItemsContent() {
     onSuccess: (attempt) => setOpenId(attempt._id),
     onError: (err) =>
       toast.error(
-        (err as ApiError).message ||
-          'Không thể bắt đầu luyện lại — hãy chọn một chủ đề cụ thể hoặc đánh dấu các câu cùng chủ đề',
+        describeApiError(err, 'Không thể bắt đầu luyện lại — hãy chọn một chủ đề cụ thể hoặc đánh dấu các câu cùng chủ đề'),
       ),
   });
 
@@ -92,8 +102,7 @@ export function WrongItemsContent() {
     onSuccess: (attempt) => setOpenId(attempt._id),
     onError: (err) =>
       toast.error(
-        (err as ApiError).message ||
-          'Không thể luyện lại các câu đã chọn — hãy chọn các câu chưa khắc phục cùng một chủ đề',
+        describeApiError(err, 'Không thể luyện lại các câu đã chọn — hãy chọn các câu chưa khắc phục cùng một chủ đề'),
       ),
   });
 
@@ -102,7 +111,7 @@ export function WrongItemsContent() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: wrongItemKeys.all });
       setTableKey((k) => k + 1);
-      toast.success('Đã chuyển sang "Đã khắc phục"');
+      toast.success('Đã đánh dấu đã thành thạo');
     },
   });
 

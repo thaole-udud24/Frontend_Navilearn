@@ -98,7 +98,7 @@ export function ForgotPasswordView({ onBack, onSent }: ForgotPasswordViewProps) 
               <Mail className="h-8 w-8" />
             </motion.div>
             <h3 className="font-semibold text-foreground">Đã gửi email</h3>
-            <p className="text-sm text-muted-foreground">Vui lòng kiểm tra hộp thư để đặt lại mật khẩu.</p>
+            <p className="text-sm text-muted-foreground">Nếu email tồn tại, mã xác nhận đã được gửi.</p>
             <button
               type="button"
               onClick={() => onSent(sentEmail)}

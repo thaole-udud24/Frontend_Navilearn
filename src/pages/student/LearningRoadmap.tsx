@@ -43,7 +43,7 @@ import type { Plan, PlanSession } from '@/services/planning/types';
 import { getConcept } from '@/services/knowledge';
 import { getQuestion } from '@/services/question-bank';
 import { listMasteries } from '@/services/mastery';
-import type { ApiError } from '@/services/apiError';
+import { describeApiError } from '@/services/apiError';
 import { SessionQuizDialog } from './components/SessionQuizDialog';
 
 const DEFAULT_CHAPTER_TITLE = 'Nội dung lộ trình';
@@ -711,11 +711,11 @@ export function RoadmapStagesSection({
       return updateSession(activePlan._id, sessionId, { status: 'done' });
     },
     onSuccess: () => {
-      toast.success('Đã hoàn thành chặng học!');
+      toast.success('Đã hoàn thành chặng học');
       queryClient.invalidateQueries({ queryKey: planningKeys.all });
     },
     onError: (err) => {
-      toast.error((err as ApiError).message || 'Không thể cập nhật trạng thái chặng');
+      toast.error(describeApiError(err, 'Không thể cập nhật trạng thái chặng'));
     },
   });
 
@@ -739,7 +739,7 @@ export function RoadmapStagesSection({
       queryClient.invalidateQueries({ queryKey: planningKeys.all });
     },
     onError: (err) => {
-      toast.error((err as ApiError).message || 'Không thể cập nhật đánh dấu chặng');
+      toast.error(describeApiError(err, 'Không thể cập nhật đánh dấu chặng'));
     },
   });
 

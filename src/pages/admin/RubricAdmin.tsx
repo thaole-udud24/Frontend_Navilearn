@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import type { ColumnDef } from '@tanstack/react-table';
-import type { ApiError } from '@/services/apiError';
+import { describeApiError } from '@/services/apiError';
 import { Ban, Eye, Pencil, RotateCcw, Trash2 } from 'lucide-react';
 
 import { AppShell } from '@/layouts/AppShell';
@@ -72,17 +72,17 @@ function RubricRecordDialog({ record, onClose, onSaved }: {
 
   const submit = async () => {
     if (!weightOk) {
-      toast('Tổng % trọng số các tiêu chí phải bằng 100%.');
+      toast('Tổng trọng số các tiêu chí phải bằng 100%');
       return;
     }
     try {
       if (mode === 'edit') await updateRubric(rubric._id, { title, totalPoints, criteria: cleanCriteria });
       else await createRubric({ title, concept, totalPoints, criteria: cleanCriteria });
-      toast(mode === 'edit' ? 'Đã cập nhật rubric' : 'Đã tạo rubric mới');
+      toast(mode === 'edit' ? 'Cập nhật rubric thành công' : 'Thêm rubric thành công');
       onSaved();
       onClose();
     } catch (err) {
-      toast((err as ApiError)?.message || 'Lưu rubric thất bại.');
+      toast(describeApiError(err, 'Lưu rubric thất bại.'));
     }
   };
 
@@ -93,7 +93,7 @@ function RubricRecordDialog({ record, onClose, onSaved }: {
       expandable
       onClose={onClose}
       onSubmit={submit}
-      disabled={!weightOk}
+      disabled={!title.trim() || !concept.trim() || !weightOk}
     >
       <div className="flex flex-col gap-4">
         <FormField label="Tên rubric" required={!readOnly}>
@@ -117,7 +117,7 @@ function RubricRecordDialog({ record, onClose, onSaved }: {
             />
           )}
         </FormField>
-        <FormField label="Tổng điểm (thang điểm chấm)" required={!readOnly}>
+        <FormField label="Tổng điểm (thang điểm chấm)">
           {readOnly ? <DetailFieldValue>{totalPoints}</DetailFieldValue> : (
             <Input
               type="number"
@@ -141,7 +141,7 @@ function RubricRecordDialog({ record, onClose, onSaved }: {
             )}
           </DetailFieldValue>
         </FormField>
-        <FormField label={`Tiêu chí chấm (${cleanCriteria.length})`}>
+        <FormField label={`Tiêu chí chấm (${cleanCriteria.length})`} required={!readOnly}>
           {readOnly ? (
             <DetailFieldValue emptyLabel="Chưa có tiêu chí">
               {rubric.criteria.length > 0 ? (
@@ -362,7 +362,7 @@ export default function RubricAdmin() {
             toast.success(`Đã nhập ${res.createdCount} rubric, ${res.errorCount} lỗi`);
             reload();
           } catch (err) {
-            throw new Error((err as ApiError)?.message || 'JSON không hợp lệ hoặc nhập rubric thất bại');
+            throw new Error(describeApiError(err, 'JSON không hợp lệ hoặc nhập rubric thất bại'));
           }
         }}
       />

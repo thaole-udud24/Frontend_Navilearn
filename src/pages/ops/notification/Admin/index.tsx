@@ -14,6 +14,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { ConceptSelect } from '@/components/ConceptSelect';
 import { DataTablePage } from '@/components/DataTablePage';
 import { createNotificationBroadcast, listNotificationBroadcasts } from '@/services/notification';
+import { describeApiError } from '@/services/apiError';
 import type { NotificationBroadcast, NotificationCategory } from '@/services/notification/types';
 
 const CATEGORY_LABEL: Record<NotificationCategory, string> = { hoc_tap: 'Học tập', he_thong: 'Hệ thống' };
@@ -59,8 +60,8 @@ export default function AdminNotificationItemsPage() {
       setTitle('');
       setContent('');
       setTableKey((k) => k + 1);
-    } catch {
-      toast.error('Gửi thông báo thất bại, vui lòng thử lại');
+    } catch (error) {
+      toast.error(describeApiError(error, 'Gửi thông báo thất bại, vui lòng thử lại'));
     } finally {
       setSubmitting(false);
     }

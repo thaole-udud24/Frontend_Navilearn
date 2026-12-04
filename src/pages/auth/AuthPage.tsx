@@ -57,13 +57,13 @@ function useIsMobile(): boolean {
  * because they are only returned after the password was correct or after repeated failures. */
 function toFriendlyMessage(error: unknown, kind: 'login' | 'register'): string {
   const apiErr = toApiError(error);
-  if (apiErr.code === 'NETWORK_ERROR') return 'Không kết nối được máy chủ, vui lòng thử lại';
-  if (apiErr.code === 'RATE_LIMITED') return 'Bạn thao tác quá nhanh, vui lòng thử lại sau';
+  if (apiErr.code === 'NETWORK_ERROR') return 'Không thể kết nối máy chủ, vui lòng kiểm tra mạng và thử lại';
+  if (apiErr.code === 'RATE_LIMITED') return 'Bạn thao tác quá nhanh, vui lòng thử lại sau ít phút';
   if (kind === 'login') {
     if (apiErr.code === 'ACCOUNT_TEMP_LOCKED' || apiErr.code === 'ACCOUNT_LOCKED') return apiErr.message;
     return 'Email hoặc mật khẩu không đúng';
   }
-  if (apiErr.code === 'EMAIL_EXISTS') return 'Email này đã được sử dụng';
+  if (apiErr.code === 'EMAIL_EXISTS') return 'Email đã được đăng ký';
   return apiErr.message || 'Có lỗi xảy ra, vui lòng thử lại';
 }
 
@@ -160,7 +160,7 @@ export default function AuthPage() {
         setView('verify');
         try {
           await resendOtp(email, 'verify');
-          toast.info('Email chưa được xác minh. Mã xác minh mới đã được gửi.');
+          toast.info('Email chưa được xác minh, vui lòng nhập mã OTP');
         } catch (resendError) {
           const error = toApiError(resendError);
           if (error.code === 'OTP_COOLDOWN') toast.info('Nhập mã xác minh vừa được gửi tới email của bạn.');

@@ -12,7 +12,7 @@ import { studentMenu } from '@/config/menu.student';
 import { DataTablePage } from '@/components/DataTablePage';
 import type { RowAction } from '@/components/DataTablePage/types';
 import { StatusBadge } from '@/components/StatusBadge';
-import type { ApiError } from '@/services/apiError';
+import { describeApiError } from '@/services/apiError';
 import { dismissRiskWarning, listRiskWarnings } from '@/services/risk';
 import { riskWarningKeys } from '@/services/risk/queryKeys';
 import type { RiskSeverity, RiskWarning, RiskWarningType } from '@/services/risk/types';
@@ -61,7 +61,7 @@ export default function StudentRiskWarningsPage() {
       toast.success(`Đã đề xuất xếp lại lịch — ${reason}`);
       invalidate();
     },
-    onError: (err) => toast.error((err as ApiError).message || 'Xếp lại lịch thất bại'),
+    onError: (err) => toast.error(describeApiError(err, 'Xếp lại lịch thất bại')),
   });
 
   const dismissMutation = useMutation({
@@ -70,7 +70,7 @@ export default function StudentRiskWarningsPage() {
       toast.success(action === 'snooze' ? 'Sẽ nhắc lại sau' : 'Đã giữ nguyên lộ trình');
       invalidate();
     },
-    onError: (err) => toast.error((err as ApiError).message || 'Thao tác thất bại'),
+    onError: (err) => toast.error(describeApiError(err, 'Thao tác thất bại')),
   });
 
   const columns = useMemo<ColumnDef<RiskWarning>[]>(

@@ -154,7 +154,7 @@ export default function AdminAccountPage() {
       icon: <KeyRound />,
       onSelect: async (r) => {
         await sendResetLink(r.id);
-        toast.success('Đã gửi yêu cầu đặt lại mật khẩu');
+        toast.success(`Đã gửi liên kết đặt lại mật khẩu tới ${r.email}`);
       },
     },
     {
@@ -419,10 +419,11 @@ export default function AdminAccountPage() {
               onClick={async () => {
                 if (!deleteTarget) return;
                 try {
+                  const email = deleteTarget.email;
                   await removeUser(deleteTarget.id);
                   setDeleteTarget(null);
                   refresh();
-                  toast.success('Đã xóa tài khoản');
+                  toast.success(`Đã xóa vĩnh viễn tài khoản ${email}`);
                 } catch (error) {
                   toast.error(toApiError(error).message);
                 }

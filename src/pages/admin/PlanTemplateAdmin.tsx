@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import type { ColumnDef } from '@tanstack/react-table';
-import type { ApiError } from '@/services/apiError';
+import { describeApiError } from '@/services/apiError';
 import {
   BookOpen,
   CalendarClock,
@@ -246,9 +246,9 @@ function TemplateRecordDialog({
       const updated = await syncPlanTemplateStepLesson(existing._id, i);
       const synced = updated.steps[i];
       if (synced) updateStep(i, synced);
-      toast.success('Đã đồng bộ lại nội dung từ bài học');
+      toast.success(`Đã đồng bộ nội dung bước ${i + 1} từ bài học`);
     } catch (err) {
-      toast.error((err as ApiError)?.message || 'Đồng bộ thất bại');
+      toast.error(describeApiError(err, 'Đồng bộ thất bại'));
     } finally {
       setSyncingStep(false);
     }
@@ -342,11 +342,11 @@ function TemplateRecordDialog({
         setSaving(false);
         return;
       }
-      toast.success(isNew ? 'Đã lưu nháp lộ trình mẫu' : 'Đã cập nhật lộ trình mẫu');
+      toast.success(isNew ? 'Thêm lộ trình mẫu thành công' : 'Cập nhật lộ trình mẫu thành công');
       onSaved();
       onClose();
     } catch (err) {
-      toast.error((err as ApiError)?.message || 'Lưu lộ trình mẫu thất bại');
+      toast.error(describeApiError(err, 'Lưu lộ trình mẫu thất bại'));
     } finally {
       setSaving(false);
     }
@@ -356,13 +356,13 @@ function TemplateRecordDialog({
     if (!publishPrompt) return;
     setPublishing(true);
     try {
-      await publishPlanTemplate(publishPrompt._id, changeLog || undefined);
-      toast.success('Đã lưu và xuất bản lộ trình mẫu');
+      const published = await publishPlanTemplate(publishPrompt._id, changeLog || undefined);
+      toast.success(`Đã xuất bản lộ trình mẫu (phiên bản ${published.version})`);
       setPublishPrompt(null);
       onSaved();
       onClose();
     } catch (err) {
-      toast.error((err as ApiError)?.message || 'Xuất bản thất bại — lộ trình vẫn đang ở dạng nháp');
+      toast.error(describeApiError(err, 'Xuất bản thất bại — lộ trình vẫn đang ở dạng nháp'));
     } finally {
       setPublishing(false);
     }
@@ -381,7 +381,7 @@ function TemplateRecordDialog({
         onClose={onClose}
         onSubmit={() => submit(false)}
         submitting={saving}
-        disabled={!title.trim() || steps.length === 0}
+        disabled={!title.trim() || steps.length === 0 || steps.some((s) => !s.title.trim())}
       >
         <FormField label="Môn học / Học phần">
           {readOnly ? (
@@ -918,7 +918,7 @@ function AiGenerateDialog({
       setConcept('');
       setTopic('');
     } catch (err) {
-      toast.error((err as ApiError)?.message || 'Tạo lộ trình bằng AI thất bại');
+      toast.error(describeApiError(err, 'Tạo lộ trình bằng AI thất bại'));
     } finally {
       setGenerating(false);
     }
@@ -991,10 +991,10 @@ export default function PlanTemplateAdmin() {
     if (!deleting) return;
     try {
       await removePlanTemplate(deleting._id);
-      toast.success(`Đã xoá lộ trình mẫu "${deleting.title}"`);
+      toast.success('Xóa lộ trình mẫu thành công');
       reload();
     } catch (err) {
-      toast.error((err as ApiError)?.message || 'Xoá lộ trình mẫu thất bại');
+      toast.error(describeApiError(err, 'Xoá lộ trình mẫu thất bại'));
     } finally {
       setDeleting(null);
     }
@@ -1004,12 +1004,12 @@ export default function PlanTemplateAdmin() {
     if (!publishing) return;
     setPublishSubmitting(true);
     try {
-      await publishPlanTemplate(publishing._id, changeLog || undefined);
-      toast.success(`Đã xuất bản "${publishing.title}"`);
+      const published = await publishPlanTemplate(publishing._id, changeLog || undefined);
+      toast.success(`Đã xuất bản lộ trình mẫu (phiên bản ${published.version})`);
       setPublishing(null);
       reload();
     } catch (err) {
-      toast.error((err as ApiError)?.message || 'Xuất bản thất bại');
+      toast.error(describeApiError(err, 'Xuất bản thất bại'));
     } finally {
       setPublishSubmitting(false);
     }
@@ -1021,7 +1021,7 @@ export default function PlanTemplateAdmin() {
       toast.success(`Đã lưu trữ "${row.title}"`);
       reload();
     } catch (err) {
-      toast.error((err as ApiError)?.message || 'Lưu trữ thất bại');
+      toast.error(describeApiError(err, 'Lưu trữ thất bại'));
     }
   };
 
@@ -1182,8 +1182,8 @@ export default function PlanTemplateAdmin() {
       <ConfirmDialog
         open={!!deleting}
         onOpenChange={(v) => !v && setDeleting(null)}
-        title="Xoá lộ trình mẫu?"
-        description={`Lộ trình "${deleting?.title ?? ''}" sẽ bị xoá khỏi danh sách cho sinh viên chọn.`}
+        title="Xóa lộ trình mẫu?"
+        description={`${deleting?.title ?? 'Lộ trình mẫu này'} sẽ bị xóa khỏi hệ thống.`}
         onConfirm={handleDelete}
       />
       <PromptDialog
@@ -1201,10 +1201,14 @@ export default function PlanTemplateAdmin() {
           try {
             const items = JSON.parse(raw);
             const res = await importPlanTemplates(items);
-            toast.success(`Đã nhập ${res.createdCount} lộ trình mẫu, ${res.errorCount} lỗi`);
+            toast.success(
+              res.errorCount
+                ? `Nhập thành công ${res.createdCount} lộ trình mẫu, ${res.errorCount} lỗi`
+                : `Nhập thành công ${res.createdCount} lộ trình mẫu`,
+            );
             reload();
           } catch (err) {
-            throw new Error((err as ApiError)?.message || 'JSON không hợp lệ hoặc nhập lộ trình thất bại');
+            throw new Error(describeApiError(err, 'JSON không hợp lệ hoặc nhập lộ trình thất bại'));
           }
         }}
       />

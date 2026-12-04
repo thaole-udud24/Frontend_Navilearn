@@ -72,7 +72,7 @@ export default function AdminDataRetentionItemsPage() {
       const text = await file.text();
       const rows = parseCsv(text);
       if (rows.length === 0) {
-        toast.error('Tệp CSV không có dòng dữ liệu nào');
+        toast.error('Tệp không có dòng dữ liệu nào');
         return;
       }
       const result = await importConcepts(
@@ -84,9 +84,9 @@ export default function AdminDataRetentionItemsPage() {
         })),
       );
       if (result.errorCount === 0) {
-        toast.success(`Đã nhập ${result.createdCount} khái niệm mới`);
+        toast.success(`Nhập thành công ${result.createdCount} dòng, 0 dòng lỗi`);
       } else {
-        toast.warning(`Đã nhập ${result.createdCount} dòng, ${result.errorCount} dòng lỗi (xem console)`);
+        toast.warning(`Nhập thành công ${result.createdCount} dòng, ${result.errorCount} dòng lỗi (xem console)`);
         // eslint-disable-next-line no-console
         console.warn('Lỗi nhập khái niệm:', result.errors);
       }

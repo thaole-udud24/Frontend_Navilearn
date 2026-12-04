@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
 import { toast } from 'sonner';
+import { describeApiError, toApiError } from '@/services/apiError';
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import {
   Archive,
@@ -117,6 +118,13 @@ const COURSE_CARD_TONE: Record<StatTone, CardTone> = {
 const TONE_CYCLE: StatTone[] = ['blue', 'teal', 'lavender', 'peach'];
 function toneForIndex(index: number): StatTone {
   return TONE_CYCLE[index % TONE_CYCLE.length];
+}
+
+// BUG-02: customColor was saved by PersonalSubjectDialog but never read back when rendering the
+// card — it always used the index-based cycle instead. CUSTOM_COLORS' values are the same StatTone
+// keys as COURSE_CARD_TONE, so a saved color can be used directly once validated.
+function toneForCourse(customColor: string | undefined, index: number): StatTone {
+  return customColor && customColor in COURSE_CARD_TONE ? (customColor as StatTone) : toneForIndex(index);
 }
 
 function formatDuration(minutes: number) {
@@ -346,14 +354,13 @@ function PersonalSubjectDialog({ record, enrolledConceptIds, onClose, onSaved }:
       throw new Error('Không thể chỉnh sửa môn học này');
     },
     onSuccess: () => {
-      toast.success(pickCatalog ? 'Đã thêm môn học' : mode === 'create' ? 'Đã tạo môn học của bạn' : 'Đã lưu thay đổi');
+      toast.success(mode === 'edit' ? 'Cập nhật môn học thành công' : 'Thêm môn học thành công');
       onClose();
       onSaved();
     },
-    onError: () => {
-      if (pickCatalog) toast.error('Thêm môn học thất bại — có thể bạn đã thêm môn này rồi');
-      else if (mode === 'create') toast.error('Tạo môn học thất bại — có thể bạn đã có môn cùng tên');
-      else toast.error('Lưu thay đổi thất bại');
+    onError: (error: unknown) => {
+      const apiErr = toApiError(error);
+      toast.error(apiErr.code === 'ALREADY_ADDED' ? 'Bạn đã thêm môn này rồi' : apiErr.message);
     },
   });
 
@@ -445,7 +452,7 @@ function RecoverSubjectsDialog({ open, onOpenChange, archived, onRestored }: {
       void queryClient.invalidateQueries({ queryKey: studentSubjectKeys.all });
       onRestored();
     },
-    onError: () => toast.error('Khôi phục thất bại'),
+    onError: (err: unknown) => toast.error(describeApiError(err, 'Khôi phục thất bại')),
   });
 
   return (
@@ -772,13 +779,13 @@ export default function CoursesPage() {
       setRemoving(null);
       invalidate();
     },
-    onError: () => toast.error('Xóa môn học thất bại'),
+    onError: (err) => toast.error(describeApiError(err, 'Xóa môn học thất bại')),
   });
 
   const archiveMutation = useMutation({
     mutationFn: (id: string) => updateStudentSubject(id, { archived: true }),
     onSuccess: () => { toast.success('Đã lưu trữ môn học'); invalidate(); },
-    onError: () => toast.error('Lưu trữ môn học thất bại'),
+    onError: (err: unknown) => toast.error(describeApiError(err, 'Lưu trữ môn học thất bại')),
   });
 
   const askDelete = (subject: StudentSubject) => {
@@ -847,23 +854,31 @@ export default function CoursesPage() {
 
   const selectedSubjectId = useSubjectStore((s) => s.selectedSubjectId);
 
-  const filtered = useMemo(() => {
+  // BUG-03: tab counts must reflect the subject/search filters (just not the tab itself), otherwise
+  // "Tất cả (N)" keeps showing the unfiltered total while the list below is already filtered down.
+  const preTabFiltered = useMemo(() => {
     let items = cards;
     if (selectedSubjectId) items = items.filter((c) => c.conceptId === selectedSubjectId);
-    if (tab !== 'all') items = items.filter((c) => c.status === tab);
     if (search.trim()) {
       const q = search.trim().toLowerCase();
       items = items.filter((c) => c.name.toLowerCase().includes(q));
     }
-    return [...items].sort((a, b) =>
-      sort === 'name'
-        ? a.name.localeCompare(b.name, 'vi')
-        : b.subject.createdAt.localeCompare(a.subject.createdAt),
-    );
-  }, [cards, selectedSubjectId, tab, search, sort]);
+    return items;
+  }, [cards, selectedSubjectId, search]);
 
-  const activeCount = cards.filter((c) => c.status === 'active').length;
-  const doneCount = cards.filter((c) => c.status === 'done').length;
+  const filtered = useMemo(() => {
+    const items = tab === 'all' ? preTabFiltered : preTabFiltered.filter((c) => c.status === tab);
+    // BUG-02: a pinned (favorite) subject must float to the top regardless of the chosen sort.
+    return [...items].sort((a, b) => {
+      if (a.subject.pinned !== b.subject.pinned) return a.subject.pinned ? -1 : 1;
+      return sort === 'name'
+        ? a.name.localeCompare(b.name, 'vi')
+        : b.subject.createdAt.localeCompare(a.subject.createdAt);
+    });
+  }, [preTabFiltered, tab, sort]);
+
+  const activeCount = preTabFiltered.filter((c) => c.status === 'active').length;
+  const doneCount = preTabFiltered.filter((c) => c.status === 'done').length;
   const withPlan = cards.filter((c) => !!c.planTitle);
   const avgCompletion = withPlan.length
     ? Math.round(withPlan.reduce((sum, c) => sum + c.percent, 0) / withPlan.length)
@@ -1042,7 +1057,7 @@ export default function CoursesPage() {
               <TabsList className="grid h-auto w-full grid-cols-3 sm:inline-flex sm:h-10 sm:w-auto">
                 {(['all', 'active', 'done'] as const).map((t) => (
                   <TabsTrigger key={t} value={t} className="min-w-0 whitespace-normal px-1 text-center text-xs sm:whitespace-nowrap sm:px-3 sm:text-sm">
-                    {TAB_LABEL[t]} ({t === 'all' ? cards.length : t === 'active' ? activeCount : doneCount})
+                    {TAB_LABEL[t]} ({t === 'all' ? preTabFiltered.length : t === 'active' ? activeCount : doneCount})
                   </TabsTrigger>
                 ))}
               </TabsList>
@@ -1213,7 +1228,7 @@ export default function CoursesPage() {
                 <CourseCard
                   key={c.subject._id}
                   data={c}
-                  tone={toneForIndex(i)}
+                  tone={toneForCourse(c.subject.customColor, i)}
                   motifIndex={i}
                   onCta={() =>
                     c.goalCount === 0

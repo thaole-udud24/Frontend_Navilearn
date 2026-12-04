@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, X } from 'lucide-react';
 import { toast } from 'sonner';
+import { describeApiError } from '@/services/apiError';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { DetailFieldValue, FormField } from '@/components/DialogForm';
@@ -79,7 +80,7 @@ export function ConceptRecordDialog({ target, onClose, onSaved }: {
   async function submit() {
     if (mode === 'view' || waitingForRecord || submitting) return;
     if (!name.trim()) {
-      toast.error('Vui lòng nhập tên kiến thức');
+      toast.error('Tên kiến thức không được để trống');
       return;
     }
     const input = {
@@ -92,16 +93,16 @@ export function ConceptRecordDialog({ target, onClose, onSaved }: {
     try {
       if (target.mode === 'create') {
         await createConcept({ ...input, parentConcept: parentId || undefined });
-        toast.success('Đã tạo kiến thức mới');
+        toast.success('Thêm kiến thức thành công');
       } else {
         await updateConcept(target.conceptId, { ...input, parentConcept: parentId || null });
-        toast.success('Đã cập nhật kiến thức');
+        toast.success('Cập nhật kiến thức thành công');
       }
       void queryClient.invalidateQueries({ queryKey: knowledgeKeys.all, refetchType: 'none' });
       onSaved();
       onClose();
-    } catch {
-      toast.error(`${mode === 'create' ? 'Tạo' : 'Cập nhật'} kiến thức thất bại. Kiểm tra lại kiến thức cha, tiên quyết và liên quan.`);
+    } catch (err) {
+      toast.error(describeApiError(err, `${mode === 'create' ? 'Thêm' : 'Cập nhật'} kiến thức thất bại`));
     } finally {
       setSubmitting(false);
     }

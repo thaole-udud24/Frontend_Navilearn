@@ -35,7 +35,7 @@ export default function AiOperationsAdmin() {
   const resolve = useMutation({
     mutationFn: ({ id, note }: { id: string; note: string }) => resolveAiAnswerReport(id, note),
     onSuccess: () => {
-      toast.success('Đã xử lý báo cáo');
+      toast.success('Đã đánh dấu đã xử lý');
       void client.invalidateQueries({ queryKey: ['ai-answer-reports'] });
     },
     onError: () => toast.error('Không xử lý được báo cáo'),

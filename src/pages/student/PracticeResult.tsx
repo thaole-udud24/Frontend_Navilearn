@@ -12,7 +12,7 @@ import { StatCard } from '@/components/StatCard';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { getAssessment, startRetryWrongItems } from '@/services/assessment';
-import type { ApiError } from '@/services/apiError';
+import { describeApiError } from '@/services/apiError';
 import { NextBestActionCard } from './components/NextBestActionCard';
 import { AssessmentDialog } from './components/AssessmentDialog';
 import { ExamReadinessCard, useExamReadiness } from './components/ExamReadinessCard';
@@ -40,7 +40,7 @@ export default function PracticeResultPage() {
   const retryMutation = useMutation({
     mutationFn: (concept: string) => startRetryWrongItems(concept),
     onSuccess: (a) => setRetryOpenId(a._id),
-    onError: (err) => toast.error((err as ApiError).message || 'Không thể bắt đầu luyện lại'),
+    onError: (err) => toast.error(describeApiError(err, 'Không thể bắt đầu luyện lại')),
   });
 
   const correctCount = attempt?.answers.filter((a) => a.isCorrect).length ?? 0;

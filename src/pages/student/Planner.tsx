@@ -75,7 +75,7 @@ import { RoadmapTree } from './components/RoadmapTree';
 import { SessionQuizDialog } from './components/SessionQuizDialog';
 import { AssessmentDialog } from './components/AssessmentDialog';
 import { ROLE_LABEL } from './MyDocuments';
-import type { ApiError } from '@/services/apiError';
+import { describeApiError } from '@/services/apiError';
 
 const conceptName = (c: Goal['concept']) => (typeof c === 'string' ? c : c.name);
 
@@ -225,7 +225,7 @@ function GoalWizardDialog({
   const placementMutation = useMutation({
     mutationFn: () => startPlacementCheck(concept),
     onSuccess: (attempt) => setPlacementAttemptId(attempt._id),
-    onError: (err) => toast.error((err as ApiError).message || 'Không thể bắt đầu bài đầu vào — có thể chưa có câu hỏi cho môn này'),
+    onError: (err) => toast.error(describeApiError(err, 'Không thể bắt đầu bài đầu vào — có thể chưa có câu hỏi cho môn này')),
   });
 
   // Step 3 "Kho chung": shared/admin tài liệu for this subject.
@@ -251,7 +251,7 @@ function GoalWizardDialog({
       setDocSource('mine');
       refetchDocs();
     },
-    onError: (err) => toast.error((err as ApiError).message || 'Tải tài liệu thất bại'),
+    onError: (err) => toast.error(describeApiError(err, 'Tải tài liệu thất bại')),
   });
 
   const reset = () => {
@@ -352,7 +352,7 @@ function GoalWizardDialog({
       setDraftId(draft._id);
       setOverlapWarning(draft.overlapWarning ?? null);
     },
-    onError: (err) => toast.error((err as ApiError).message || 'Không thể lưu nháp'),
+    onError: (err) => toast.error(describeApiError(err, 'Không thể lưu nháp')),
   });
 
   // Step 2 "Thời gian": debounced overlap check — re-saving the draft is cheaper than a dedicated
@@ -398,7 +398,7 @@ function GoalWizardDialog({
         // Mục tiêu đã kích hoạt thành công; đề xuất lộ trình lỗi (vd. AI lỗi + không có mẫu) không
         // nên làm mất mục tiêu vừa tạo — báo riêng, sinh viên có thể thử lại từ màn Lộ trình.
         toast.error(
-          (err as ApiError).message || 'Đã tạo mục tiêu nhưng chưa tạo được lộ trình — thử lại ở màn Lộ trình',
+          describeApiError(err, 'Đã tạo mục tiêu nhưng chưa tạo được lộ trình — thử lại ở màn Lộ trình'),
         );
       }
       return goal;
@@ -410,10 +410,18 @@ function GoalWizardDialog({
       onActivated(goal);
       reset();
     },
-    onError: (err) => toast.error((err as ApiError).message || 'Tạo mục tiêu thất bại'),
+    onError: (err) => toast.error(describeApiError(err, 'Tạo mục tiêu thất bại')),
   });
 
-  const canNext = [!!concept, !!startDate && !!deadline && !!minutesPerDay, true, true][step];
+  // examName/targetScore are required by the backend's activateGoalSchema (the wizard's "5 required
+  // questions") but had no required-field gate here, so a blank exam name only surfaced as a raw
+  // "Validation failed" toast at the final step — gate it at step 0 instead.
+  const canNext = [
+    !!concept && examName.trim().length > 0 && targetScore.trim().length > 0,
+    !!startDate && !!deadline && !!minutesPerDay,
+    true,
+    true,
+  ][step];
 
   const steps: StepperStep[] = WIZARD_STEPS.map((label, i) => ({
     key: String(i),
@@ -451,13 +459,18 @@ function GoalWizardDialog({
         <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pr-1">
           {step === 0 && (
             <>
-              <ConceptSelect
-                value={concept}
-                onChange={setConcept}
-                parentConcept={null}
-                placeholder="Chọn môn học"
-                disabled={!!initialConcept}
-              />
+              <div>
+                <p className="mb-1 text-xs text-muted-foreground">
+                  Môn học <span className="text-danger">*</span>
+                </p>
+                <ConceptSelect
+                  value={concept}
+                  onChange={setConcept}
+                  parentConcept={null}
+                  placeholder="Chọn môn học"
+                  disabled={!!initialConcept}
+                />
+              </div>
               {/* WP-06 (BR-N09) / LUONG_E2E_DON_GIAN việc 1: ô chọn loại kỳ thi, trước đây không có
                   nên server luôn tự gán 'other'. */}
               <Select value={examType} onValueChange={(v) => setExamType(v as typeof examType)}>
@@ -471,10 +484,17 @@ function GoalWizardDialog({
                   <SelectItem value="other">Khác</SelectItem>
                 </SelectContent>
               </Select>
-              <Input placeholder="Nhập tên kỳ thi" value={examName} onChange={(e) => setExamName(e.target.value)} />
+              <div>
+                <p className="mb-1 text-xs text-muted-foreground">
+                  Tên kỳ thi <span className="text-danger">*</span>
+                </p>
+                <Input placeholder="VD: Giữa kỳ Xác suất thống kê" value={examName} onChange={(e) => setExamName(e.target.value)} />
+              </div>
 
               <div>
-                <p className="mb-1 text-xs text-muted-foreground">Điểm mong muốn (thang điểm 10)</p>
+                <p className="mb-1 text-xs text-muted-foreground">
+                  Điểm mong muốn (thang điểm 10) <span className="text-danger">*</span>
+                </p>
                 <div className="flex items-center gap-3">
                   <input
                     type="range"
@@ -564,17 +584,23 @@ function GoalWizardDialog({
             <>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <p className="mb-1 text-xs text-muted-foreground">Ngày bắt đầu ôn</p>
-                  <Input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} placeholder="Nhập ngày bắt đầu ôn" />
+                  <p className="mb-1 text-xs text-muted-foreground">
+                    Ngày bắt đầu ôn <span className="text-danger">*</span>
+                  </p>
+                  <Input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
                 </div>
                 <div>
-                  <p className="mb-1 text-xs text-muted-foreground">Ngày thi / kết thúc ôn</p>
-                  <Input type="date" value={deadline} onChange={(e) => setDeadline(e.target.value)} placeholder="Nhập ngày thi" />
+                  <p className="mb-1 text-xs text-muted-foreground">
+                    Ngày thi / kết thúc ôn <span className="text-danger">*</span>
+                  </p>
+                  <Input type="date" value={deadline} onChange={(e) => setDeadline(e.target.value)} />
                 </div>
               </div>
 
               <div>
-                <p className="mb-1 text-xs text-muted-foreground">Số phút ôn mỗi ngày</p>
+                <p className="mb-1 text-xs text-muted-foreground">
+                  Số phút ôn mỗi ngày <span className="text-danger">*</span>
+                </p>
                 <div className="flex items-center gap-3">
                   <input
                     type="range"
@@ -928,14 +954,14 @@ function SessionForm({ planId, onCreated }: { planId: string; onCreated: () => v
         durationMin: Number(durationMin),
       }),
     onSuccess: () => {
-      toast.success('Đã thêm buổi học');
+      toast.success('Thêm buổi học thành công');
       setOpen(false);
       setTitle('');
       setConcept('');
       setStartAt('');
       onCreated();
     },
-    onError: (err) => toast.error((err as ApiError).message || 'Buổi học bị trùng giờ hoặc không hợp lệ'),
+    onError: (err) => toast.error(describeApiError(err, 'Buổi học bị trùng giờ hoặc không hợp lệ')),
   });
 
   return (
@@ -1055,8 +1081,8 @@ function ProposedPlanCard({
 }: {
   plan: Plan;
   matchedGoal?: Goal;
-  onConfirm: () => void;
-  onCancel: () => void;
+  onConfirm: (acceptRisk?: boolean) => void;
+  onCancel: (reason: 'too_heavy' | 'too_little_time' | 'wrong_scope' | 'other') => void;
   onSaveExamScope: (value: string) => void;
   confirming: boolean;
   cancelling: boolean;
@@ -1066,6 +1092,9 @@ function ProposedPlanCard({
   const [draftSaved, setDraftSaved] = useState(false);
   const [editingScope, setEditingScope] = useState(false);
   const [scopeDraft, setScopeDraft] = useState(matchedGoal?.examScope ?? '');
+  const [riskAccepted, setRiskAccepted] = useState(false);
+  const [rejectReason, setRejectReason] = useState<'too_heavy' | 'too_little_time' | 'wrong_scope' | 'other'>('other');
+  const isRed = plan.feasibility === 'red';
 
   const totalMinutes = plan.sessions.reduce((sum, s) => sum + s.durationMin, 0);
   const hours = Math.round((totalMinutes / 60) * 10) / 10;
@@ -1259,18 +1288,46 @@ function ProposedPlanCard({
         </div>
       </div>
 
+      {isRed && (
+        <label className="flex items-center gap-2 rounded-control border border-warning/40 bg-warning/5 p-3 text-xs text-foreground">
+          <input
+            type="checkbox"
+            checked={riskAccepted}
+            onChange={(e) => setRiskAccepted(e.target.checked)}
+            className="h-4 w-4"
+          />
+          Tôi hiểu rủi ro: quỹ thời gian không đủ cho nội dung cốt lõi của lộ trình này.
+        </label>
+      )}
+
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2">
         <p className="text-xs text-muted-foreground">
           Chỉ có hiệu lực khi bạn xác nhận. Lộ trình giúp bạn chuẩn bị; hệ thống không đảm bảo kết quả thi.
         </p>
-        <div className="flex shrink-0 gap-2">
-          <Button type="button" variant="outline" size="sm" disabled={cancelling} onClick={onCancel}>
+        <div className="flex shrink-0 items-center gap-2">
+          <Select value={rejectReason} onValueChange={(v) => setRejectReason(v as typeof rejectReason)}>
+            <SelectTrigger className="h-8 w-[180px] text-xs">
+              <SelectValue placeholder="Lý do chỉnh sửa lại" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="too_heavy">Quá nặng</SelectItem>
+              <SelectItem value="too_little_time">Không đủ thời gian</SelectItem>
+              <SelectItem value="wrong_scope">Sai phạm vi</SelectItem>
+              <SelectItem value="other">Khác</SelectItem>
+            </SelectContent>
+          </Select>
+          <Button type="button" variant="outline" size="sm" disabled={cancelling} onClick={() => onCancel(rejectReason)}>
             Chỉnh sửa lại
           </Button>
           <Button type="button" variant="ghost" size="sm" onClick={() => setDraftSaved(true)}>
             Lưu nháp
           </Button>
-          <Button type="button" size="sm" disabled={confirming} onClick={onConfirm}>
+          <Button
+            type="button"
+            size="sm"
+            disabled={confirming || (isRed && !riskAccepted)}
+            onClick={() => onConfirm(isRed ? riskAccepted : undefined)}
+          >
             Xác nhận và kích hoạt
           </Button>
         </div>
@@ -1313,6 +1370,7 @@ export default function PlannerPage() {
   const plans = plansRes?.data ?? [];
   const activePlan = plans.find((p) => p.status === 'active');
   const proposedPlans = plans.filter((p) => p.status === 'proposed');
+  const expiredPlans = plans.filter((p) => p.status === 'expired');
 
   const { data: goalsRes, refetch: refetchGoals } = useQuery({
     queryKey: planningKeys.goals({ limit: 50, subjectId: selectedSubjectId ?? undefined }),
@@ -1345,47 +1403,50 @@ export default function PlannerPage() {
       if (minutesPerDay && activePlan?.goal) await updateGoal(activePlan.goal, { minutesPerDay });
       return replan(activePlan!._id);
     },
-    onSuccess: ({ reason, shortfall: missing, tier }) => {
+    onSuccess: ({ shortfall: missing, tier }) => {
       setShortfall(missing);
       // WP-14: cấp 'reschedule' đã tự áp dụng thẳng (không cần xác nhận); 'repath' vẫn là đề xuất
       // chờ xác nhận như trước.
-      toast.success(tier === 'reschedule' ? `Đã tự động dời lịch — ${reason}` : `Đã đề xuất xếp lại lịch — ${reason}`);
+      toast.success(
+        tier === 'reschedule'
+          ? 'Đã tự động dời lịch, bạn có thể hoàn tác trong 24 giờ'
+          : 'Đã đề xuất xếp lại lịch, vui lòng xác nhận',
+      );
       invalidatePlans();
     },
-    onError: (err) => toast.error((err as ApiError).message || 'Xếp lại lịch thất bại'),
+    onError: (err) => toast.error(describeApiError(err, 'Xếp lại lịch thất bại')),
   });
 
   // WP-14 (BR-N06.3).
   const undoRescheduleMutation = useMutation({
     mutationFn: (id: string) => undoReschedule(id),
     onSuccess: () => {
-      toast.success('Đã hoàn tác, lịch trở về trước khi tự dời');
+      toast.success('Đã hoàn tác, lịch trở về như trước');
       invalidatePlans();
     },
-    onError: (err) => toast.error((err as ApiError).message || 'Hoàn tác thất bại'),
+    onError: (err) => toast.error(describeApiError(err, 'Hoàn tác thất bại')),
   });
 
   const confirmMutation = useMutation({
-    mutationFn: (id: string) => confirmPlan(id),
+    mutationFn: ({ id, acceptRisk }: { id: string; acceptRisk?: boolean }) => confirmPlan(id, acceptRisk),
     onSuccess: () => {
-      toast.success('Đã xác nhận kế hoạch mới');
+      toast.success('Đã xác nhận lộ trình, chúc bạn học tốt');
       setShortfall(null);
       invalidatePlans();
     },
-    onError: (err) => toast.error((err as ApiError).message || 'Xác nhận kế hoạch thất bại'),
+    onError: (err) => toast.error(describeApiError(err, 'Xác nhận kế hoạch thất bại')),
   });
 
-  // WP-12 (BR-N05.2): từ chối có lý do thay vì xóa cứng — giữ lịch sử, không gọi lại AI. Nút giữ
-  // nguyên hành vi một-cú-bấm "Chỉnh sửa lại" như trước; lý do mặc định 'other' (chưa có màn chọn
-  // lý do riêng — xem đặc tả 5.1 bước 3 nếu cần làm đủ 4 lý do sau này).
+  // WP-12 (BR-N05.2): từ chối có lý do thay vì xóa cứng — giữ lịch sử, không gọi lại AI.
   const cancelProposedMutation = useMutation({
-    mutationFn: (id: string) => rejectPlan(id, 'other'),
+    mutationFn: ({ id, reason }: { id: string; reason: 'too_heavy' | 'too_little_time' | 'wrong_scope' | 'other' }) =>
+      rejectPlan(id, reason),
     onSuccess: () => {
       toast.success('Đã hủy đề xuất');
       setShortfall(null);
       invalidatePlans();
     },
-    onError: (err) => toast.error((err as ApiError).message || 'Hủy đề xuất thất bại'),
+    onError: (err) => toast.error(describeApiError(err, 'Hủy đề xuất thất bại')),
   });
 
   // Phase D preview's "Sửa phạm vi" — reuses the existing updateGoal endpoint/mutation (Phase C),
@@ -1397,7 +1458,7 @@ export default function PlannerPage() {
       toast.success('Đã cập nhật phạm vi kiến thức thi');
       invalidatePlans();
     },
-    onError: (err) => toast.error((err as ApiError).message || 'Cập nhật phạm vi thất bại'),
+    onError: (err) => toast.error(describeApiError(err, 'Cập nhật phạm vi thất bại')),
   });
 
   const createPlanMutation = useMutation({
@@ -1407,7 +1468,7 @@ export default function PlannerPage() {
       setNewPlanTitle('');
       invalidatePlans();
     },
-    onError: (err) => toast.error((err as ApiError).message || 'Tạo kế hoạch thất bại'),
+    onError: (err) => toast.error(describeApiError(err, 'Tạo kế hoạch thất bại')),
   });
 
   const sessionActionMutation = useMutation({
@@ -1418,8 +1479,23 @@ export default function PlannerPage() {
         status: action.type === 'done' ? 'done' : 'cancelled',
       });
     },
-    onSuccess: () => invalidatePlans(),
-    onError: (err) => toast.error((err as ApiError).message || 'Cập nhật buổi học thất bại'),
+    onSuccess: (_data, action) => {
+      if (action.type === 'done') toast.success('Đã hoàn thành buổi học');
+      if (action.type === 'remove') toast.success('Xóa buổi học thành công');
+      invalidatePlans();
+    },
+    onError: (err) => toast.error(describeApiError(err, 'Cập nhật buổi học thất bại')),
+  });
+
+  // F-? (BR-N05.x): một đề xuất quá hạn trước khi sinh viên xác nhận — cho tạo lại ngay từ banner
+  // thay vì chỉ ẩn lặng lẽ.
+  const recreateProposalMutation = useMutation({
+    mutationFn: (goalId: string) => createProposal(goalId),
+    onSuccess: () => {
+      toast.success('Đã tạo lại đề xuất lộ trình');
+      invalidatePlans();
+    },
+    onError: (err) => toast.error(describeApiError(err, 'Tạo lại đề xuất thất bại')),
   });
 
   const generatePlanMutation = useMutation({
@@ -1432,7 +1508,7 @@ export default function PlannerPage() {
       );
       invalidatePlans();
     },
-    onError: (err) => toast.error((err as ApiError).message || 'Tạo lộ trình bằng AI thất bại'),
+    onError: (err) => toast.error(describeApiError(err, 'Tạo lộ trình bằng AI thất bại')),
   });
 
   // "Tự thiết kế": chỉ một kế hoạch đang hoạt động cùng lúc — nếu đã có, hướng dẫn thêm buổi học
@@ -1443,7 +1519,7 @@ export default function PlannerPage() {
       toast.success('Đã tạo kế hoạch — thêm buổi học ở mục Lịch học bên dưới');
       invalidatePlans();
     },
-    onError: (err) => toast.error((err as ApiError).message || 'Tạo kế hoạch thất bại'),
+    onError: (err) => toast.error(describeApiError(err, 'Tạo kế hoạch thất bại')),
   });
 
   const handleManualDesign = (goal: Goal) => {
@@ -1457,10 +1533,10 @@ export default function PlannerPage() {
   const deleteGoalMutation = useMutation({
     mutationFn: (id: string) => removeGoal(id),
     onSuccess: () => {
-      toast.success('Đã xoá mục tiêu');
+      toast.success('Xóa mục tiêu thành công');
       refetchGoals();
     },
-    onError: (err) => toast.error((err as ApiError).message || 'Xoá mục tiêu thất bại'),
+    onError: (err) => toast.error(describeApiError(err, 'Xóa mục tiêu thất bại')),
     onSettled: () => setDeletingGoal(null),
   });
 
@@ -1472,7 +1548,7 @@ export default function PlannerPage() {
       setPausingGoal(null);
       setPauseReason('');
     },
-    onError: (err) => toast.error((err as ApiError).message || 'Tạm dừng mục tiêu thất bại'),
+    onError: (err) => toast.error(describeApiError(err, 'Tạm dừng mục tiêu thất bại')),
   });
 
   const resumeGoalMutation = useMutation({
@@ -1481,20 +1557,20 @@ export default function PlannerPage() {
       toast.success('Đã tiếp tục mục tiêu');
       refetchGoals();
     },
-    onError: (err) => toast.error((err as ApiError).message || 'Tiếp tục mục tiêu thất bại'),
+    onError: (err) => toast.error(describeApiError(err, 'Tiếp tục mục tiêu thất bại')),
   });
 
   const closeGoalMutation = useMutation({
     mutationFn: ({ id, score, note }: { id: string; score?: number; note?: string }) =>
       closeGoal(id, { examResultScore: score, closingNote: note }),
     onSuccess: () => {
-      toast.success('Đã đóng mục tiêu ôn thi');
+      toast.success('Đã đóng mục tiêu');
       refetchGoals();
       setClosingGoal(null);
       setExamResultScore('');
       setClosingNote('');
     },
-    onError: (err) => toast.error((err as ApiError).message || 'Đóng mục tiêu thất bại'),
+    onError: (err) => toast.error(describeApiError(err, 'Đóng mục tiêu thất bại')),
   });
 
   const scheduleItems: ScheduleItem[] = (activePlan?.sessions ?? [])
@@ -1607,6 +1683,21 @@ export default function PlannerPage() {
               </div>
             )}
 
+            {expiredPlans.map((p) => (
+              <div key={p._id} className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-warning/30 bg-warning/5 p-4">
+                <p className="text-sm font-medium text-foreground">Đề xuất đã hết hạn, bạn có thể tạo lại</p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={recreateProposalMutation.isPending && recreateProposalMutation.variables === p.goal}
+                  onClick={() => p.goal && recreateProposalMutation.mutate(p.goal)}
+                >
+                  Tạo lại đề xuất
+                </Button>
+              </div>
+            ))}
+
             {proposedPlans.length > 0 && (
               <div className="flex flex-col gap-3 rounded-card border border-warning/30 bg-warning/5 p-4">
                 <h3 className="font-semibold text-foreground">Đề xuất kế hoạch mới cần xác nhận</h3>
@@ -1646,8 +1737,8 @@ export default function PlannerPage() {
                       confirming={confirmMutation.isPending}
                       cancelling={cancelProposedMutation.isPending}
                       savingExamScope={updateExamScopeMutation.isPending}
-                      onConfirm={() => confirmMutation.mutate(p._id)}
-                      onCancel={() => cancelProposedMutation.mutate(p._id)}
+                      onConfirm={(acceptRisk) => confirmMutation.mutate({ id: p._id, acceptRisk })}
+                      onCancel={(reason) => cancelProposedMutation.mutate({ id: p._id, reason })}
                       onSaveExamScope={(examScope) =>
                         matchedGoal && updateExamScopeMutation.mutate({ goalId: matchedGoal._id, examScope })
                       }
@@ -1960,8 +2051,8 @@ export default function PlannerPage() {
       <ConfirmDialog
         open={!!deletingGoal}
         onOpenChange={(v) => !v && setDeletingGoal(null)}
-        title="Xoá mục tiêu học tập?"
-        description={`Mục tiêu "${deletingGoal?.title ?? ''}" sẽ bị xoá.`}
+        title="Xóa mục tiêu?"
+        description={`${deletingGoal?.title ?? 'Mục tiêu này'} sẽ bị xóa khỏi hệ thống.`}
         onConfirm={() => deletingGoal && deleteGoalMutation.mutate(deletingGoal._id)}
       />
 

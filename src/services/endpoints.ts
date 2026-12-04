@@ -76,10 +76,6 @@ export const ENDPOINTS = {
     rejectQuestionDraft: (id: string) => `/ai-assist-items/admin/question-drafts/${id}/reject`,
   },
   aiConfigItems: {
-    list: '/ai-config-items',
-    create: '/ai-config-items',
-    detail: (id: string) => `/ai-config-items/${id}`,
-    updateStatus: (id: string) => `/ai-config-items/${id}/status`,
     current: '/ai-config-items/current',
     feature: (feature: string) => `/ai-config-items/current/features/${feature}`,
     test: '/ai-config-items/current/test',
@@ -111,6 +107,7 @@ export const ENDPOINTS = {
   },
   dataOps: {
     backups: '/data-ops/backups',
+    expiredCount: '/data-ops/backups/expired-count',
     cleanup: '/data-ops/backups/cleanup',
     restore: (id: string) => `/data-ops/backups/${id}/restore`,
     policy: '/data-ops/policy',

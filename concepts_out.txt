@@ -1,0 +1,51 @@
+50
+Phân phối nhị thức và Poisson | parent={'_id': '6b11a5e3e07ad3afe6e7f26a', 'name': 'Các phân phối quan trọng'} | id=6b11a5e3e07ad3afe6e7f26e
+Biến ngẫu nhiên rời rạc | parent={'_id': '6b11a5e2e07ad3afe6e7f250', 'name': 'Biến ngẫu nhiên'} | id=6b11a5e2e07ad3afe6e7f254
+Biến cố và xác suất | parent={'_id': '6b11a5e1e07ad3afe6e7f236', 'name': 'Xác suất cơ bản'} | id=6b11a5e1e07ad3afe6e7f23a
+Xác suất cơ bản | parent={'_id': '6b11a5e1e07ad3afe6e7f234', 'name': 'Xác suất thống kê'} | id=6b11a5e1e07ad3afe6e7f236
+Giá trị riêng, vectơ riêng | parent={'_id': '6b11a5dfe07ad3afe6e7f214', 'name': 'Giá trị riêng và chéo hóa'} | id=6b11a5e0e07ad3afe6e7f218
+Hạng ma trận và định lý Kronecker–Capelli | parent={'_id': '6b11a5dfe07ad3afe6e7f1fa', 'name': 'Hệ phương trình tuyến tính'} | id=6b11a5dfe07ad3afe6e7f1fe
+Ma trận và các phép toán | parent={'_id': '6b11a5dee07ad3afe6e7f1e0', 'name': 'Ma trận và định thức'} | id=6b11a5dee07ad3afe6e7f1e4
+Ma trận và định thức | parent={'_id': '6b11a5dee07ad3afe6e7f1de', 'name': 'Đại số tuyến tính'} | id=6b11a5dee07ad3afe6e7f1e0
+Phương trình vi phân cấp 1 | parent={'_id': '6b11a5dce07ad3afe6e7f1be', 'name': 'Phương trình vi phân'} | id=6b11a5dce07ad3afe6e7f1c2
+Tích phân kép | parent={'_id': '6b11a5dce07ad3afe6e7f1a4', 'name': 'Tích phân bội'} | id=6b11a5dce07ad3afe6e7f1a8
+Đạo hàm riêng và vi phân | parent={'_id': '6b11a5dbe07ad3afe6e7f18a', 'name': 'Hàm nhiều biến'} | id=6b11a5dbe07ad3afe6e7f18e
+Hàm nhiều biến | parent={'_id': '6b11a5dbe07ad3afe6e7f188', 'name': 'Giải tích 2'} | id=6b11a5dbe07ad3afe6e7f18a
+Nguyên hàm và tích phân bất định | parent={'_id': '6b11a5d9e07ad3afe6e7f168', 'name': 'Tích phân'} | id=6b11a5d9e07ad3afe6e7f16c
+Đạo hàm và ý nghĩa | parent={'_id': '6b11a5d9e07ad3afe6e7f14e', 'name': 'Đạo hàm'} | id=6b11a5d9e07ad3afe6e7f152
+Giới hạn dãy số và hàm số | parent={'_id': '6b11a5d8e07ad3afe6e7f134', 'name': 'Giới hạn và liên tục'} | id=6b11a5d8e07ad3afe6e7f138
+Giới hạn và liên tục | parent={'_id': '6b11a5d8e07ad3afe6e7f132', 'name': 'Giải tích 1'} | id=6b11a5d8e07ad3afe6e7f134
+Thực tiễn và vai trò của thực tiễn | parent={'_id': '6b11a5d6e07ad3afe6e7f112', 'name': 'Lý luận nhận thức'} | id=6b11a5d6e07ad3afe6e7f116
+Hai nguyên lý cơ bản | parent={'_id': '6b11a5d5e07ad3afe6e7f0f8', 'name': 'Phép biện chứng duy vật'} | id=6b11a5d6e07ad3afe6e7f0fc
+Đối tượng và chức năng của triết học | parent={'_id': '6b11a5d5e07ad3afe6e7f0de', 'name': 'Triết học và vấn đề cơ bản của triết học'} | id=6b11a5d5e07ad3afe6e7f0e2
+Triết học và vấn đề cơ bản của triết học | parent={'_id': '6b11a5d4e07ad3afe6e7f0dc', 'name': 'Triết học Mác – Lênin'} | id=6b11a5d5e07ad3afe6e7f0de
+Triết học Mác – Lênin | parent=None | id=6b11a5d4e07ad3afe6e7f0dc
+Phân phối chuẩn | parent={'_id': '6b11a5e3e07ad3afe6e7f26a', 'name': 'Các phân phối quan trọng'} | id=6b11a5e3e07ad3afe6e7f279
+Biến ngẫu nhiên liên tục | parent={'_id': '6b11a5e2e07ad3afe6e7f250', 'name': 'Biến ngẫu nhiên'} | id=6b11a5e3e07ad3afe6e7f25f
+Biến ngẫu nhiên | parent={'_id': '6b11a5e1e07ad3afe6e7f234', 'name': 'Xác suất thống kê'} | id=6b11a5e2e07ad3afe6e7f250
+Xác suất có điều kiện và công thức Bayes | parent={'_id': '6b11a5e1e07ad3afe6e7f236', 'name': 'Xác suất cơ bản'} | id=6b11a5e2e07ad3afe6e7f245
+Chéo hóa ma trận | parent={'_id': '6b11a5dfe07ad3afe6e7f214', 'name': 'Giá trị riêng và chéo hóa'} | id=6b11a5e0e07ad3afe6e7f223
+Phương pháp khử Gauss | parent={'_id': '6b11a5dfe07ad3afe6e7f1fa', 'name': 'Hệ phương trình tuyến tính'} | id=6b11a5dfe07ad3afe6e7f209
+Hệ phương trình tuyến tính | parent={'_id': '6b11a5dee07ad3afe6e7f1de', 'name': 'Đại số tuyến tính'} | id=6b11a5dfe07ad3afe6e7f1fa
+Định thức | parent={'_id': '6b11a5dee07ad3afe6e7f1e0', 'name': 'Ma trận và định thức'} | id=6b11a5dee07ad3afe6e7f1ef
+Phương trình vi phân tuyến tính cấp 2 hệ số hằng | parent={'_id': '6b11a5dce07ad3afe6e7f1be', 'name': 'Phương trình vi phân'} | id=6b11a5dde07ad3afe6e7f1cd
+Tích phân bội ba | parent={'_id': '6b11a5dce07ad3afe6e7f1a4', 'name': 'Tích phân bội'} | id=6b11a5dce07ad3afe6e7f1b3
+Tích phân bội | parent={'_id': '6b11a5dbe07ad3afe6e7f188', 'name': 'Giải tích 2'} | id=6b11a5dce07ad3afe6e7f1a4
+Cực trị hàm nhiều biến | parent={'_id': '6b11a5dbe07ad3afe6e7f18a', 'name': 'Hàm nhiều biến'} | id=6b11a5dbe07ad3afe6e7f199
+Tích phân xác định và ứng dụng | parent={'_id': '6b11a5d9e07ad3afe6e7f168', 'name': 'Tích phân'} | id=6b11a5dae07ad3afe6e7f177
+Định lý giá trị trung bình | parent={'_id': '6b11a5d9e07ad3afe6e7f14e', 'name': 'Đạo hàm'} | id=6b11a5d9e07ad3afe6e7f15d
+Đạo hàm | parent={'_id': '6b11a5d8e07ad3afe6e7f132', 'name': 'Giải tích 1'} | id=6b11a5d9e07ad3afe6e7f14e
+Hàm số liên tục | parent={'_id': '6b11a5d8e07ad3afe6e7f134', 'name': 'Giới hạn và liên tục'} | id=6b11a5d8e07ad3afe6e7f143
+Giải tích 1 | parent=None | id=6b11a5d8e07ad3afe6e7f132
+Chân lý và tiêu chuẩn của chân lý | parent={'_id': '6b11a5d6e07ad3afe6e7f112', 'name': 'Lý luận nhận thức'} | id=6b11a5d7e07ad3afe6e7f121
+Ba quy luật cơ bản | parent={'_id': '6b11a5d5e07ad3afe6e7f0f8', 'name': 'Phép biện chứng duy vật'} | id=6b11a5d6e07ad3afe6e7f107
+Phép biện chứng duy vật | parent={'_id': '6b11a5d4e07ad3afe6e7f0dc', 'name': 'Triết học Mác – Lênin'} | id=6b11a5d5e07ad3afe6e7f0f8
+Vấn đề cơ bản của triết học | parent={'_id': '6b11a5d5e07ad3afe6e7f0de', 'name': 'Triết học và vấn đề cơ bản của triết học'} | id=6b11a5d5e07ad3afe6e7f0ed
+Các phân phối quan trọng | parent={'_id': '6b11a5e1e07ad3afe6e7f234', 'name': 'Xác suất thống kê'} | id=6b11a5e3e07ad3afe6e7f26a
+Giá trị riêng và chéo hóa | parent={'_id': '6b11a5dee07ad3afe6e7f1de', 'name': 'Đại số tuyến tính'} | id=6b11a5dfe07ad3afe6e7f214
+Phương trình vi phân | parent={'_id': '6b11a5dbe07ad3afe6e7f188', 'name': 'Giải tích 2'} | id=6b11a5dce07ad3afe6e7f1be
+Giải tích 2 | parent=None | id=6b11a5dbe07ad3afe6e7f188
+Tích phân | parent={'_id': '6b11a5d8e07ad3afe6e7f132', 'name': 'Giải tích 1'} | id=6b11a5d9e07ad3afe6e7f168
+Lý luận nhận thức | parent={'_id': '6b11a5d4e07ad3afe6e7f0dc', 'name': 'Triết học Mác – Lênin'} | id=6b11a5d6e07ad3afe6e7f112
+Đại số tuyến tính | parent=None | id=6b11a5dee07ad3afe6e7f1de
+Xác suất thống kê | parent=None | id=6b11a5e1e07ad3afe6e7f234

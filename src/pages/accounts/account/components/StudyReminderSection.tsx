@@ -33,7 +33,7 @@ export function StudyReminderSection() {
     mutationFn: () => updateProfile({ notificationHour, defaultRestDays: restDays }),
     onSuccess: (next) => {
       queryClient.setQueryData(accountKeys.profile, next);
-      toast.success('Đã lưu thiết lập nhắc học');
+      toast.success('Cập nhật nhắc học thành công');
     },
     onError: (error) => toast.error(toApiError(error).message),
   });
