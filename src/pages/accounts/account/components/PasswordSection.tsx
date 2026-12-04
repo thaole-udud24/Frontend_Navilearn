@@ -60,7 +60,7 @@ export function PasswordSection() {
       setCurrent('');
       setNext('');
       setConfirm('');
-      toast.success('Đã đổi mật khẩu. Các phiên đăng nhập khác đã bị đăng xuất.');
+      toast.success('Đổi mật khẩu thành công, các phiên đăng nhập khác đã bị đăng xuất');
       return queryClient.invalidateQueries({ queryKey: accountKeys.sessions });
     },
     onError: (error) => setFormError(toApiError(error).message),

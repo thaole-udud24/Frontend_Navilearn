@@ -5,7 +5,7 @@ import { RecordFormDialog, type RecordDialogMode } from '@/components/RecordForm
 import { FormField } from '@/components/DialogForm';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import type { ApiError } from '@/services/apiError';
+import { describeApiError } from '@/services/apiError';
 import { createBusinessRule, updateBusinessRule } from '@/services/business-rule';
 import type { BusinessRule, RuleCategory } from '@/services/business-rule/types';
 import { CATEGORY_LABEL, formatRuleValue } from './businessRuleDialogConfig';
@@ -222,7 +222,7 @@ export function BusinessRuleDialog({
           description: form.description.trim(),
           isActive: form.isActive,
         });
-        toast.success(`Đã tạo quy tắc ${form.ruleCode.trim().toUpperCase()}`);
+        toast.success('Thêm quy tắc thành công');
       } else if (rule) {
         await updateBusinessRule(rule._id, {
           name: form.name.trim(),
@@ -232,12 +232,12 @@ export function BusinessRuleDialog({
           reason: reason.trim(),
           isActive: form.isActive,
         });
-        toast.success(`Đã cập nhật quy tắc ${rule.ruleCode}`);
+        toast.success('Cập nhật quy tắc thành công');
       }
       onSaved();
       onClose();
     } catch (error) {
-      toast.error((error as ApiError)?.message || 'Lưu quy tắc thất bại');
+      toast.error(describeApiError(error, 'Lưu quy tắc thất bại'));
     } finally {
       setSubmitting(false);
     }

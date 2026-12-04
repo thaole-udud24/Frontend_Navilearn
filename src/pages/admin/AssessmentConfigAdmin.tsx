@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import type { ColumnDef } from '@tanstack/react-table';
-import type { ApiError } from '@/services/apiError';
+import { describeApiError } from '@/services/apiError';
 import { Ban, Copy, Eye, Pencil, Repeat, RotateCcw, Settings2, Trash2 } from 'lucide-react';
 
 import { AppShell } from '@/layouts/AppShell';
@@ -190,11 +190,11 @@ function ConfigRecordDialog({ record, onClose, onSaved }: {
       } else {
         await createAssessmentConfig({ title, concept, questions, passScore, timeLimitMinutes, kind });
       }
-      toast(mode === 'edit' ? 'Đã cập nhật đề bài' : 'Đã tạo đề bài mới');
+      toast(mode === 'edit' ? 'Cập nhật cấu hình thành công' : 'Thêm cấu hình thành công');
       onSaved();
       onClose();
     } catch (err) {
-      toast((err as ApiError)?.message || 'Lưu đề bài thất bại — kiểm tra lại mã kiến thức/câu hỏi.');
+      toast(describeApiError(err, 'Lưu đề bài thất bại — kiểm tra lại mã kiến thức/câu hỏi.'));
     }
   };
 
@@ -212,6 +212,7 @@ function ConfigRecordDialog({ record, onClose, onSaved }: {
         expandable
         onClose={onClose}
         onSubmit={submit}
+        disabled={!title.trim() || !concept.trim() || questionIds.length === 0}
       >
         <div className="flex flex-col gap-4">
           <FormField label="Tên đề bài" required={!readOnly}>
@@ -287,7 +288,7 @@ function ConfigRecordDialog({ record, onClose, onSaved }: {
               )}
             </DetailFieldValue>
           </FormField>
-          <FormField label={`Câu hỏi (${questionIds.length})`}>
+          <FormField label={`Câu hỏi (${questionIds.length})`} required={!readOnly}>
             {readOnly ? (
               <DetailFieldValue emptyLabel="Chưa có câu hỏi">
                 {questionIds.length > 0 ? (
@@ -383,7 +384,7 @@ function PolicyDialog({
       retryPolicy: { maxAttempts, cooldownMinutes },
       showAnswersPolicy,
     });
-    toast('Đã cập nhật chính sách làm lại/hiển thị đáp án');
+    toast('Cập nhật chính sách thành công');
     onSaved();
     onClose();
   };
@@ -457,10 +458,10 @@ export default function AssessmentConfigAdmin() {
     if (!deleting) return;
     try {
       await removeAssessmentConfig(deleting._id);
-      toast.success(`Đã xoá cấu hình "${deleting.title}"`);
+      toast.success('Xóa cấu hình thành công');
       reload();
     } catch (err) {
-      toast.error((err as ApiError)?.message || 'Xoá cấu hình thất bại');
+      toast.error(describeApiError(err, 'Xóa cấu hình thất bại'));
     } finally {
       setDeleting(null);
     }
@@ -625,8 +626,8 @@ export default function AssessmentConfigAdmin() {
       <ConfirmDialog
         open={!!deleting}
         onOpenChange={(v) => !v && setDeleting(null)}
-        title="Xoá cấu hình bài kiểm tra?"
-        description={`Cấu hình "${deleting?.title ?? ''}" sẽ bị xoá.`}
+        title="Xóa cấu hình?"
+        description={`${deleting?.title ?? 'Cấu hình này'} sẽ bị xóa khỏi hệ thống.`}
         onConfirm={handleDelete}
       />
       <PromptDialog
@@ -647,7 +648,7 @@ export default function AssessmentConfigAdmin() {
             toast.success(`Đã nhập ${res.createdCount} cấu hình, ${res.errorCount} lỗi`);
             reload();
           } catch (err) {
-            throw new Error((err as ApiError)?.message || 'JSON không hợp lệ hoặc nhập cấu hình thất bại');
+            throw new Error(describeApiError(err, 'JSON không hợp lệ hoặc nhập cấu hình thất bại'));
           }
         }}
       />

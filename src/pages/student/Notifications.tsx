@@ -212,7 +212,7 @@ export default function NotificationsPage() {
         data={items}
         getRowId={(r) => r._id}
         searchPlaceholder="Tìm theo tiêu đề hoặc nội dung thông báo…"
-        emptyLabel="Chưa có thông báo nào."
+        emptyLabel="Bạn chưa có thông báo nào"
         rowActions={rowActions}
         bulkActions={[
           {

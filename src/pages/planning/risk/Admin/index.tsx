@@ -9,7 +9,7 @@ import { adminMenu } from '@/config/menu.admin';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card } from '@/components/ui/card';
-import type { ApiError } from '@/services/apiError';
+import { describeApiError } from '@/services/apiError';
 import { getBusinessRuleByCode, updateBusinessRule } from '@/services/business-rule';
 import type { BusinessRule } from '@/services/business-rule/types';
 
@@ -54,7 +54,7 @@ export default function AdminRiskThresholdsPage() {
         setRules(Object.fromEntries(loaded.map((r) => [r.ruleCode, r])));
         setValues(Object.fromEntries(loaded.map((r) => [r.ruleCode, String(r.value)])));
       } catch (err) {
-        toast.error((err as ApiError)?.message || 'Không tải được ngưỡng cảnh báo');
+        toast.error(describeApiError(err, 'Không tải được ngưỡng cảnh báo'));
       } finally {
         setLoading(false);
       }

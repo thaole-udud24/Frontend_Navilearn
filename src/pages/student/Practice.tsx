@@ -18,7 +18,7 @@ import { listAssessmentConfigs } from '@/services/assessment-config';
 import type { AssessmentConfig } from '@/services/assessment-config/types';
 import { listAssessments, startAssessment, startQuickQuiz } from '@/services/assessment';
 import { AssessmentDialog } from './components/AssessmentDialog';
-import type { ApiError } from '@/services/apiError';
+import { describeApiError } from '@/services/apiError';
 
 function PracticeQuizContent() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -50,14 +50,14 @@ function PracticeQuizContent() {
     mutationFn: (configId: string) => startAssessment(configId),
     onSuccess: (attempt) => setOpenId(attempt._id),
     onError: (err) =>
-      toast.error((err as ApiError).message || 'Không thể bắt đầu luyện tập — có thể bạn đã làm hết số lần cho phép'),
+      toast.error(describeApiError(err, 'Không thể bắt đầu luyện tập — có thể bạn đã làm hết số lần cho phép')),
   });
 
   const quickQuizMutation = useMutation({
     mutationFn: () => startQuickQuiz({ concept: concept || undefined, count: 5 }),
     onSuccess: (attempt) => setOpenId(attempt._id),
     onError: (err) =>
-      toast.error((err as ApiError).message || 'Chưa có câu hỏi khả dụng cho kiến thức này'),
+      toast.error(describeApiError(err, 'Chưa có câu hỏi khả dụng cho kiến thức này')),
   });
 
   const columns: ColumnDef<AssessmentConfig>[] = useMemo(

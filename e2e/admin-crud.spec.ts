@@ -66,8 +66,8 @@ test.describe.serial('Admin CRUD + Admin<->Student linkage (Phase 2)', () => {
 
     newConceptName = `Khái niệm E2E ${SUFFIX}`;
     await page.getByRole('button', { name: 'Thêm mới' }).first().click();
-    await expect(page.getByText('Thêm mới Kiến thức')).toBeVisible();
-    await page.getByPlaceholder('Ví dụ: Đạo hàm').fill(newConceptName);
+    await expect(page.getByRole('heading', { name: 'Thêm mới kiến thức' })).toBeVisible();
+    await page.getByPlaceholder('Nhập tên kiến thức').fill(newConceptName);
 
     const token = await apiLogin(request, ADMIN.identifier, ADMIN.password);
     const leaf = await findConceptByName(request, token, LEAF_CONCEPT);
@@ -128,8 +128,8 @@ test.describe.serial('Admin CRUD + Admin<->Student linkage (Phase 2)', () => {
     await expect(page.getByText('Thêm mới Câu hỏi')).toBeVisible();
     await page.getByPlaceholder('Mã kiến thức (concept id)').fill(leaf!._id);
     await page.getByPlaceholder('Nhập nội dung câu hỏi').fill(`Câu hỏi E2E Admin ${SUFFIX}?`);
-    await page.getByPlaceholder('Phương án 1').fill('Đáp án đúng');
-    await page.getByPlaceholder('Phương án 2').fill('Đáp án sai');
+    await page.getByPlaceholder('Nhập phương án 1').fill('Đáp án đúng');
+    await page.getByPlaceholder('Nhập phương án 2').fill('Đáp án sai');
     await page.getByRole('button', { name: 'Thêm mới' }).last().click();
     await expect(page.getByText('Đã tạo câu hỏi')).toBeVisible();
 
@@ -266,12 +266,12 @@ test.describe.serial('Admin CRUD + Admin<->Student linkage (Phase 2)', () => {
     await page.getByRole('button', { name: 'Thêm bộ thẻ' }).click();
     await page.getByPlaceholder('Ví dụ: Bộ thẻ buổi S5').fill(deckTitle);
     await pickConcept(page, LEAF_CONCEPT);
-    await page.getByRole('button', { name: 'Tạo bộ thẻ' }).click();
+    await page.getByRole('button', { name: 'Thêm mới' }).last().click();
     await expect(page.getByText(deckTitle)).toBeVisible({ timeout: 10_000 });
 
     const deckRow = page.getByRole('row', { name: new RegExp(deckTitle) });
     await deckRow.getByRole('button').last().click();
-    await page.getByText('Xem thẻ bên trong').click();
+    await page.getByText('Xem chi tiết & thẻ').click();
     await page.getByRole('button', { name: 'Thêm thẻ' }).first().click();
     await page.getByRole('textbox', { name: 'Mặt trước (câu hỏi)' }).fill(`Câu hỏi E2E ${SUFFIX}`);
     await page.getByRole('textbox', { name: 'Mặt sau (đáp án)' }).fill(`Đáp án E2E ${SUFFIX}`);

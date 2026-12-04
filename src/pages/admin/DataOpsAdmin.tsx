@@ -12,7 +12,7 @@ import { Input } from '@/components/ui/input';
 import { toApiError } from '@/services/apiError';
 import {
   checkBackupIntegrity, cleanupExpiredBackups, createBackup, getBackupPolicy,
-  getStorageStats, listBackups, restoreBackup, saveBackupPolicy,
+  getExpiredBackupCount, getStorageStats, listBackups, restoreBackup, saveBackupPolicy,
 } from '@/services/data-ops';
 import type { BackupPolicy, BackupRecord, IntegrityResult, StorageStats } from '@/services/data-ops';
 
@@ -33,6 +33,7 @@ export default function DataOpsAdmin() {
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [restoreTarget, setRestoreTarget] = useState<BackupRecord | null>(null);
+  const [expiredCount, setExpiredCount] = useState<number | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -57,6 +58,18 @@ export default function DataOpsAdmin() {
     finally { setBusy(false); }
   };
 
+  const requestCleanup = async () => {
+    try { setExpiredCount((await getExpiredBackupCount()).count); }
+    catch (error) { toast.error(toApiError(error).message); }
+  };
+
+  const confirmCleanup = async () => {
+    setBusy(true);
+    try { const result = await cleanupExpiredBackups(); toast.success(`Đã dọn ${result.deleted} bản sao hết hạn`); await load(); }
+    catch (error) { toast.error(toApiError(error).message); }
+    finally { setBusy(false); setExpiredCount(null); }
+  };
+
   const savePolicy = () => {
     if (!policy) return;
     const { retentionDays, systemLogRetentionDays, automaticEnabled, intervalHours } = policy;
@@ -65,7 +78,7 @@ export default function DataOpsAdmin() {
       !Number.isInteger(intervalHours) || intervalHours < 1 || intervalHours > 168) {
       toast.error('Thời hạn lưu và chu kỳ sao lưu không hợp lệ'); return;
     }
-    void run(() => saveBackupPolicy({ retentionDays, systemLogRetentionDays, automaticEnabled, intervalHours }), 'Đã lưu chính sách lưu giữ');
+    void run(() => saveBackupPolicy({ retentionDays, systemLogRetentionDays, automaticEnabled, intervalHours }), 'Cập nhật chính sách thành công');
   };
 
   const verify = async () => {
@@ -82,7 +95,7 @@ export default function DataOpsAdmin() {
     if (!restoreTarget) return;
     setBusy(true);
     try { const result = await restoreBackup(restoreTarget._id); setRestoredDatabase(result.targetDatabase); setRestoredUploadDir(result.targetUploadDir);
-      toast.success('Đã khôi phục dữ liệu vào cơ sở dữ liệu riêng'); }
+      toast.success(`Đã khôi phục vào cơ sở dữ liệu ${result.targetDatabase}, dữ liệu đang dùng không bị ghi đè`); }
     catch (error) { toast.error(toApiError(error).message); }
     finally { setBusy(false); setRestoreTarget(null); }
   };
@@ -95,7 +108,7 @@ export default function DataOpsAdmin() {
       <Card>
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h2 className="font-semibold">Bản sao lưu</h2>
           <div className="flex flex-wrap gap-2"><Button type="button" disabled={busy} onClick={() => void run(createBackup, 'Đã tạo bản sao lưu')}>Tạo bản sao</Button>
-            <Button type="button" variant="outline" disabled={busy} onClick={() => void run(cleanupExpiredBackups, 'Đã dọn các bản hết hạn')}>Dọn bản hết hạn</Button>
+            <Button type="button" variant="outline" disabled={busy} onClick={() => void requestCleanup()}>Dọn bản hết hạn</Button>
             <Button type="button" variant="outline" disabled={busy} onClick={verify}>Kiểm tra toàn vẹn</Button></div></div>
         <p className="mb-3 text-xs text-muted-foreground">Bản sao được mã hóa trên máy chủ. Cần cấu hình BACKUP_ENCRYPTION_KEY trước khi tạo hoặc khôi phục.</p>
         <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr><th>Ngày tạo</th><th>Trạng thái</th><th>Dung lượng</th><th>Hết hạn</th><th>Toàn vẹn</th><th>Thao tác</th></tr></thead>
@@ -137,6 +150,15 @@ export default function DataOpsAdmin() {
       confirmLabel="Khôi phục"
       destructive={false}
       onConfirm={() => void confirmRestore()}
+    />
+    <ConfirmDialog
+      open={expiredCount !== null}
+      onOpenChange={(open) => { if (!open) setExpiredCount(null); }}
+      title="Dọn bản sao hết hạn"
+      description={`Sẽ xóa ${expiredCount ?? 0} bản sao đã hết hạn.`}
+      confirmLabel="Dọn"
+      destructive
+      onConfirm={() => void confirmCleanup()}
     />
   </AppShell>;
 }

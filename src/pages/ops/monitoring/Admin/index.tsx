@@ -14,7 +14,7 @@ import { Card, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { StatusBadge } from '@/components/StatusBadge';
 import { EmptyValue } from '@/components/DetailView';
-import type { ApiError } from '@/services/apiError';
+import { describeApiError } from '@/services/apiError';
 import { getAiAssistAdminOverview } from '@/services/ai-assist';
 import type { AiAssistAdminOverview } from '@/services/ai-assist/types';
 
@@ -50,7 +50,7 @@ export default function AdminMonitoringItemsPage() {
     try {
       setOverview(await getAiAssistAdminOverview());
     } catch (err) {
-      toast.error((err as ApiError)?.message || 'Không thể tải dữ liệu giám sát');
+      toast.error(describeApiError(err, 'Không thể tải dữ liệu giám sát'));
     } finally {
       setLoading(false);
     }

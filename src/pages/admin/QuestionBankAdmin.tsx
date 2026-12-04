@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import type { ColumnDef } from '@tanstack/react-table';
-import type { ApiError } from '@/services/apiError';
+import { describeApiError } from '@/services/apiError';
 import {
   Archive,
   Ban,
@@ -145,11 +145,11 @@ export function QuestionRecordDialog({
       };
       if (mode === 'edit' && question) await updateQuestion(question._id, payload);
       else await createQuestion(payload);
-      toast(mode === 'edit' ? 'Đã cập nhật câu hỏi' : 'Đã tạo câu hỏi');
+      toast(mode === 'edit' ? 'Cập nhật câu hỏi thành công' : 'Thêm câu hỏi thành công');
       onSaved();
       onClose();
     } catch (err) {
-      toast((err as ApiError)?.message || 'Lưu câu hỏi thất bại, kiểm tra lại dữ liệu.');
+      toast(describeApiError(err, 'Lưu câu hỏi thất bại, kiểm tra lại dữ liệu.'));
     } finally {
       setSubmitting(false);
     }
@@ -192,7 +192,7 @@ export function QuestionRecordDialog({
         )}
       </FormField>
 
-      <FormField label="Loại câu hỏi" required={!readOnly}>
+      <FormField label="Loại câu hỏi">
         {readOnly ? (
           <DetailFieldValue>{TYPE_LABEL[form.type]}</DetailFieldValue>
         ) : (
@@ -222,7 +222,7 @@ export function QuestionRecordDialog({
         )}
       </FormField>
 
-      <FormField label="Độ khó" required={!readOnly}>
+      <FormField label="Độ khó">
         {readOnly ? (
           <DetailFieldValue>{getEnumLabel(form.difficulty, DIFFICULTY_LABELS)}</DetailFieldValue>
         ) : (
@@ -242,7 +242,7 @@ export function QuestionRecordDialog({
         )}
       </FormField>
 
-      <FormField label="Điểm" required={!readOnly}>
+      <FormField label="Điểm">
         {readOnly ? (
           <DetailFieldValue>{form.points}</DetailFieldValue>
         ) : (
@@ -400,9 +400,9 @@ function GenerateQuestionAiDialog({
     try {
       const result = await generateQuestionDraft({ concept, difficulty });
       setDraft(result);
-      if (!result.valid) toast('AI trả về không đúng định dạng — kiểm tra lại nội dung trước khi duyệt.');
+      if (!result.valid) toast('AI trả về không đúng định dạng, vui lòng kiểm tra lại trước khi duyệt');
     } catch (err) {
-      toast((err as ApiError)?.message || 'Sinh câu hỏi bằng AI thất bại.');
+      toast(describeApiError(err, 'Sinh câu hỏi bằng AI thất bại.'));
     } finally {
       setGenerating(false);
     }
@@ -419,12 +419,12 @@ function GenerateQuestionAiDialog({
         options: draft.options,
         difficulty,
       });
-      toast('Đã duyệt câu hỏi AI sinh vào ngân hàng');
+      toast('Đã thêm câu hỏi vào ngân hàng');
       onSaved();
       onClose();
       reset();
     } catch (err) {
-      toast((err as ApiError)?.message || 'Duyệt thất bại — kiểm tra lại nội dung câu hỏi.');
+      toast(describeApiError(err, 'Duyệt thất bại — kiểm tra lại nội dung câu hỏi.'));
     } finally {
       setApproving(false);
     }
@@ -472,7 +472,7 @@ function GenerateQuestionAiDialog({
               <div className="flex flex-col gap-2 rounded-control border border-border bg-muted/40 p-3">
                 {!draft.valid && (
                   <p className="text-xs font-medium text-warning">
-                    AI trả về không đúng định dạng — kiểm tra lại trước khi duyệt.
+                    AI trả về không đúng định dạng, vui lòng kiểm tra lại trước khi duyệt
                   </p>
                 )}
                 <textarea
@@ -613,10 +613,10 @@ function ReviewWorkspacePanel({ refreshKey }: { refreshKey: number }) {
         text: draft.text,
         options: draft.options,
       });
-      toast('Đã duyệt câu hỏi vào ngân hàng chung');
+      toast('Đã thêm câu hỏi vào ngân hàng');
       load();
     } catch (err) {
-      toast((err as ApiError)?.message || 'Duyệt thất bại');
+      toast(describeApiError(err, 'Duyệt thất bại'));
     } finally {
       setBusyId(null);
     }
@@ -629,7 +629,7 @@ function ReviewWorkspacePanel({ refreshKey }: { refreshKey: number }) {
       toast('Đã loại bỏ câu hỏi dự thảo');
       load();
     } catch (err) {
-      toast((err as ApiError)?.message || 'Thao tác thất bại');
+      toast(describeApiError(err, 'Thao tác thất bại'));
     } finally {
       setBusyId(null);
     }
@@ -861,7 +861,7 @@ export default function QuestionBankAdmin() {
                 icon: <Copy />,
                 onSelect: async (row) => {
                   await duplicateQuestion(row._id);
-                  toast('Đã sao chép câu hỏi');
+                  toast('Sao chép câu hỏi thành công');
                   reload();
                 },
               },
@@ -908,7 +908,7 @@ export default function QuestionBankAdmin() {
                 danger: true,
                 onSelect: async (row) => {
                   await removeQuestion(row._id);
-                  toast('Đã xoá câu hỏi');
+                  toast('Xóa câu hỏi thành công');
                   reload();
                 },
               },
@@ -958,10 +958,10 @@ export default function QuestionBankAdmin() {
           try {
             const items = JSON.parse(raw);
             const res = await importQuestions(items);
-            toast.success(`Đã nhập ${res.createdCount} câu hỏi, ${res.errorCount} lỗi`);
+            toast.success(`Nhập thành công ${res.createdCount} câu hỏi, ${res.errorCount} dòng lỗi`);
             reload();
           } catch (err) {
-            throw new Error((err as ApiError)?.message || 'JSON không hợp lệ hoặc nhập câu hỏi thất bại');
+            throw new Error(describeApiError(err, 'JSON không hợp lệ hoặc nhập câu hỏi thất bại'));
           }
         }}
       />
@@ -979,7 +979,7 @@ export default function QuestionBankAdmin() {
         onConfirm={() => {
           if (!regradeTarget) return;
           void confirmRegrade(regradeTarget.question._id).then((result) => {
-            toast.success(`Đã chấm lại ${result.regradedCount} bài làm`);
+            toast.success(`Đã chấm lại ${result.regradedCount} bài`);
           });
         }}
       />

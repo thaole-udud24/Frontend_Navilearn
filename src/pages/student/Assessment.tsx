@@ -44,7 +44,7 @@ import { listAssessmentConfigs } from '@/services/assessment-config';
 import type { AssessmentConfig } from '@/services/assessment-config/types';
 import { listPlans } from '@/services/planning';
 import type { PlanSession } from '@/services/planning/types';
-import type { ApiError } from '@/services/apiError';
+import { describeApiError } from '@/services/apiError';
 import { AssessmentDialog } from './components/AssessmentDialog';
 
 // UC-ASM-06: score before/after a regrade (business-rule: regrade appends a new history entry
@@ -191,7 +191,7 @@ function UpcomingSection({
     mutationFn: (configId: string) => startAssessment(configId),
     onSuccess: (attempt) => onOpen(attempt._id),
     onError: (err) =>
-      toast.error((err as ApiError).message || 'Không thể bắt đầu bài làm — có thể bạn đã làm hết số lần cho phép'),
+      toast.error(describeApiError(err, 'Không thể bắt đầu bài làm — có thể bạn đã làm hết số lần cho phép')),
   });
 
   const chapterGroups = useMemo<ChapterGroup[]>(() => {
@@ -571,7 +571,7 @@ export default function AssessmentPage() {
               startRetryWrong(row._id)
                 .then((attempt) => setOpenId(attempt._id))
                 .catch((err) =>
-                  toast((err as ApiError).message || 'Không thể tạo bài làm lại — có thể bạn chưa làm sai câu nào.'),
+                  toast(describeApiError(err, 'Không thể tạo bài làm lại — có thể bạn chưa làm sai câu nào.')),
                 );
             },
           },

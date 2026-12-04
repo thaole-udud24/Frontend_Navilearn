@@ -14,7 +14,7 @@ import { StatusBadge } from '@/components/StatusBadge';
 import { EmptyValue } from '@/components/DetailView';
 import { getQuestion, listIssueReports, replyIssueReport, resolveIssueReport } from '@/services/question-bank';
 import type { Question, QuestionIssueReport } from '@/services/question-bank/types';
-import type { ApiError } from '@/services/apiError';
+import { describeApiError } from '@/services/apiError';
 // B2 "Sửa câu hỏi ngay tại chỗ": reuse the exact same edit dialog/mutation QuestionBankAdmin uses —
 // no parallel editor.
 import { QuestionRecordDialog } from './QuestionBankAdmin';
@@ -123,7 +123,7 @@ export default function IssueReportsAdmin() {
                 const full = await getQuestion(questionId);
                 setEditingQuestion(full);
               } catch (err) {
-                toast((err as ApiError)?.message || 'Không tải được câu hỏi');
+                toast(describeApiError(err, 'Không tải được câu hỏi'));
               }
             },
           },
@@ -183,7 +183,7 @@ export default function IssueReportsAdmin() {
             toast.success('Đã gửi phản hồi cho sinh viên');
             setTableKey((k) => k + 1);
           } catch (err) {
-            throw new Error((err as ApiError)?.message || 'Gửi phản hồi thất bại');
+            throw new Error(describeApiError(err, 'Gửi phản hồi thất bại'));
           }
         }}
       />
@@ -203,7 +203,7 @@ export default function IssueReportsAdmin() {
         onConfirm={async (resolution) => {
           if (!fixTarget) return;
           await resolveIssueReport(fixTarget._id, { action: 'fix', resolution: resolution.trim() });
-          toast.success('Đã xử lý báo lỗi');
+          toast.success('Đã đánh dấu đã xử lý');
           setTableKey((k) => k + 1);
         }}
       />

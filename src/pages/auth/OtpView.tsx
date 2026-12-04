@@ -47,8 +47,11 @@ export function OtpView({ email, onBack, onChangeEmail, onVerified, purpose = 'r
       }
       setStatus('success');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Mã OTP không hợp lệ');
-      toast.error('Mã OTP không hợp lệ');
+      // shortcut: BE không phân biệt sai/hết hạn (một mã OTP_INVALID chung), nên hiện đúng câu BE trả
+      // thay vì tự bịa; nâng cấp khi BE tách OTP_EXPIRED riêng theo catalog.
+      const message = err instanceof Error ? err.message : 'Mã OTP không đúng';
+      setError(message);
+      toast.error(message);
       setStatus('idle');
     }
   }

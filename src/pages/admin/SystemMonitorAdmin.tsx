@@ -85,7 +85,7 @@ export default function SystemMonitorAdmin() {
       }
       setThresholds(await saveMonitorThresholds({ errorRatePercent, maxP95LatencyMs, maxMemoryMb }));
       setAlerts(await getSystemAlerts());
-      toast.success('Đã lưu ngưỡng cảnh báo');
+      toast.success('Cập nhật ngưỡng cảnh báo thành công');
     } catch (error) { toast.error(toApiError(error).message); } finally { setBusy(false); }
   };
 

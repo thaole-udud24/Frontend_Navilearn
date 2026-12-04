@@ -1,6 +1,6 @@
 import type { Flashcard, FlashcardDeck } from '@/services/flashcard/types';
 
-export type CardStateStatus = 'new' | 'learning' | 'review';
+export type CardStateStatus = 'new' | 'learning' | 'review' | 'suspended';
 export type ReviewGrade = 'again' | 'hard' | 'good' | 'easy';
 
 export interface DueCardState {

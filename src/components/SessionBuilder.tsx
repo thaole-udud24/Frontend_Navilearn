@@ -75,6 +75,7 @@ function SessionItem({
         <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary">
           {index + 1}
         </span>
+        <span className="text-danger">*</span>
         <Input
           value={step.title ?? ''}
           onChange={(e) => onUpdate({ title: e.target.value })}

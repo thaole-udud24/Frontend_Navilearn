@@ -77,18 +77,21 @@ export default function AdminSubjectCatalogPage() {
       toast.success(successMessage);
       onDone();
     },
-    onError: (error: unknown) => toast.error(toApiError(error).message),
+    onError: (error: unknown) => {
+      const apiErr = toApiError(error);
+      toast.error(apiErr.code === 'DUPLICATE_NAME' ? 'Tên môn học đã tồn tại' : apiErr.message);
+    },
   });
   const actions = {
     create: useMutation({
       mutationFn: (input: { name: string; description?: string }) =>
         createConcept({ ...input, parentConcept: null }),
-      ...options('Đã thêm môn học vào danh mục chung'),
+      ...options('Thêm môn học thành công'),
     }),
     update: useMutation({
       mutationFn: ({ id, input }: { id: string; input: { name: string; description?: string } }) =>
         updateConcept(id, input),
-      ...options('Đã cập nhật môn học'),
+      ...options('Cập nhật môn học thành công'),
     }),
     deactivate: useMutation({
       mutationFn: (id: string) => updateConceptStatus(id, 'archived'),

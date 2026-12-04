@@ -101,7 +101,7 @@ export function ProfileSection({ variant }: ProfileSectionProps) {
       ),
     onSuccess: (next) => {
       syncAuthUser(next);
-      toast.success('Đã cập nhật hồ sơ');
+      toast.success('Cập nhật hồ sơ thành công');
     },
     onError: (error) => toast.error(toApiError(error).message),
   });
@@ -110,14 +110,14 @@ export function ProfileSection({ variant }: ProfileSectionProps) {
     mutationFn: uploadAvatar,
     onSuccess: (next) => {
       syncAuthUser(next);
-      toast.success('Đã cập nhật ảnh đại diện');
+      toast.success('Cập nhật ảnh đại diện thành công');
     },
     onError: (error) => toast.error(toApiError(error).message),
   });
 
   const pickAvatar = (file: File | undefined) => {
     if (!file) return;
-    if (!AVATAR_TYPES.includes(file.type)) return void toast.error('Ảnh đại diện chỉ nhận png, jpg, webp');
+    if (!AVATAR_TYPES.includes(file.type)) return void toast.error('Chỉ chấp nhận ảnh PNG, JPG hoặc WEBP');
     if (file.size > AVATAR_MAX_BYTES) return void toast.error('Ảnh tối đa 2 MB');
     avatarMutation.mutate(file);
   };

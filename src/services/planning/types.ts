@@ -62,6 +62,9 @@ export interface Plan {
   // undoUntil cho nút "Hoàn tác" trên FE.
   autoApplied?: boolean;
   undoUntil?: string | null;
+  /** Đèn khả thi quỹ thời gian, tính khi tạo đề xuất (fitToBudget) — 'red' bắt xác nhận acceptRisk. */
+  feasibility?: 'green' | 'yellow' | 'red' | null;
+  acceptRisk?: boolean;
   createdAt: string;
   updatedAt: string;
 }

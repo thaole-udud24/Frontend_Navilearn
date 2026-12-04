@@ -17,7 +17,7 @@ import { listWrongItems } from '@/services/wrong-item';
 import { listMasteries } from '@/services/mastery';
 import { getPriorityQueue } from '@/services/adaptive';
 import { startQuickQuiz } from '@/services/assessment';
-import type { ApiError } from '@/services/apiError';
+import { describeApiError } from '@/services/apiError';
 import { NextBestActionCard } from './components/NextBestActionCard';
 import { AssessmentDialog } from './components/AssessmentDialog';
 import { SubjectFilterPill } from '@/components/GlobalSubjectFilter';
@@ -56,7 +56,7 @@ export default function PracticeHubPage() {
   const quickQuizMutation = useMutation({
     mutationFn: () => startQuickQuiz({ count: 5 }),
     onSuccess: (attempt) => setQuickAssessmentId(attempt._id),
-    onError: (err) => toast.error((err as ApiError)?.message || 'Chưa có câu hỏi nhanh khả dụng'),
+    onError: (err) => toast.error(describeApiError(err, 'Chưa có câu hỏi nhanh khả dụng')),
   });
 
   return (

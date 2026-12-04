@@ -28,7 +28,7 @@ import { getPlan, updateSession } from '@/services/planning';
 import { planningKeys } from '@/services/planning/queryKeys';
 import { accountKeys } from '@/services/account';
 import { createConceptNote, deleteConceptNote, listConceptNotes } from '@/services/knowledge';
-import type { ApiError } from '@/services/apiError';
+import { describeApiError } from '@/services/apiError';
 import { SessionQuizDialog } from './components/SessionQuizDialog';
 
 /** ST-12 "Trình học bài" — 3-region Lesson Player:
@@ -86,7 +86,7 @@ export default function LessonPlayerPage() {
       queryClient.invalidateQueries({ queryKey: ['lesson-notes', conceptId] });
       toast.success('Đã lưu ghi chú bài học');
     },
-    onError: (err) => toast.error((err as ApiError)?.message || 'Không lưu được ghi chú'),
+    onError: (err) => toast.error(describeApiError(err, 'Không lưu được ghi chú')),
   });
 
   const deleteNoteMutation = useMutation({
@@ -101,7 +101,7 @@ export default function LessonPlayerPage() {
       queryClient.invalidateQueries({ queryKey: planningKeys.all });
       queryClient.invalidateQueries({ queryKey: accountKeys.streak });
     },
-    onError: (err) => toast.error((err as ApiError)?.message || 'Không thể hoàn thành chặng'),
+    onError: (err) => toast.error(describeApiError(err, 'Không thể hoàn thành chặng')),
   });
 
   const hasQuiz = (session?.questions?.length ?? 0) > 0;

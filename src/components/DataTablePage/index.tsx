@@ -196,6 +196,9 @@ export function DataTablePage<T>({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [columnSizing]);
   const [scrolledRight, setScrolledRight] = useState(false);
+  // BUG-06 follow-up: INDEX_COL's sticky offset assumed SELECT_COL was always rendered before it —
+  // now that SELECT_COL only appears with bulkActions, INDEX_COL must stick to 0 without it.
+  const indexColLeft = bulkActions?.length ? SELECT_COL_WIDTH : 0;
   const [deleteTarget, setDeleteTarget] = useState<T | null>(null);
 
   const debouncedSearch = useDebounce(globalFilter, 300);
@@ -259,12 +262,17 @@ export function DataTablePage<T>({
     Boolean(rowActions?.length) &&
     (tableData.length === 0 || tableData.some((row) => rowActions!.some((a) => !a.hidden?.(row))));
 
+  // BUG-06: the checkbox column used to render unconditionally even on tables with no bulkActions
+  // — selecting rows then showed "Đã chọn N dòng" with nothing but "Bỏ chọn" to do about it.
+  const hasBulkActions = Boolean(bulkActions?.length);
   const fullColumnOrder = useMemo(
-    () =>
-      hasAnyRowAction
-        ? [SELECT_COL, INDEX_COL, ...userColumnOrder, ACTIONS_COL]
-        : [SELECT_COL, INDEX_COL, ...userColumnOrder],
-    [userColumnOrder, hasAnyRowAction],
+    () => [
+      ...(hasBulkActions ? [SELECT_COL] : []),
+      INDEX_COL,
+      ...userColumnOrder,
+      ...(hasAnyRowAction ? [ACTIONS_COL] : []),
+    ],
+    [userColumnOrder, hasAnyRowAction, hasBulkActions],
   );
 
   const tableColumns = useMemo<ColumnDef<T>[]>(() => {
@@ -351,8 +359,9 @@ export function DataTablePage<T>({
       },
     };
 
-    return hasAnyRowAction ? [selectCol, indexCol, ...wrapped, actionsCol] : [selectCol, indexCol, ...wrapped];
-  }, [columns, rowActions, isManual, hasAnyRowAction]);
+    const base = hasBulkActions ? [selectCol, indexCol, ...wrapped] : [indexCol, ...wrapped];
+    return hasAnyRowAction ? [...base, actionsCol] : base;
+  }, [columns, rowActions, isManual, hasAnyRowAction, hasBulkActions]);
 
   const table = useReactTable({
     data: tableData,
@@ -526,7 +535,7 @@ export function DataTablePage<T>({
                             scrolledRight && 'shadow-[-6px_0_8px_-4px_rgba(15,40,90,0.15)]',
                           ),
                       )}
-                      style={header.column.id === INDEX_COL ? { left: SELECT_COL_WIDTH } : undefined}
+                      style={header.column.id === INDEX_COL ? { left: indexColLeft } : undefined}
                     >
                       {header.isPlaceholder
                         ? null
@@ -610,7 +619,7 @@ export function DataTablePage<T>({
                             scrolledRight && 'shadow-[-6px_0_8px_-4px_rgba(15,40,90,0.15)]',
                           ),
                       )}
-                      style={cell.column.id === INDEX_COL ? { left: SELECT_COL_WIDTH } : undefined}
+                      style={cell.column.id === INDEX_COL ? { left: indexColLeft } : undefined}
                     >
                       {flexRender(cell.column.columnDef.cell, cell.getContext())}
                     </TableCell>

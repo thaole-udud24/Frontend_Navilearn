@@ -70,7 +70,8 @@ export default function AiConfigAdmin() {
     if (!config || busy) return;
     try {
       const nextModel = model.trim();
-      if (!/^[a-zA-Z0-9._-]{3,100}$/.test(nextModel)) throw new Error('Tên model không hợp lệ');
+      if (!/^[a-zA-Z0-9._-]{3,100}$/.test(nextModel))
+        throw new Error('Tên model chỉ gồm chữ, số, dấu chấm, gạch dưới, gạch ngang và dài 3 đến 100 ký tự');
       const nextPrompt = parseLimit(promptLimit, 100, 100000, 'Giới hạn câu hỏi');
       const nextTokens = parseLimit(tokenLimit, 1, 8192, 'Giới hạn token');
       if (nextModel === config.model && nextPrompt === config.limits.maxPromptChars && nextTokens === config.limits.maxOutputTokensPerRequest) {
@@ -83,7 +84,7 @@ export default function AiConfigAdmin() {
         limits: { maxPromptChars: nextPrompt, maxOutputTokensPerRequest: nextTokens },
       });
       applyConfig(next);
-      toast.success('Đã lưu cấu hình AI');
+      toast.success('Cập nhật cấu hình AI thành công');
     } catch (error) {
       toast.error(toApiError(error).message);
     } finally {
@@ -95,8 +96,9 @@ export default function AiConfigAdmin() {
     if (!config || busy) return;
     setBusy(true);
     try {
-      applyConfig(await setAiFeature(feature, !config.features[feature]));
-      toast.success('Đã cập nhật tính năng AI');
+      const nextEnabled = !config.features[feature];
+      applyConfig(await setAiFeature(feature, nextEnabled));
+      toast.success(`Đã ${nextEnabled ? 'bật' : 'tắt'} tính năng ${FEATURE_LABELS[feature]}`);
     } catch (error) {
       toast.error(toApiError(error).message);
     } finally {

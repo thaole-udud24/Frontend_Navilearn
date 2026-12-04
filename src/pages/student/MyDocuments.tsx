@@ -37,7 +37,7 @@ import { getKnowledgeTree } from '@/services/knowledge';
 import type { StudentSubject } from '@/services/student-subject';
 import { toCsv } from '@/utils/csv';
 import { saveBlob } from '@/utils/download';
-import type { ApiError } from '@/services/apiError';
+import { describeApiError, toApiError } from '@/services/apiError';
 import { DocumentAiResults } from './components/DocumentAiResults';
 
 export const ROLE_LABEL: Record<DocumentRole, string> = {
@@ -198,11 +198,11 @@ function DocumentRecordDialog({ record, courses, initialSubject, onClose, onSave
       });
     },
     onSuccess: (saved) => {
-      toast.success(doc ? 'Đã cập nhật tài liệu' : 'Đã tải lên tài liệu');
+      toast.success(doc ? 'Cập nhật tài liệu thành công' : 'Thêm tài liệu thành công');
       onClose();
       onSaved(saved);
     },
-    onError: (err) => toast.error((err as ApiError).message || (doc ? 'Cập nhật thất bại' : 'Tải lên thất bại')),
+    onError: (err) => toast.error(describeApiError(err, (doc ? 'Cập nhật thất bại' : 'Tải lên thất bại'))),
   });
   const displayValue = (value: string) => (
     <div className="min-h-9 rounded-control border border-border bg-muted/40 px-3 py-2 font-normal whitespace-pre-wrap [overflow-wrap:anywhere]">
@@ -431,10 +431,10 @@ export default function MyDocumentsPage() {
       const updated = await analyzeStudentDocument(doc._id);
       setAnalyzedDoc(updated);
       reload();
-      if (updated.processingStatus === 'READY') toast.success('Đã phân tích và lập chỉ mục nội dung');
-      else toast.warning('Không trích xuất được văn bản từ tài liệu.');
+      if (updated.processingStatus === 'READY') toast.success('Phân tích tài liệu thành công');
+      else toast.warning('Không trích xuất được văn bản (tệp là ảnh quét hoặc có mật khẩu)');
     } catch (err) {
-      toast.error((err as ApiError).message || 'Phân tích tài liệu thất bại');
+      toast.error(describeApiError(err, 'Phân tích tài liệu thất bại'));
     }
   };
 
@@ -442,10 +442,19 @@ export default function MyDocumentsPage() {
     if (!deleting) return;
     try {
       await removeStudentDocument(deleting._id);
-      toast.success(`Đã xoá "${deleting.title}"`);
+      toast.success('Đã gỡ tài liệu khỏi danh sách của bạn');
       reload();
     } catch (err) {
-      toast.error((err as ApiError).message || 'Xoá thất bại');
+      const apiErr = toApiError(err);
+      if (apiErr.code === 'DOCUMENT_IN_USE') {
+        toast.error(apiErr.message, {
+          description: apiErr.fieldErrors?.length
+            ? `Đang dùng trong mục tiêu ${apiErr.fieldErrors.map((e) => e.message).join(', ')}, hãy gỡ khỏi mục tiêu trước`
+            : undefined,
+        });
+      } else {
+        toast.error(describeApiError(err, 'Xóa thất bại'));
+      }
     } finally {
       setDeleting(null);
     }
@@ -730,14 +739,14 @@ export default function MyDocumentsPage() {
                 setVersionDoc(null);
                 reload();
                 if (updated.processingStatus === 'READY') {
-                  toast.success('Đã thay và phân tích phiên bản mới');
+                  toast.success('Đã thay phiên bản tài liệu');
                 } else if (updated.processingStatus === 'FAILED_NO_TEXT') {
                   toast.warning('Đã thay phiên bản. Không đọc được văn bản trong tệp mới.');
                 } else {
                   toast.warning('Đã thay phiên bản. Bạn có thể thử phân tích lại từ danh sách.');
                 }
-              } catch {
-                setVersionError('Không thể thay phiên bản. Vui lòng kiểm tra tệp và thử lại.');
+              } catch (err) {
+                setVersionError(describeApiError(err, 'Tài liệu đã được thay đổi, vui lòng tải lại trang'));
               } finally {
                 setReplacing(false);
               }
@@ -748,8 +757,8 @@ export default function MyDocumentsPage() {
       <ConfirmDialog
         open={!!deleting}
         onOpenChange={(v) => !v && setDeleting(null)}
-        title="Xoá tài liệu?"
-        description={`Tài liệu "${deleting?.title ?? ''}" và các phiên bản sẽ bị xóa vĩnh viễn. Tải xuống trước nếu cần giữ bản sao.`}
+        title="Xóa tài liệu?"
+        description="Tài liệu sẽ được gỡ khỏi danh sách của bạn."
         onConfirm={handleDelete}
       />
     </AppShell>

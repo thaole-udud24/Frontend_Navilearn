@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { motion, useReducedMotion } from 'framer-motion';
 import type { ColumnDef } from '@tanstack/react-table';
-import type { ApiError } from '@/services/apiError';
+import { describeApiError } from '@/services/apiError';
 import {
   Archive,
   ArchiveRestore,
@@ -100,12 +100,12 @@ function DeckRecordDialog({
             description: description || undefined,
           }),
     onSuccess: () => {
-      toast.success(isNew ? 'Đã tạo bộ thẻ' : 'Đã cập nhật bộ thẻ');
+      toast.success(isNew ? 'Thêm bộ thẻ thành công' : 'Cập nhật bộ thẻ thành công');
       onSaved();
       onClose();
     },
     onError: (err) =>
-      toast.error((err as ApiError)?.message || (isNew ? 'Tạo bộ thẻ thất bại' : 'Cập nhật bộ thẻ thất bại')),
+      toast.error(describeApiError(err, (isNew ? 'Tạo bộ thẻ thất bại' : 'Cập nhật bộ thẻ thất bại'))),
   });
 
   return (
@@ -249,11 +249,11 @@ function CardFormDialog({
         ? createCard(deckId, { front, back })
         : updateCard(deckId, (editing as Flashcard)._id, { front, back }),
     onSuccess: () => {
-      toast.success(isNew ? 'Đã thêm thẻ' : 'Đã cập nhật thẻ');
+      toast.success(isNew ? 'Thêm thẻ thành công' : 'Cập nhật thẻ thành công');
       onSaved();
       onClose();
     },
-    onError: (err) => toast.error((err as ApiError)?.message || 'Lưu thẻ thất bại'),
+    onError: (err) => toast.error(describeApiError(err, 'Lưu thẻ thất bại')),
   });
 
   if (!editing) return null;
@@ -267,7 +267,7 @@ function CardFormDialog({
       submitting={mutation.isPending}
     >
       <label className="flex flex-col gap-1.5 text-sm font-medium text-foreground">
-        Mặt trước (câu hỏi)
+        <span className="text-danger">* </span>Mặt trước (câu hỏi)
         <textarea
           value={front}
           onChange={(e) => setFront(e.target.value)}
@@ -277,7 +277,7 @@ function CardFormDialog({
         />
       </label>
       <label className="flex flex-col gap-1.5 text-sm font-medium text-foreground">
-        Mặt sau (đáp án)
+        <span className="text-danger">* </span>Mặt sau (đáp án)
         <textarea
           value={back}
           onChange={(e) => setBack(e.target.value)}
@@ -485,7 +485,7 @@ export default function FlashcardAdmin() {
       toast.success(deck.status === 'archived' ? 'Đã khôi phục bộ thẻ' : 'Đã lưu trữ bộ thẻ');
       invalidateDecks();
     } catch (err) {
-      toast.error((err as ApiError)?.message || 'Không cập nhật được trạng thái bộ thẻ');
+      toast.error(describeApiError(err, 'Không cập nhật được trạng thái bộ thẻ'));
     }
   };
 
@@ -493,11 +493,11 @@ export default function FlashcardAdmin() {
     if (!deletingDeck) return;
     try {
       await removeDeck(deletingDeck._id);
-      toast.success(`Đã xoá bộ thẻ "${deletingDeck.title}"`);
+      toast.success('Xóa bộ thẻ thành công');
       if (record?.deck?._id === deletingDeck._id) setRecord(null);
       invalidateDecks();
     } catch (err) {
-      toast.error((err as ApiError)?.message || 'Không xoá được — bộ thẻ còn thẻ bên trong, xoá hết thẻ trước');
+      toast.error(describeApiError(err, 'Bộ thẻ đã được sử dụng, không được phép xóa'));
     } finally {
       setDeletingDeck(null);
     }
@@ -507,11 +507,11 @@ export default function FlashcardAdmin() {
     if (!deletingCard) return;
     try {
       await removeCard(deletingCard.deck._id, deletingCard.card._id);
-      toast.success('Đã xoá thẻ');
+      toast.success('Xóa thẻ thành công');
       invalidateCards(deletingCard.deck._id);
       invalidateDecks();
     } catch (err) {
-      toast.error((err as ApiError)?.message || 'Xoá thẻ thất bại');
+      toast.error(describeApiError(err, 'Thẻ đã được sử dụng, không được phép xóa'));
     } finally {
       setDeletingCard(null);
     }
@@ -662,15 +662,15 @@ export default function FlashcardAdmin() {
       <ConfirmDialog
         open={!!deletingDeck}
         onOpenChange={(v) => !v && setDeletingDeck(null)}
-        title="Xoá bộ thẻ?"
-        description={`Bộ thẻ "${deletingDeck?.title ?? ''}" sẽ bị xoá (chỉ xoá được khi không còn thẻ bên trong).`}
+        title="Xóa bộ thẻ?"
+        description={`${deletingDeck?.title ?? 'Bộ thẻ này'} sẽ bị xóa khỏi hệ thống.`}
         onConfirm={handleDeleteDeck}
       />
       <ConfirmDialog
         open={!!deletingCard}
         onOpenChange={(v) => !v && setDeletingCard(null)}
-        title="Xoá thẻ?"
-        description="Thẻ này sẽ bị xoá khỏi bộ."
+        title="Xóa thẻ?"
+        description="Thẻ này sẽ bị xóa khỏi hệ thống."
         onConfirm={handleDeleteCard}
       />
     </AppShell>

@@ -56,8 +56,9 @@ export function SessionQuizDialog({
 
   const submit = async () => {
     if (!sessionId) return;
-    if (Object.keys(answers).length < questions.length) {
-      toast.error('Vui lòng trả lời hết các câu hỏi');
+    const unanswered = questions.length - Object.keys(answers).length;
+    if (unanswered > 0) {
+      toast.error(`Bạn còn ${unanswered} câu chưa trả lời`);
       return;
     }
     setSubmitting(true);
@@ -72,7 +73,7 @@ export function SessionQuizDialog({
       );
       setResult(res);
       if (res.passed) {
-        toast.success(`Đạt ${res.scorePercent}% — buổi học đã được đánh dấu hoàn thành`);
+        toast.success(`Đã nộp bài, điểm của bạn: ${res.scorePercent}`);
         onPassed();
       } else {
         toast.error(`Chưa đạt (${res.scorePercent}%, cần từ 70%) — thử lại nhé`);

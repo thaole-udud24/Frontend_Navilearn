@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   ChevronLeft,
   ChevronRight,
@@ -12,6 +13,7 @@ import type { LucideIcon } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
 import { Card, CardTitle } from '@/components/ui/card';
+import { PATHS } from '@/routes/paths';
 
 export type ScheduleType = 'class' | 'deadline' | 'exam';
 
@@ -143,6 +145,7 @@ export function CalendarScheduleCard({
   schedule,
   onViewToday,
 }: CalendarScheduleCardProps) {
+  const navigate = useNavigate();
   const [offset, setOffset] = useState(0);
   const viewDate = useMemo(() => new Date(year, month + offset, 1), [year, month, offset]);
   const cells = useMemo(() => buildMonthGrid(viewDate.getFullYear(), viewDate.getMonth()), [viewDate]);
@@ -251,6 +254,11 @@ export function CalendarScheduleCard({
           <CardTitle>Hôm nay &amp; sắp tới</CardTitle>
           <button
             type="button"
+            // BUG-10: this button had no onClick at all — clicking it silently did nothing. There's
+            // no standalone reminder CRUD in this app (StudyReminderSection explicitly only stores a
+            // default hour + rest-days preference), so route to that settings screen instead of
+            // leaving a dead button.
+            onClick={() => navigate(PATHS.student.settings)}
             className="flex items-center gap-1 text-xs font-medium text-primary hover:underline"
           >
             Thêm lời nhắc <ArrowRight className="h-3 w-3" />

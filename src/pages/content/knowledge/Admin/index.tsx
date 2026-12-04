@@ -15,6 +15,7 @@ import { Dialog, DialogBody, DialogContent, DialogHeader } from '@/components/ui
 import { FormDialogFooter, FormDialogTitle } from '@/components/DialogForm';
 import { EmptyValue } from '@/components/DetailView';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { describeApiError, toApiError } from '@/services/apiError';
 import { DataTablePage, ClampLine } from '@/components/DataTablePage';
 import { PromptDialog } from '@/components/PromptDialog';
 import { StatusBadge } from '@/components/StatusBadge';
@@ -67,7 +68,7 @@ function GenerateConceptAiDialog({
       setDraft(result);
       if (!result.valid) toast('AI trả về không đúng định dạng — kiểm tra lại trước khi duyệt.');
     } catch {
-      toast('Sinh khái niệm bằng AI thất bại.');
+      toast.error('Dịch vụ AI tạm thời không khả dụng, vui lòng thử lại sau');
     } finally {
       setGenerating(false);
     }
@@ -90,8 +91,8 @@ function GenerateConceptAiDialog({
       onSaved();
       onClose();
       reset();
-    } catch {
-      toast.error('Duyệt khái niệm thất bại');
+    } catch (err) {
+      toast.error(describeApiError(err, 'Duyệt khái niệm thất bại'));
     } finally {
       setSaving(false);
     }
@@ -170,13 +171,13 @@ export default function AdminKnowledgeItemsPage() {
     if (!treeAction) return;
     const { concept, mode } = treeAction;
     try {
-      const result = mode === 'deactivate' ? await deactivateStructure(concept._id) : await restoreStructure(concept._id);
+      mode === 'deactivate' ? await deactivateStructure(concept._id) : await restoreStructure(concept._id);
       toast.success(
-        `${mode === 'deactivate' ? 'Đã ngừng sử dụng' : 'Đã khôi phục'} ${result.changedCount} nút của "${concept.name}"`,
+        `${mode === 'deactivate' ? 'Đã ngừng sử dụng' : 'Đã khôi phục'} cấu trúc ${concept.name}`,
       );
       reload();
-    } catch {
-      toast.error('Không thể thay đổi trạng thái cấu trúc');
+    } catch (err) {
+      toast.error(describeApiError(err, 'Không thể thay đổi trạng thái cấu trúc'));
     } finally {
       setTreeAction(null);
     }
@@ -186,10 +187,13 @@ export default function AdminKnowledgeItemsPage() {
     if (!deleting) return;
     try {
       await removeConcept(deleting._id);
-      toast.success(`Đã xoá kiến thức "${deleting.name}"`);
+      toast.success('Xóa kiến thức thành công');
       reload();
-    } catch {
-      toast.error('Xoá kiến thức thất bại');
+    } catch (err) {
+      const apiErr = toApiError(err);
+      toast.error(describeApiError(err, 'Xóa kiến thức thất bại'), {
+        description: apiErr.code === 'CONCEPT_IN_USE' ? 'Còn kiến thức khác đang tham chiếu tới mục này' : undefined,
+      });
     } finally {
       setDeleting(null);
     }
@@ -406,7 +410,7 @@ export default function AdminKnowledgeItemsPage() {
           try {
             const items = JSON.parse(raw);
             const res = await importConcepts(items);
-            toast.success(`Đã nhập ${res.createdCount} kiến thức, ${res.errorCount} lỗi`);
+            toast.success(`Nhập thành công ${res.createdCount} kiến thức${res.errorCount ? `, ${res.errorCount} dòng lỗi` : ''}`);
             reload();
           } catch {
             throw new Error('JSON không hợp lệ hoặc nhập kiến thức thất bại');

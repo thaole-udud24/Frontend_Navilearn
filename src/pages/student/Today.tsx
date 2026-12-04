@@ -18,7 +18,7 @@ import { accountKeys } from '@/services/account';
 import type { DailyTask } from '@/services/planning/types';
 import { SessionQuizDialog } from './components/SessionQuizDialog';
 import { STATUS_STYLE } from './components/RoadmapTree';
-import type { ApiError } from '@/services/apiError';
+import { describeApiError } from '@/services/apiError';
 
 // Format YYYY-MM-DD in the user's local calendar day so it matches the displayed heading
 // (never use toISOString(), which shifts back 1 day between 00:00 and 06:59 in UTC+7).
@@ -57,7 +57,7 @@ export default function TodayPage() {
       queryClient.invalidateQueries({ queryKey: planningKeys.all });
       queryClient.invalidateQueries({ queryKey: accountKeys.streak });
     },
-    onError: (err) => toast.error((err as ApiError).message || 'Cập nhật buổi học thất bại'),
+    onError: (err) => toast.error(describeApiError(err, 'Cập nhật buổi học thất bại')),
   });
 
   return (

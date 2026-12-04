@@ -46,7 +46,7 @@ export default function AccountDialog({ selection, onClose, onSaved }: {
       } else {
         await createUser(form);
       }
-      toast.success(creating ? 'Đã tạo tài khoản' : 'Đã cập nhật tài khoản');
+      toast.success(creating ? 'Thêm tài khoản thành công' : 'Cập nhật tài khoản thành công');
       onSaved();
     } catch (error) {
       toast.error(toApiError(error).message);

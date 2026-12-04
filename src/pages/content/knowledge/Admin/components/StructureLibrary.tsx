@@ -97,7 +97,7 @@ function StructureImport({ endpoint, onImported }: { endpoint: string; onImporte
       const { data } = await request.post<ApiSuccess<ImportReport>>(`${endpoint}/import`, { rows: input, validateOnly });
       setReport(data.data);
       if (data.data.createdCount) {
-        toast.success(`Đã nhập ${data.data.createdCount} nút`);
+        toast.success(`Nhập thành công ${data.data.createdCount} kiến thức`);
         setFile(null);
         onImported();
       }

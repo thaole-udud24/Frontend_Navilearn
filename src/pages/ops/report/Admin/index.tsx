@@ -72,6 +72,13 @@ export default function AdminReportItemsPage() {
     [effectivenessQuery.data],
   );
 
+  const hasData =
+    reportKind === 'learning-effectiveness'
+      ? chartData.length > 0
+      : reportKind === 'volume'
+        ? (volumeQuery.data?.byDay.length ?? 0) > 0
+        : (topMissedQuery.data?.length ?? 0) > 0;
+
   const handleExport = async () => {
     setExporting(true);
     try {
@@ -80,8 +87,9 @@ export default function AdminReportItemsPage() {
         days: reportKind === 'volume' ? days : undefined,
         limit: reportKind === 'top-missed' ? 20 : undefined,
       });
-      saveBlob(blob, `bao-cao-${reportKind}-${new Date().toISOString().slice(0, 10)}.csv`);
-      toast.success('Đã xuất báo cáo thành công');
+      const fileName = `bao-cao-${reportKind}-${new Date().toISOString().slice(0, 10)}.csv`;
+      saveBlob(blob, fileName);
+      toast.success(`Đã xuất ${fileName}`);
     } catch {
       toast.error('Xuất báo cáo thất bại');
     } finally {
@@ -105,7 +113,13 @@ export default function AdminReportItemsPage() {
     >
       <div className="mb-4 flex items-center justify-between">
         <h1 className="text-xl font-bold text-foreground">Báo cáo</h1>
-        <Button type="button" variant="outline" onClick={handleExport} disabled={exporting}>
+        <Button
+          type="button"
+          variant="outline"
+          onClick={handleExport}
+          disabled={exporting || !hasData}
+          title={!hasData ? 'Chưa có số liệu để xuất' : undefined}
+        >
           <Download className="h-4 w-4" /> {exporting ? 'Đang xuất…' : 'Xuất Excel'}
         </Button>
       </div>

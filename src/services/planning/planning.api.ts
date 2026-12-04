@@ -35,8 +35,10 @@ export async function createPlan(input: CreatePlanInput): Promise<Plan> {
   return data.data;
 }
 
-export async function confirmPlan(id: string): Promise<Plan> {
-  const { data } = await request.patch<ApiSuccess<Plan>>(ENDPOINTS.planningItems.confirm(id), {});
+export async function confirmPlan(id: string, acceptRisk?: boolean): Promise<Plan> {
+  const { data } = await request.patch<ApiSuccess<Plan>>(ENDPOINTS.planningItems.confirm(id), {
+    ...(acceptRisk ? { acceptRisk } : {}),
+  });
   return data.data;
 }
 

@@ -109,7 +109,9 @@ export function GoogleSignInButton({ intent, onCredential }: GoogleSignInButtonP
           type: 'standard',
           theme: 'outline',
           size: 'large',
+          shape: 'pill',
           text: intent === 'link' ? 'continue_with' : 'signin_with',
+          logo_alignment: 'left',
           locale: 'vi',
           state: nonce,
           // Google caps the rendered width at 400px — matches the auth form's own max card width.
@@ -143,9 +145,10 @@ export function GoogleSignInButton({ intent, onCredential }: GoogleSignInButtonP
   }
 
   return (
-    <div className="flex min-h-10 flex-col items-center gap-2">
+    <div className="flex min-h-10 w-full flex-col items-center gap-2">
       <div
         ref={containerRef}
+        className="flex w-full justify-center overflow-hidden rounded-full [&>div]:!rounded-full [&_iframe]:!rounded-full"
         hidden={status === 'submitting' || status === 'complete' || status === 'unavailable'}
       />
       {status === 'loading' || status === 'submitting' ? (
