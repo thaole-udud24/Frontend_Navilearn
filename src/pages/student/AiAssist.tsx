@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 
 import { AppShell } from '@/layouts/AppShell';
+import { AiAnswer } from '@/components/AiAnswer';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { SubjectFilterPill } from '@/components/GlobalSubjectFilter';
 import { useAuthStore } from '@/hooks/useAuth';
@@ -37,6 +38,7 @@ import {
   practiceQuestion,
   rateAiAssistLog,
   removeAiAssistLog,
+  removeAllAiAssistLogs,
   reportAiAssistLog,
 } from '@/services/ai-assist';
 import type { AiAssistLog, AskInput, EssayFeedbackInput } from '@/services/ai-assist/types';
@@ -66,7 +68,7 @@ export default function AiAssistPage() {
   const { selectedSubjectId, catalogSubjects } = useSelectedSubject();
 
   const [mode, setMode] = useState<ChatMode>('explain');
-  const { messages, pushMessage, setMessages, clearMessages, hydrateFromLogs } = useAiChatStore();
+  const { messages, pushMessage, setMessages, clearMessages, removeLogMessages, hydrateFromLogs } = useAiChatStore();
   const [concept, setConcept] = useState('');
   const [composer, setComposer] = useState('');
   const [historySearch, setHistorySearch] = useState('');
@@ -87,8 +89,8 @@ export default function AiAssistPage() {
     isFetching: logsFetching,
     refetch: refetchLogs,
   } = useQuery({
-    queryKey: ['ai-assist-logs', selectedSubjectId ?? 'all'],
-    queryFn: () => listAiAssistLogs({ page: 1, limit: 50, subjectId: selectedSubjectId ?? undefined }),
+    queryKey: ['ai-assist-logs', 'chat'],
+    queryFn: () => listAiAssistLogs({ page: 1, limit: 50 }),
   });
 
   const logs = useMemo(() => logsRes?.data ?? [], [logsRes]);
@@ -109,14 +111,19 @@ export default function AiAssistPage() {
   }, [logs, historySearch]);
 
   const askMutation = useMutation({
-    mutationFn: ({ request }: { request: AskInput; subjectLabel: string }) => askAi(request),
+    mutationFn: ({ request }: { request: AskInput; subjectLabel: string; localMessageId: string }) => askAi(request),
     onSuccess: (res, input) => {
+      if (res.logId) setMessages((current) => current.map((message) =>
+        message.id === input.localMessageId && message.role === 'user'
+          ? { ...message, logId: res.logId }
+          : message));
       pushMessage({
         id: crypto.randomUUID(),
         role: 'ai',
         text: res.answer,
         sources: res.sources,
         subjectLabel: input.subjectLabel,
+        logId: res.logId,
       });
       void queryClient.invalidateQueries({ queryKey: ['ai-assist-logs'] });
     },
@@ -127,7 +134,7 @@ export default function AiAssistPage() {
     mutationFn: (id: string) => practiceQuestion({ concept: id }),
     onSuccess: (res) => {
       if (!res.valid) toast('AI sinh câu hỏi chưa đúng định dạng, thử lại.');
-      pushMessage({ id: crypto.randomUUID(), role: 'ai-practice', text: res.text, options: res.options });
+      pushMessage({ id: crypto.randomUUID(), role: 'ai-practice', text: res.text, options: res.options, logId: res.aiAssistLogId });
       refetchLogs();
     },
     onError: () => toast('Không sinh được câu hỏi luyện tập, thử lại sau.'),
@@ -136,7 +143,7 @@ export default function AiAssistPage() {
   const essayMutation = useMutation({
     mutationFn: ({ request }: { request: EssayFeedbackInput; subjectLabel: string }) => essayFeedback(request),
     onSuccess: (res, input) => {
-      pushMessage({ id: crypto.randomUUID(), role: 'ai', text: res.feedback, subjectLabel: input.subjectLabel });
+      pushMessage({ id: crypto.randomUUID(), role: 'ai', text: res.feedback, subjectLabel: input.subjectLabel, logId: res.logId });
       void queryClient.invalidateQueries({ queryKey: ['ai-assist-logs'] });
     },
     onError: (error) => showAiRequestError(error, 'AI chưa nhận xét được, thử lại sau.'),
@@ -165,7 +172,8 @@ export default function AiAssistPage() {
     const q = (textOverride ?? composer).trim();
     if (!q || askMutation.isPending || !validKnowledgeId(conceptId)) return;
     setMode('explain');
-    pushMessage({ id: crypto.randomUUID(), role: 'user', text: q });
+    const localMessageId = crypto.randomUUID();
+    pushMessage({ id: localMessageId, role: 'user', text: q });
     askMutation.mutate({
       request: {
         question: q,
@@ -173,6 +181,7 @@ export default function AiAssistPage() {
         subjectId: selectedSubjectId ?? undefined,
       },
       subjectLabel,
+      localMessageId,
     });
     if (!textOverride) setComposer('');
   };
@@ -196,37 +205,36 @@ export default function AiAssistPage() {
   const handleSelectHistory = (log: AiAssistLog) => {
     setActiveLogId(log._id);
     setMessages([
-      { id: `${log._id}-u`, role: 'user', text: cleanLogPrompt(log.prompt) },
+      { id: `${log._id}-u`, role: 'user', text: cleanLogPrompt(log.prompt), logId: log._id },
       {
         id: `${log._id}-a`,
         role: 'ai',
         text: log.response,
         sources: log.sources,
         subjectLabel,
+        logId: log._id,
       },
     ]);
   };
 
-  // Nếu đang xem đúng cuộc hội thoại bị xoá, khung chat phải trống theo — tránh hiển thị nội dung
-  // đã không còn trong Lịch sử (lỗi "không đồng bộ" giữa khung chat và danh sách lịch sử).
   const handleDeleteLog = async (log: AiAssistLog) => {
     await removeAiAssistLog(log._id);
+    removeLogMessages(log._id);
     if (activeLogId === log._id) {
-      clearMessages();
       setActiveLogId(null);
     }
     toast('Đã xoá khỏi lịch sử');
-    refetchLogs();
+    void queryClient.invalidateQueries({ queryKey: ['ai-assist-logs', 'chat'] });
   };
 
   const handleDeleteAllLogs = async () => {
     setDeletingAll(true);
     try {
-      await Promise.all(logs.map((log) => removeAiAssistLog(log._id)));
+      await removeAllAiAssistLogs();
       clearMessages();
       setActiveLogId(null);
       toast.success('Đã xoá toàn bộ lịch sử trò chuyện');
-      refetchLogs();
+      await queryClient.invalidateQueries({ queryKey: ['ai-assist-logs', 'chat'] });
     } catch (err) {
       showAiRequestError(err, 'Xoá lịch sử thất bại, thử lại sau.');
     } finally {
@@ -356,7 +364,7 @@ export default function AiAssistPage() {
                       <span className="text-xs text-muted-foreground">{m.subjectLabel ?? subjectLabel}</span>
                     </div>
 
-                    <div className="whitespace-pre-wrap leading-relaxed text-foreground">{m.text}</div>
+                    <AiAnswer text={m.text} className="text-foreground" />
 
                     {m.sources && m.sources.length > 0 && (
                       <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-border/60 pt-2.5">
@@ -562,7 +570,7 @@ export default function AiAssistPage() {
         open={confirmClearAll}
         onOpenChange={setConfirmClearAll}
         title="Xoá toàn bộ lịch sử trò chuyện?"
-        description={`Toàn bộ ${logs.length} cuộc trò chuyện sẽ bị xoá khỏi lịch sử và không thể khôi phục.`}
+        description="Toàn bộ lịch sử tương tác AI sẽ bị xoá khỏi danh sách và không thể khôi phục."
         confirmLabel={deletingAll ? 'Đang xoá…' : 'Xoá tất cả'}
         onConfirm={handleDeleteAllLogs}
       />
