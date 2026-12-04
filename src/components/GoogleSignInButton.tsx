@@ -112,6 +112,8 @@ export function GoogleSignInButton({ intent, onCredential }: GoogleSignInButtonP
           text: intent === 'link' ? 'continue_with' : 'signin_with',
           locale: 'vi',
           state: nonce,
+          // Google caps the rendered width at 400px — matches the auth form's own max card width.
+          width: Math.min(400, container.offsetWidth || 400),
         });
         setStatus('ready');
       })

@@ -6,8 +6,6 @@ import { toast } from 'sonner';
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import {
   Archive,
-  ArrowDown,
-  ArrowUp,
   BookOpen,
   CalendarClock,
   CheckCircle2,
@@ -156,10 +154,6 @@ function CourseCard({
   onArchive,
   onEdit,
   onTogglePin,
-  onMoveUp,
-  onMoveDown,
-  canMoveUp,
-  canMoveDown,
 }: {
   data: CourseCardData;
   tone: StatTone;
@@ -171,10 +165,6 @@ function CourseCard({
   onArchive: () => void;
   onEdit: () => void;
   onTogglePin: () => void;
-  onMoveUp: () => void;
-  onMoveDown: () => void;
-  canMoveUp: boolean;
-  canMoveDown: boolean;
 }) {
   const meta = STATUS_META[data.status];
   const cardTone = COURSE_CARD_TONE[tone];
@@ -228,12 +218,6 @@ function CourseCard({
               {data.isCustom && <DropdownMenuItem onSelect={onEdit}>
                 <Pencil className="h-4 w-4" /> Chỉnh sửa
               </DropdownMenuItem>}
-              <DropdownMenuItem disabled={!canMoveUp} onSelect={onMoveUp}>
-                <ArrowUp className="h-4 w-4" /> Chuyển lên
-              </DropdownMenuItem>
-              <DropdownMenuItem disabled={!canMoveDown} onSelect={onMoveDown}>
-                <ArrowDown className="h-4 w-4" /> Chuyển xuống
-              </DropdownMenuItem>
               <DropdownMenuItem onSelect={onArchive}>
                 <Archive className="h-4 w-4" /> Lưu trữ
               </DropdownMenuItem>
@@ -808,24 +792,6 @@ export default function CoursesPage() {
     onError: () => toast.error('Thao tác thất bại'),
   });
 
-  // Manual order (ST-01 "kéo-thả" alternative: up/down buttons) re-numbers every item's
-  // displayOrder as its new array index — swapping just the two raw values would be a no-op the
-  // first time (every item starts at displayOrder 0, so same-value ties break by createdAt instead).
-  const moveMutation = useMutation({
-    mutationFn: (reordered: StudentSubject[]) =>
-      Promise.all(reordered.map((s, index) => updateStudentSubject(s._id, { displayOrder: index }))),
-    onSuccess: invalidate,
-    onError: () => toast.error('Sắp xếp lại thất bại'),
-  });
-  const moveSubject = (subject: StudentSubject, direction: -1 | 1) => {
-    const index = allSubjects.findIndex((s) => s._id === subject._id);
-    const target = index + direction;
-    if (target < 0 || target >= allSubjects.length) return;
-    const reordered = [...allSubjects];
-    [reordered[index], reordered[target]] = [reordered[target], reordered[index]];
-    moveMutation.mutate(reordered);
-  };
-
   const cards: CourseCardData[] = useMemo(
     () =>
       allSubjects.map((s) => {
@@ -1262,10 +1228,6 @@ export default function CoursesPage() {
                   onView={() => setSubjectRecord({ mode: 'view', subject: c.subject })}
                   onEdit={() => setSubjectRecord({ mode: 'edit', subject: c.subject })}
                   onTogglePin={() => pinMutation.mutate({ id: c.subject._id, pinned: !c.subject.pinned })}
-                  onMoveUp={() => moveSubject(c.subject, -1)}
-                  onMoveDown={() => moveSubject(c.subject, 1)}
-                  canMoveUp={allSubjects.findIndex((s) => s._id === c.subject._id) > 0}
-                  canMoveDown={allSubjects.findIndex((s) => s._id === c.subject._id) < allSubjects.length - 1}
                 />
               )}
             />

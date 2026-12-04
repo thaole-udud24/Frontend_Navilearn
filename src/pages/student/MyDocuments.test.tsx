@@ -108,8 +108,8 @@ describe('My Documents course scope', () => {
     expect(expected).toHaveLength(8);
     expect(within(view).getByText('Ôn chương đầu')).toBeTruthy();
     expect(within(view).queryByRole('textbox')).toBeNull();
-    expect(within(view).getAllByRole('button').map((button) => button.textContent)).toEqual(['Đóng']);
-    fireEvent.click(within(view).getByRole('button', { name: 'Đóng' }));
+    expect(within(view).getAllByRole('button').map((button) => button.textContent)).toEqual(['Đóng', 'Đóng']);
+    fireEvent.click(within(view).getAllByRole('button', { name: 'Đóng' })[0]);
 
     await openRowAction('Chỉnh sửa');
     const edit = await screen.findByRole('dialog', { name: 'Chỉnh sửa tài liệu' });

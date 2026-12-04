@@ -67,8 +67,8 @@ it('keeps the same ordered fields in all three modes and initializes edit from t
   expect(within(view).getByText('A.pdf')).toBeTruthy();
   expect(within(view).getByText('Giải tích')).toBeTruthy();
   expect(within(view).getByText('Đã xử lý')).toBeTruthy();
-  expect(within(view).getAllByRole('button').map((button) => button.textContent)).toEqual(['Đóng']);
-  fireEvent.click(within(view).getByRole('button', { name: 'Đóng' }));
+  expect(within(view).getAllByRole('button').map((button) => button.textContent)).toEqual(['Đóng', 'Đóng']);
+  fireEvent.click(within(view).getAllByRole('button', { name: 'Đóng' })[0]);
 
   fireEvent.click(screen.getByRole('button', { name: 'Chỉnh sửa A' }));
   const firstEdit = await screen.findByRole('dialog', { name: 'Chỉnh sửa tài liệu nguồn' });

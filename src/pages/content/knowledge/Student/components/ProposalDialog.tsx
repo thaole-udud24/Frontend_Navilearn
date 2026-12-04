@@ -80,7 +80,7 @@ export function ProposalDialog({ open, onOpenChange, subjectId }: ProposalDialog
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent size="lg" showClose={false} expandable={false} className="tw-scope flex max-h-[calc(100dvh-2rem)] min-w-0 flex-col">
+      <DialogContent size="lg" expandable={false} className="tw-scope flex max-h-[calc(100dvh-2rem)] min-w-0 flex-col">
         <DialogHeader>
           <FormDialogTitle icon={Sparkles}>Đề xuất cấu trúc từ AI</FormDialogTitle>
           <DialogDescription>
