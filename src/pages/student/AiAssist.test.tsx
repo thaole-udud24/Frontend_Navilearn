@@ -108,7 +108,8 @@ it('clears the shared Cloudy conversation when all history is deleted', async ()
   await screen.findByRole('button', { name: /Câu hỏi\?/ });
   expect(useAiChatStore.getState().messages).toHaveLength(2);
   fireEvent.click(screen.getByRole('button', { name: 'Xoá tất cả' }));
-  fireEvent.click(screen.getAllByRole('button', { name: 'Xoá tất cả' }).at(-1)!);
+  const confirmButtons = screen.getAllByRole('button', { name: 'Xoá tất cả' });
+  fireEvent.click(confirmButtons[confirmButtons.length - 1]);
 
   await waitFor(() => expect(mocks.removeAllAiAssistLogs).toHaveBeenCalledOnce());
   await waitFor(() => expect(useAiChatStore.getState().messages).toHaveLength(0));
