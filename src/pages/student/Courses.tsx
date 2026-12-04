@@ -114,6 +114,11 @@ const COURSE_CARD_TONE: Record<StatTone, CardTone> = {
   amber: 'learning',
 };
 
+// Màu chọn ở popup môn học → tone card (tách riêng để blush/amber không trùng lavender/teal)
+const CUSTOM_CARD_TONE: Record<string, CardTone> = {
+  blue: 'overview', mint: 'achievement', amber: 'warning', blush: 'danger', teal: 'learning', lavender: 'knowledge',
+};
+
 // Cycle through NaviLearn's academic Blue / Ocean-Teal / Indigo-Knowledge / Sky-Progress palettes
 const TONE_CYCLE: StatTone[] = ['blue', 'teal', 'lavender', 'peach'];
 function toneForIndex(index: number): StatTone {
@@ -175,7 +180,7 @@ function CourseCard({
   onTogglePin: () => void;
 }) {
   const meta = STATUS_META[data.status];
-  const cardTone = COURSE_CARD_TONE[tone];
+  const cardTone = CUSTOM_CARD_TONE[data.subject.customColor ?? ''] ?? COURSE_CARD_TONE[tone];
   const artworkVariant = COURSE_ARTWORKS[motifIndex % COURSE_ARTWORKS.length];
   const ctaLabel =
     data.status === 'done'

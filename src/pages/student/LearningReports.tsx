@@ -220,6 +220,9 @@ export default function LearningReportsPage() {
                       tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }}
                     />
                     <Tooltip
+                      contentStyle={{ background: 'var(--popover)', border: '1px solid var(--border)', borderRadius: 8 }}
+                      labelStyle={{ color: 'var(--muted-foreground)' }}
+                      itemStyle={{ color: 'var(--foreground)' }}
                       formatter={(val) => [`${val ?? 0} phút`, 'Thời gian']}
                       labelFormatter={(_, payload) => payload?.[0]?.payload?.day ?? ''}
                     />
