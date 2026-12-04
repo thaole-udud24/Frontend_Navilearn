@@ -61,7 +61,7 @@ describe('account record dialog', () => {
       expect(name).toHaveProperty('readOnly', selection.mode === 'view');
       expect(controls.getByRole('textbox', { name: 'Lý do khóa' }).textContent)
         .toBe(selection.mode === 'create' ? 'Chưa có' : account.lockReason);
-      fireEvent.click(controls.getByRole('button', { name: buttons[0] }));
+      fireEvent.click(controls.getAllByRole('button', { name: buttons[0] })[0]);
       expect(onClose).toHaveBeenCalledOnce();
       unmount();
     }

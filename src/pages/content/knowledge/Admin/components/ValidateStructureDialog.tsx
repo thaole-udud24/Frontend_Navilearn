@@ -38,7 +38,7 @@ export function ValidateStructureDialog({ concept, onOpenChange }: ValidateStruc
 
   return (
     <Dialog open={!!concept} onOpenChange={onOpenChange}>
-      <DialogContent size="md" showClose={false} expandable={false} className="tw-scope flex max-h-[calc(100dvh-2rem)] min-w-0 flex-col">
+      <DialogContent size="md" expandable={false} className="tw-scope flex max-h-[calc(100dvh-2rem)] min-w-0 flex-col">
         <DialogHeader>
           <FormDialogTitle icon={ShieldCheck}><span className="min-w-0 break-words">Kiểm tra cấu trúc «{concept?.name}»</span></FormDialogTitle>
         </DialogHeader>

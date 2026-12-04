@@ -1,4 +1,6 @@
-const GOOGLE_SCRIPT_URL = 'https://accounts.google.com/gsi/client';
+// `hl=vi` is what actually sets the button/prompt language — the per-button `locale` option in
+// renderButton() is not honored by Google's widget.
+const GOOGLE_SCRIPT_URL = 'https://accounts.google.com/gsi/client?hl=vi';
 
 export const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID?.trim();
 
@@ -23,6 +25,7 @@ interface GoogleIdentity {
       text: 'signin_with' | 'continue_with';
       locale: 'vi';
       state: string;
+      width?: number;
     },
   ): void;
 }

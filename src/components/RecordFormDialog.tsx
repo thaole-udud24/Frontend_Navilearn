@@ -56,16 +56,13 @@ export function RecordFormDialog({
       <DialogContent
         size={size}
         expandable={expandable}
-        showClose={!submitting && !view}
+        showClose={!submitting}
         className="tw-scope min-w-0"
         onEscapeKeyDown={(event) => { if (submitting) event.preventDefault(); }}
         onInteractOutside={(event) => { if (submitting) event.preventDefault(); }}
       >
         <DialogHeader
-          className={cn(
-            'text-left',
-            expandable && !view ? 'pr-16' : expandable || !view ? 'pr-10' : 'pr-2',
-          )}
+          className={cn('text-left', expandable ? 'pr-16' : 'pr-10')}
         >
           <FormDialogTitle icon={labels.icon}>
             <span className="min-w-0 break-words leading-snug">{title}</span>

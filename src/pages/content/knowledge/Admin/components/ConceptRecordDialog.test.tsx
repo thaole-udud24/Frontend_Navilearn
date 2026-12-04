@@ -51,7 +51,7 @@ it('uses the same field order and record data with the correct controls in each 
   expect(view.getByText('Số thực')).toBeTruthy();
   expect(view.getByText('Liên tục')).toBeTruthy();
   expect(view.queryAllByRole('textbox')).toHaveLength(0);
-  expect(view.getAllByRole('button').map((button) => button.textContent)).toEqual(['Đóng']);
+  expect(view.getAllByRole('button').map((button) => button.textContent)).toEqual(['Đóng', 'Đóng']);
   checkFieldOrder(view);
   inspected.unmount();
 

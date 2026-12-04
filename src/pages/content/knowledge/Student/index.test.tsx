@@ -225,8 +225,8 @@ describe('StudentKnowledgeStructurePage', () => {
     const view = within(screen.getByRole('dialog', { name: 'Xem chi tiết khái niệm' }));
     expect(view.getByText('Liên tục')).toBeTruthy();
     expect(view.getByText('Giới hạn một phía')).toBeTruthy();
-    expect(view.getAllByRole('button').map((button) => button.textContent)).toEqual(['Đóng']);
-    fireEvent.click(view.getByRole('button', { name: 'Đóng' }));
+    expect(view.getAllByRole('button').map((button) => button.textContent)).toEqual(['Đóng', 'Đóng']);
+    fireEvent.click(view.getAllByRole('button', { name: 'Đóng' })[0]);
 
     fireEvent.click(details.getByRole('button', { name: 'Chỉnh sửa' }));
     const edit = within(screen.getByRole('dialog', { name: 'Chỉnh sửa khái niệm' }));
@@ -252,7 +252,7 @@ describe('StudentKnowledgeStructurePage', () => {
     const view = within(screen.getByRole('dialog', { name: 'Xem chi tiết ghi chú' }));
     expect(view.getByText(note.content)).toBeTruthy();
     expect(view.getByText('Cập nhật lúc')).toBeTruthy();
-    fireEvent.click(view.getByRole('button', { name: 'Đóng' }));
+    fireEvent.click(view.getAllByRole('button', { name: 'Đóng' })[0]);
 
     fireEvent.click(screen.getByRole('button', { name: 'Sửa ghi chú' }));
     const edit = within(screen.getByRole('dialog', { name: 'Chỉnh sửa ghi chú' }));
