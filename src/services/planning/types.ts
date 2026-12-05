@@ -7,6 +7,8 @@ export type StageStatus = 'locked' | 'available' | 'completed';
 export interface PlanSession {
   _id: string;
   concept: string;
+  personalConceptId?: string | null;
+  personalConceptStatus?: 'active' | 'archived' | null;
   startAt: string;
   durationMin: number;
   status: SessionStatus;

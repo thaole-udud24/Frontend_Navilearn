@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -29,6 +29,7 @@ import { planningKeys } from '@/services/planning/queryKeys';
 import { accountKeys } from '@/services/account';
 import { createConceptNote, deleteConceptNote, listConceptNotes } from '@/services/knowledge';
 import { describeApiError } from '@/services/apiError';
+import { myKnowledgeKeys } from '@/services/knowledge';
 import { SessionQuizDialog } from './components/SessionQuizDialog';
 
 /** ST-12 "Trình học bài" — 3-region Lesson Player:
@@ -45,10 +46,16 @@ export default function LessonPlayerPage() {
   const [needReview, setNeedReview] = useState(false);
   const [quizOpen, setQuizOpen] = useState(false);
 
+  useEffect(() => {
+    setNoteInput('');
+    setNeedReview(false);
+  }, [planId, sessionId]);
+
   const { data: plan, isLoading } = useQuery({
     queryKey: planningKeys.plan(planId),
     queryFn: () => getPlan(planId),
     enabled: !!planId,
+    refetchOnMount: 'always',
   });
 
   const orderedSessions = useMemo(
@@ -68,30 +75,30 @@ export default function LessonPlayerPage() {
     [blocks],
   );
 
-  const conceptId = session?.concept ?? '';
-  const { data: notes = [] } = useQuery({
-    queryKey: ['lesson-notes', conceptId],
-    queryFn: () => listConceptNotes(conceptId),
-    enabled: !!conceptId,
+  const personalConceptId = session?.personalConceptId ?? '';
+  const notesArchived = session?.personalConceptStatus === 'archived';
+  const notesQuery = useQuery({
+    queryKey: myKnowledgeKeys.notes(personalConceptId),
+    queryFn: () => listConceptNotes(personalConceptId),
+    enabled: !!personalConceptId,
   });
+  const notes = notesQuery.data ?? [];
 
   const addNoteMutation = useMutation({
-    mutationFn: () => {
-      const prefix = needReview ? '[Cần ôn] ' : '';
-      return createConceptNote(conceptId, `${prefix}${noteInput.trim()}`);
-    },
-    onSuccess: () => {
+    mutationFn: ({ nodeId, content }: { nodeId: string; content: string }) => createConceptNote(nodeId, content),
+    onSuccess: (_, { nodeId }) => {
       setNoteInput('');
       setNeedReview(false);
-      queryClient.invalidateQueries({ queryKey: ['lesson-notes', conceptId] });
+      void queryClient.invalidateQueries({ queryKey: myKnowledgeKeys.notes(nodeId) });
       toast.success('Đã lưu ghi chú bài học');
     },
     onError: (err) => toast.error(describeApiError(err, 'Không lưu được ghi chú')),
   });
 
   const deleteNoteMutation = useMutation({
-    mutationFn: (id: string) => deleteConceptNote(id),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['lesson-notes', conceptId] }),
+    mutationFn: ({ id }: { id: string; nodeId: string }) => deleteConceptNote(id),
+    onSuccess: (_, { nodeId }) => queryClient.invalidateQueries({ queryKey: myKnowledgeKeys.notes(nodeId) }),
+    onError: (err) => toast.error(describeApiError(err, 'Không xóa được ghi chú')),
   });
 
   const markDoneMutation = useMutation({
@@ -239,59 +246,78 @@ export default function LessonPlayerPage() {
 
           {/* Right: Tiến độ & Ghi chú cá nhân (§14.5.8) */}
           <aside className="flex flex-col gap-4 rounded-card border border-border bg-card p-4 shadow-card lg:col-span-3">
-            <div>
-              <h2 className="mb-2 flex items-center gap-1.5 text-sm font-bold text-foreground">
-                <StickyNote className="h-4 w-4 text-primary" /> Ghi chú cá nhân
-              </h2>
-              <div className="flex flex-col gap-2">
-                <Input
-                  placeholder="Ghi lại ý chính hoặc thắc mắc…"
-                  value={noteInput}
-                  onChange={(e) => setNoteInput(e.target.value)}
-                />
-                <label className="flex items-center gap-2 text-xs text-muted-foreground">
-                  <input
-                    type="checkbox"
-                    checked={needReview}
-                    onChange={(e) => setNeedReview(e.target.checked)}
-                  />
-                  Đánh dấu "Cần ôn"
-                </label>
-                <Button
-                  type="button"
-                  size="sm"
-                  disabled={!noteInput.trim() || !conceptId || addNoteMutation.isPending}
-                  onClick={() => addNoteMutation.mutate()}
-                >
-                  Lưu ghi chú
+            <h2 className="flex items-center gap-1.5 text-sm font-bold text-foreground">
+              <StickyNote className="h-4 w-4 text-primary" /> Ghi chú cá nhân
+            </h2>
+            {!personalConceptId ? (
+              <div className="flex flex-col items-start gap-2">
+                <p className="text-xs text-muted-foreground">Bài học chưa liên kết với nút tri thức cá nhân.</p>
+                <Button type="button" variant="outline" size="sm" onClick={() => navigate(PATHS.student.knowledgeStructure)}>
+                  Mở bản đồ tri thức
                 </Button>
               </div>
-            </div>
-
-            <div className="border-t border-border pt-3">
-              <p className="mb-2 text-xs font-semibold text-muted-foreground">
-                Ghi chú đã lưu ({notes.length})
-              </p>
-              {notes.length === 0 ? (
-                <p className="text-xs text-muted-foreground">Chưa có ghi chú nào cho kiến thức này.</p>
-              ) : (
-                <ul className="flex flex-col gap-2">
-                  {notes.map((n) => (
-                    <li key={n.id} className="flex items-start justify-between gap-2 rounded-lg bg-muted/40 p-2 text-xs">
-                      <span className="text-foreground">{n.content}</span>
-                      <button
-                        type="button"
-                        aria-label="Xóa ghi chú"
-                        onClick={() => deleteNoteMutation.mutate(n.id)}
-                        className="shrink-0 text-muted-foreground hover:text-danger"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
+            ) : (
+              <>
+                {notesArchived ? (
+                  <p className="text-xs text-muted-foreground">Nút tri thức đã ngừng sử dụng. Bạn vẫn có thể xem ghi chú đã lưu.</p>
+                ) : (
+                  <div className="flex flex-col gap-2">
+                    <Input
+                      placeholder="Ghi lại ý chính hoặc thắc mắc…"
+                      value={noteInput}
+                      onChange={(e) => setNoteInput(e.target.value)}
+                    />
+                    <label className="flex items-center gap-2 text-xs text-muted-foreground">
+                      <input type="checkbox" checked={needReview} onChange={(e) => setNeedReview(e.target.checked)} />
+                      Đánh dấu "Cần ôn"
+                    </label>
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={!noteInput.trim() || addNoteMutation.isPending}
+                      onClick={() => addNoteMutation.mutate({
+                        nodeId: personalConceptId,
+                        content: (needReview ? '[Cần ôn] ' : '') + noteInput.trim(),
+                      })}
+                    >
+                      Lưu ghi chú
+                    </Button>
+                  </div>
+                )}
+                <div className="border-t border-border pt-3">
+                  <p className="mb-2 text-xs font-semibold text-muted-foreground">
+                    Ghi chú đã lưu{notesQuery.isSuccess && ` (${notes.length})`}
+                  </p>
+                  {notesQuery.isLoading && <p role="status" className="text-xs text-muted-foreground">Đang tải ghi chú…</p>}
+                  {notesQuery.isError && (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p role="alert" className="text-xs text-danger">Không tải được ghi chú.</p>
+                      <Button type="button" variant="outline" size="sm" onClick={() => void notesQuery.refetch()}>Thử lại</Button>
+                    </div>
+                  )}
+                  {notesQuery.isSuccess && notes.length === 0 && (
+                    <p className="text-xs text-muted-foreground">Chưa có ghi chú nào cho kiến thức này.</p>
+                  )}
+                  {notes.length > 0 && (
+                    <ul className="flex flex-col gap-2">
+                      {notes.map((n) => (
+                        <li key={n.id} className="flex items-start justify-between gap-2 rounded-lg bg-muted/40 p-2 text-xs">
+                          <span className="text-foreground">{n.content}</span>
+                          <button
+                            type="button"
+                            aria-label="Xóa ghi chú"
+                            onClick={() => deleteNoteMutation.mutate({ id: n.id, nodeId: personalConceptId })}
+                            className="shrink-0 text-muted-foreground hover:text-danger"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              </>
+            )}
           </aside>
         </div>
       )}
