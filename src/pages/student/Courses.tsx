@@ -144,6 +144,7 @@ interface CourseCardData {
   remainingMinutes: number;
   goalCount: number;
   planTitle?: string;
+  nextSessionPath?: string;
   /** Active (status 'active') goal for this subject, if any — drives the "Mục tiêu: …" line. */
   activeGoal?: { examName?: string | null; targetScore?: number | null; daysLeft: number };
 }
@@ -280,25 +281,21 @@ function CourseCard({
         </div>
       )}
 
-      {data.isCustom ? (
-        <p className="relative mt-auto text-xs italic text-muted-foreground">Môn cá nhân</p>
-      ) : (
-        <div className="relative mt-auto flex items-center gap-2">
-          <Button
-            type="button"
-            size="sm"
-            className="self-start bg-primary text-primary-foreground hover:bg-primary-hover"
-            onClick={onCta}
-          >
-            <CtaIcon className="h-3.5 w-3.5" /> {ctaLabel}
+      <div className="relative mt-auto flex items-center justify-between gap-2">
+        <Button
+          type="button"
+          size="sm"
+          className="self-start bg-primary text-primary-foreground hover:bg-primary-hover"
+          onClick={onCta}
+        >
+          <CtaIcon className="h-3.5 w-3.5" /> {ctaLabel}
+        </Button>
+        {data.status === 'active' && (
+          <Button type="button" size="sm" variant="outline" onClick={onViewRoadmap}>
+            Xem lộ trình
           </Button>
-          {data.status === 'active' && (
-            <Button type="button" size="sm" variant="outline" onClick={onViewRoadmap}>
-              Xem lộ trình
-            </Button>
-          )}
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 }
@@ -330,8 +327,7 @@ function PersonalSubjectDialog({ record, enrolledConceptIds, onClose, onSaved }:
   const [catalogId, setCatalogId] = useState('');
   const [title, setTitle] = useState(sharedConcept?.name ?? subject?.customTitle ?? '');
   const [description, setDescription] = useState(sharedConcept?.description ?? subject?.customDescription ?? '');
-  const [color, setColor] = useState(subject?.customColor ?? (mode === 'create' && !pickCatalog ? CUSTOM_COLORS[0].value : ''));
-  const savedColor = CUSTOM_COLORS.find((option) => option.value === color);
+  const [color] = useState(subject?.customColor ?? (mode === 'create' && !pickCatalog ? CUSTOM_COLORS[0].value : ''));
   const alreadyAdded = enrolledConceptIds.includes(catalogId);
   const catalogConcept = useQuery({
     queryKey: knowledgeKeys.detail(catalogId),
@@ -398,34 +394,6 @@ function PersonalSubjectDialog({ record, enrolledConceptIds, onClose, onSaved }:
           className="w-full rounded-control border border-input bg-card px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         />
       </FormField>
-      {readOnly ? (
-        <FormField label="Màu">
-          <span className="flex min-h-10 items-center gap-2 rounded-control border border-input px-3 font-normal">
-            {savedColor && <span aria-hidden="true" className={cn('h-4 w-4 shrink-0 rounded-full', savedColor.className)} />}
-            {savedColor?.label ?? (color || '—')}
-          </span>
-        </FormField>
-      ) : (
-        <fieldset className="min-w-0">
-          <legend className="mb-1.5 text-sm font-medium">Màu</legend>
-          <div className="flex flex-wrap gap-2">
-            {CUSTOM_COLORS.map((option) => (
-              <button
-                key={option.value}
-                type="button"
-                aria-label={'Màu ' + option.label}
-                aria-pressed={color === option.value}
-                onClick={() => setColor(option.value)}
-                className={cn(
-                  'h-8 w-8 rounded-full ring-offset-2 ring-offset-card transition-shadow',
-                  option.className,
-                  color === option.value && 'ring-2 ring-primary',
-                )}
-              />
-            ))}
-          </div>
-        </fieldset>
-      )}
     </RecordFormDialog>
   );
 }
@@ -772,6 +740,7 @@ export default function CoursesPage() {
     onSuccess: () => {
       toast.success('Đã xóa vĩnh viễn môn học');
       setRemoving(null);
+      useSubjectStore.getState().setSelectedSubjectId(null);
       invalidate();
       void queryClient.invalidateQueries({ queryKey: planningKeys.all });
       void queryClient.invalidateQueries({ queryKey: ['dashboard-plans'] });
@@ -802,14 +771,20 @@ export default function CoursesPage() {
         const concept = conceptOf(s);
         const conceptId = toConceptId(s.concept) ?? s._id;
         const isCustom = !s.concept;
-        const goalCount = goals.filter(
-          (g) => toConceptId(g.concept) === conceptId,
-        ).length;
+        const matchesSubject = (g: (typeof goals)[number]) => {
+          const subjectRef = (g as { subjectId?: string | { _id?: string } | null }).subjectId;
+          return (
+            toConceptId(g.concept) === conceptId ||
+            toConceptId(subjectRef) === conceptId ||
+            subjectRef === s._id
+          );
+        };
+        const goalCount = goals.filter(matchesSubject).length;
         const activePlan = plans.find(
           (p) =>
             p.status === 'active' &&
             (p.sessions.some((sess) => sess.concept === conceptId) ||
-              goals.some((g) => g._id === p.goal && toConceptId(g.concept) === conceptId)),
+              goals.some((g) => g._id === p.goal && matchesSubject(g))),
         );
         const total = activePlan?.sessions.length ?? 0;
         const done = activePlan?.sessions.filter((sess) => sess.status === 'done').length ?? 0;
@@ -818,14 +793,21 @@ export default function CoursesPage() {
           activePlan?.sessions
             .filter((sess) => sess.status !== 'done')
             .reduce((sum, sess) => sum + sess.durationMin, 0) ?? 0;
-        // "Đang ôn": a goal with status 'active' AND an active (confirmed) plan in progress.
+        // "Đang ôn": an active (confirmed) plan in progress for this subject.
         const activeGoalForConcept = goals.find(
           (g) =>
-            toConceptId(g.concept) === conceptId &&
+            matchesSubject(g) &&
             (g.status ?? 'active') === 'active',
         );
         const status: CourseStatus =
-          !activePlan || !activeGoalForConcept ? 'upcoming' : percent >= 100 ? 'done' : 'active';
+          !activePlan ? 'upcoming' : percent >= 100 ? 'done' : 'active';
+        const nextSess =
+          activePlan?.sessions.find((sess) => sess.status !== 'done' && sess.stageStatus !== 'locked') ??
+          activePlan?.sessions.find((sess) => sess.status !== 'done');
+        const nextSessionPath =
+          activePlan && nextSess
+            ? PATHS.student.lessonPlayer(activePlan._id, nextSess._id)
+            : PATHS.student.learningRoadmap;
         return {
           subject: s,
           conceptId,
@@ -838,14 +820,15 @@ export default function CoursesPage() {
           remainingMinutes,
           goalCount,
           planTitle: activePlan?.title,
+          nextSessionPath,
           activeGoal: activeGoalForConcept
             ? {
-                examName: activeGoalForConcept.examName,
-                targetScore: activeGoalForConcept.targetScore,
-                daysLeft: Math.ceil(
-                  (new Date(activeGoalForConcept.deadline).getTime() - Date.now()) / (1000 * 60 * 60 * 24),
-                ),
-              }
+              examName: activeGoalForConcept.examName,
+              targetScore: activeGoalForConcept.targetScore,
+              daysLeft: Math.ceil(
+                (new Date(activeGoalForConcept.deadline).getTime() - Date.now()) / (1000 * 60 * 60 * 24),
+              ),
+            }
             : undefined,
         };
       }),
@@ -1173,7 +1156,7 @@ export default function CoursesPage() {
                     c.goalCount === 0
                       ? navigate(`${PATHS.student.planner}?concept=${c.conceptId}`)
                       : c.status === 'active'
-                        ? navigate(PATHS.student.today)
+                        ? navigate(c.nextSessionPath ?? PATHS.student.learningRoadmap)
                         : navigate(PATHS.student.planner),
                 },
                 {
@@ -1228,7 +1211,7 @@ export default function CoursesPage() {
                     c.goalCount === 0
                       ? navigate(`${PATHS.student.planner}?concept=${c.conceptId}`)
                       : c.status === 'active'
-                        ? navigate(PATHS.student.today)
+                        ? navigate(c.nextSessionPath ?? PATHS.student.learningRoadmap)
                         : navigate(PATHS.student.planner)
                   }
                   onViewRoadmap={() => navigate(PATHS.student.goalRoadmap)}

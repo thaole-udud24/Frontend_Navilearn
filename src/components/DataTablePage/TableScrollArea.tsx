@@ -27,7 +27,7 @@ export function TableScrollArea({
       aria-label={label}
       tabIndex={0}
       className={cn(
-        'relative isolate h-[clamp(15rem,54dvh,35rem)] min-w-0 overflow-auto [scrollbar-gutter:stable] [scrollbar-width:thin] [scrollbar-color:var(--muted-foreground)_transparent] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
+        'relative isolate max-h-[clamp(15rem,54dvh,35rem)] min-w-0 overflow-auto [scrollbar-gutter:stable] [scrollbar-width:thin] [scrollbar-color:var(--muted-foreground)_transparent] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
         className,
       )}
       {...props}

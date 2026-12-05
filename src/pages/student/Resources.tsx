@@ -5,9 +5,9 @@ import { AssetLibrary } from './components/AssetLibrary';
 export default function ResourcesPage() {
   return (
     <AssetLibrary
-      title="Tài liệu học tập"
-      breadcrumbLabel="Tài liệu học tập"
-      description="Tài liệu tham khảo do giảng viên/quản trị viên chia sẻ cho toàn bộ môn học."
+      title="Tài nguyên chung"
+      breadcrumbLabel="Tài nguyên chung"
+      description="Nền tảng tài nguyên chung — Tài liệu tham khảo do giảng viên/quản trị viên chia sẻ."
       emptyHint="Giảng viên chưa đăng tải tài liệu nào. Quay lại sau nhé."
     />
   );

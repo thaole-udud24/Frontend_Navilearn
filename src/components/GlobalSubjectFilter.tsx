@@ -1,7 +1,9 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import { AlertCircle, BookOpen, Check, ChevronDown, RefreshCw, Search, X } from 'lucide-react';
 import { useSelectedSubject } from '@/hooks/useSubjectStore';
+import { listStudentSubjects, studentSubjectKeys } from '@/services/student-subject';
 import { getSubjectId, getSubjectLabel } from '@/lib/subjectUtils';
 import { cn } from '@/lib/utils';
 import { PATHS } from '@/routes/paths';
@@ -39,18 +41,29 @@ export function GlobalSubjectFilter({
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
 
+  const { data: studentSubjectsRes } = useQuery({
+    queryKey: studentSubjectKeys.list({ limit: 100 }),
+    queryFn: () => listStudentSubjects({ limit: 100 }),
+  });
+
+  const mergedSubjects = useMemo(() => {
+    const seen = new Set(catalogSubjects.map((s) => getSubjectId(s)));
+    const extras = (studentSubjectsRes?.data ?? []).filter((s) => !s.concept && !seen.has(s._id));
+    return [...catalogSubjects, ...extras];
+  }, [catalogSubjects, studentSubjectsRes?.data]);
+
   const activeId = value !== undefined ? value : selectedSubjectId;
 
   const activeSubject = useMemo(
-    () => catalogSubjects.find((s) => getSubjectId(s) === activeId) ?? null,
-    [catalogSubjects, activeId],
+    () => (activeId ? mergedSubjects.find((s) => (getSubjectId(s) || s._id) === activeId) ?? null : null),
+    [mergedSubjects, activeId],
   );
 
   const filteredSubjects = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return catalogSubjects;
-    return catalogSubjects.filter((s) => getSubjectLabel(s).toLowerCase().includes(q));
-  }, [catalogSubjects, search]);
+    if (!q) return mergedSubjects;
+    return mergedSubjects.filter((s) => getSubjectLabel(s).toLowerCase().includes(q));
+  }, [mergedSubjects, search]);
 
   const handleSelect = (id: string | null) => {
     setSelectedSubjectId(id);
@@ -145,7 +158,7 @@ export function GlobalSubjectFilter({
               </div>
             ) : (
               filteredSubjects.map((subject) => {
-                const id = getSubjectId(subject);
+                const id = getSubjectId(subject) || subject._id;
                 if (!id) return null;
                 const label = getSubjectLabel(subject);
                 const isSelected = activeId === id;

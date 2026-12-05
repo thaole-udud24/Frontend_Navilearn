@@ -143,10 +143,7 @@ export default function PracticeResultPage() {
             </Card>
 
             <div className="flex flex-col gap-4">
-              <Card className="rounded-card border border-border bg-card p-4 shadow-card">
-                <h2 className="mb-3 font-semibold text-foreground">Gợi ý tiếp theo</h2>
-                <NextBestActionCard />
-              </Card>
+              <NextBestActionCard />
 
               <ExamReadinessCard {...readiness} />
             </div>

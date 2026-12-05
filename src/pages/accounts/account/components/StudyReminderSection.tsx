@@ -74,7 +74,7 @@ export function StudyReminderSection() {
               key={d}
               type="button"
               onClick={() => toggleRestDay(d)}
-              className={`h-8 w-9 rounded-control border text-xs font-medium transition-colors ${
+              className={`inline-flex h-8 w-9 items-center justify-center rounded-control border text-xs font-medium transition-colors ${
                 restDays.includes(d)
                   ? 'border-primary bg-primary text-primary-foreground'
                   : 'border-border bg-card text-muted-foreground'

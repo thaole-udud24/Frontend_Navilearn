@@ -15,7 +15,6 @@ import { cn } from '@/lib/utils';
 import { cardEntrance, popIn, springTransition, textLineReveal } from '@/lib/motion';
 import { useTheme } from '@/utils/theme';
 import { ThemeToggle } from '@/components/ThemeToggle';
-import { APP_FOOTER_TEXT } from '@/constants/app';
 import { ROLES } from '@/constants/enums';
 import { PATHS } from '@/routes/paths';
 import { useAuthContext } from '@/contexts/AuthContext';
@@ -260,7 +259,6 @@ export default function AuthPage() {
                     {renderForm(mode, isMobile)}
                   </motion.div>
                 </AnimatePresence>
-                <p className="text-center text-xs text-muted-foreground">{APP_FOOTER_TEXT}</p>
               </div>
             </motion.div>
           ) : view === 'otp' || view === 'verify' ? (
@@ -289,8 +287,7 @@ export default function AuthPage() {
                       }
                     }}
                   />
-                  <p className="text-center text-xs text-muted-foreground">{APP_FOOTER_TEXT}</p>
-                </div>
+                  </div>
               </div>
               <OtpOverlayPanel onBackToLogin={() => setView('login')} />
             </motion.div>
@@ -321,8 +318,7 @@ export default function AuthPage() {
                       onDone={() => setView('login')}
                     />
                   )}
-                  <p className="text-center text-xs text-muted-foreground">{APP_FOOTER_TEXT}</p>
-                </div>
+                  </div>
               </div>
               <OtpOverlayPanel onBackToLogin={() => setView('login')} />
             </motion.div>
@@ -381,7 +377,6 @@ function FormHalf({ mode, children }: { mode: Mode; children: ReactNode }) {
             {children}
           </motion.div>
         </AnimatePresence>
-        <p className="text-center text-xs text-muted-foreground">{APP_FOOTER_TEXT}</p>
       </div>
     </motion.div>
   );

@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { ColumnDef } from '@tanstack/react-table';
-import { Eye, FileText } from 'lucide-react';
+import { Eye, FileText, FolderOpen, Layers } from 'lucide-react';
+import { StatCard } from '@/components/StatCard';
 
 import { AppShell } from '@/layouts/AppShell';
 import { SubjectFilterPill } from '@/components/GlobalSubjectFilter';
@@ -96,6 +97,13 @@ export function AssetLibrary({
           <p className="mt-0.5 text-sm text-muted-foreground">{description}</p>
         </div>
         <SubjectFilterPill />
+      </div>
+
+      <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <StatCard icon={FolderOpen} tone="blue" label="Tài nguyên chung" value={100} suffix="+" />
+        <StatCard icon={FileText} tone="mint" label="Định dạng hỗ trợ" value={2} suffix=" loại" />
+        <StatCard icon={Layers} tone="amber" label="Phạm vi môn học" value={selectedSubjectId ? 1 : 0} suffix={selectedSubjectId ? ' môn' : ' (tất cả)'} />
+        <StatCard icon={Eye} tone="lavender" label="Giới hạn tải" value={20} suffix=" MB" />
       </div>
 
       <DataTablePage<Asset>

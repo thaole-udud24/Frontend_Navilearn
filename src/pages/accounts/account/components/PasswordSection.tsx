@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Eye, EyeOff, Loader2 } from 'lucide-react';
+import { Circle, CircleCheck, Eye, EyeOff, Loader2, ShieldCheck } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { Button } from '@/components/ui/button';
@@ -72,31 +72,55 @@ export function PasswordSection() {
     if (!problem) mutation.mutate();
   };
 
+  const lengthOk = next.length >= PASSWORD_MIN_LENGTH && next.length <= PASSWORD_MAX_LENGTH;
+  const matchOk = next.length > 0 && next === confirm;
+
   return (
-    <form
-      className="flex max-w-md flex-col gap-4"
-      onSubmit={(e) => {
-        e.preventDefault();
-        submit();
-      }}
-    >
-      <PasswordField label="Mật khẩu hiện tại" value={current} onChange={setCurrent} autoComplete="current-password" />
-      <PasswordField label="Mật khẩu mới" value={next} onChange={setNext} autoComplete="new-password" />
-      <PasswordField label="Nhập lại mật khẩu mới" value={confirm} onChange={setConfirm} autoComplete="new-password" />
-      <p className="text-xs text-muted-foreground">
-        Từ {PASSWORD_MIN_LENGTH} đến {PASSWORD_MAX_LENGTH} ký tự. Không dùng mật khẩu phổ biến hoặc chứa email, họ tên của bạn.
-      </p>
-      {formError && (
-        <p role="alert" className="text-sm text-danger">
-          {formError}
-        </p>
-      )}
-      <div>
-        <Button type="submit" disabled={!current || !next || !confirm || mutation.isPending}>
-          {mutation.isPending && <Loader2 className="animate-spin" />}
-          Đổi mật khẩu
-        </Button>
-      </div>
-    </form>
+    <div className="grid gap-6 lg:grid-cols-[1fr_280px]">
+      <form
+        className="flex flex-col gap-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          submit();
+        }}
+      >
+        <PasswordField label="Mật khẩu hiện tại" value={current} onChange={setCurrent} autoComplete="current-password" />
+        <PasswordField label="Mật khẩu mới" value={next} onChange={setNext} autoComplete="new-password" />
+        <PasswordField label="Nhập lại mật khẩu mới" value={confirm} onChange={setConfirm} autoComplete="new-password" />
+        {formError && (
+          <p role="alert" className="text-sm text-danger">
+            {formError}
+          </p>
+        )}
+        <div>
+          <Button type="submit" disabled={!current || !next || !confirm || mutation.isPending}>
+            {mutation.isPending && <Loader2 className="animate-spin" />}
+            Đổi mật khẩu
+          </Button>
+        </div>
+      </form>
+
+      <aside className="h-fit rounded-card border border-border bg-card p-4 shadow-card">
+        <h3 className="flex items-center gap-2 text-sm font-semibold">
+          <ShieldCheck className="h-4 w-4 text-primary" />
+          Tiêu chuẩn mật khẩu
+        </h3>
+        <p className="mt-1 text-xs text-muted-foreground">Kiểm tra tự động khi bạn nhập</p>
+        <ul className="mt-3 space-y-2 text-sm">
+          <li className={`flex items-center gap-2 ${lengthOk ? 'text-foreground' : 'text-muted-foreground'}`}>
+            {lengthOk ? <CircleCheck className="h-4 w-4 shrink-0 text-success" /> : <Circle className="h-4 w-4 shrink-0" />}
+            Độ dài từ {PASSWORD_MIN_LENGTH} đến {PASSWORD_MAX_LENGTH} ký tự
+          </li>
+          <li className="flex items-center gap-2 text-muted-foreground">
+            <Circle className="h-4 w-4 shrink-0" />
+            Không chứa email hoặc họ tên của bạn
+          </li>
+          <li className={`flex items-center gap-2 ${matchOk ? 'text-foreground' : 'text-muted-foreground'}`}>
+            {matchOk ? <CircleCheck className="h-4 w-4 shrink-0 text-success" /> : <Circle className="h-4 w-4 shrink-0" />}
+            Mật khẩu xác nhận trùng khớp
+          </li>
+        </ul>
+      </aside>
+    </div>
   );
 }

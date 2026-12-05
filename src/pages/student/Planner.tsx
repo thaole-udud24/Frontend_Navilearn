@@ -22,7 +22,8 @@ import { cn } from '@/lib/utils';
 import { AppShell } from '@/layouts/AppShell';
 import { SubjectFilterPill } from '@/components/GlobalSubjectFilter';
 import { useAuthStore } from '@/hooks/useAuth';
-import { useSelectedSubject, useSubjectStore } from '@/hooks/useSubjectStore';
+import { useSelectedSubject } from '@/hooks/useSubjectStore';
+import { listStudentSubjects, studentSubjectKeys } from '@/services/student-subject';
 import { PATHS } from '@/routes/paths';
 import { studentMenu } from '@/config/menu.student';
 import { Button } from '@/components/ui/button';
@@ -31,7 +32,7 @@ import { AddButton } from '@/components/ui/add-button';
 import { Input } from '@/components/ui/input';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Stepper, type StepperStep } from '@/components/ui/stepper';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -61,7 +62,6 @@ import {
   updateSession,
 } from '@/services/planning';
 import { planningKeys } from '@/services/planning/queryKeys';
-import { invalidateStudyActivity } from '@/services/account';
 import type { Goal, GoalOverlapWarning, Plan, PlanSession } from '@/services/planning/types';
 import { listStudentDocuments, uploadStudentDocument } from '@/services/student-document';
 import type { StudentDocument } from '@/services/student-document/types';
@@ -70,14 +70,13 @@ import type { Asset } from '@/services/asset/types';
 import { getConcept, getSubjectGraph } from '@/services/knowledge';
 import { listMasteries } from '@/services/mastery';
 import { startPlacementCheck } from '@/services/assessment';
-import { addStudentSubject, studentSubjectKeys } from '@/services/student-subject';
 import { CalendarScheduleCard, type ScheduleItem } from './components/CalendarScheduleCard';
 import { RoadmapStagesSection } from './LearningRoadmap';
 import { RoadmapTree } from './components/RoadmapTree';
 import { SessionQuizDialog } from './components/SessionQuizDialog';
 import { AssessmentDialog } from './components/AssessmentDialog';
 import { ROLE_LABEL } from './MyDocuments';
-import { describeApiError, toApiError } from '@/services/apiError';
+import type { ApiError } from '@/services/apiError';
 
 const conceptName = (c: Goal['concept']) => (typeof c === 'string' ? c : c.name);
 
@@ -88,7 +87,6 @@ const WEEKDAYS = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
 // path creation (AI/mẫu/tự thiết kế) + activation, instead of ending at a plain "Xác nhận".
 const WIZARD_STEPS = ['Mục tiêu', 'Thời gian', 'Tài liệu', 'Lộ trình'];
 
-const EXAM_FORMATS = ['Trắc nghiệm', 'Tự luận', 'Trắc nghiệm + Tự luận', 'Vấn đáp', 'Khác'];
 type DocSource = 'shared' | 'mine' | 'upload';
 
 function formatDocSize(bytes: number) {
@@ -117,6 +115,66 @@ function deriveStudyDaysClient(start: string, end: string, restDays: number[]): 
 /** 4-step goal creation wizard (Phase C) — "Mục tiêu · Thời gian · Tài liệu · Lộ trình". The final
  * step both activates the draft and immediately kicks off path creation (AI/mẫu/tự thiết kế),
  * unlike the old wizard which just ended at "Xác nhận" and left path creation as a separate step. */
+function StudentSubjectSelect({
+  value,
+  onChange,
+  disabled,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  disabled?: boolean;
+}) {
+  const { data } = useQuery({
+    queryKey: studentSubjectKeys.list({ limit: 100 }),
+    queryFn: () => listStudentSubjects({ limit: 100 }),
+  });
+
+  const options = (data?.data ?? []).map((s) => {
+    const conceptObj = typeof s.concept === 'object' && s.concept ? s.concept : null;
+    const id = (typeof s.concept === 'string' ? s.concept : conceptObj?._id) ?? s._id;
+    const label = conceptObj?.name ?? s.customTitle ?? 'Môn học';
+    return { value: id, label, isCustom: !s.concept };
+  });
+
+  if (options.length === 0) {
+    return (
+      <div>
+        <p className="mb-1 text-xs text-muted-foreground">
+          Môn học <span className="text-danger">*</span>
+        </p>
+        <ConceptSelect
+          value={value}
+          onChange={onChange}
+          parentConcept={null}
+          placeholder="Chọn môn học"
+          disabled={disabled}
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      <p className="mb-1 text-xs text-muted-foreground">
+        Môn học <span className="text-danger">*</span>
+      </p>
+      <Select value={value} onValueChange={onChange} disabled={disabled}>
+        <SelectTrigger>
+          <SelectValue placeholder="Chọn môn học" />
+        </SelectTrigger>
+        <SelectContent>
+          {options.map((opt) => (
+            <SelectItem key={opt.value} value={opt.value}>
+              {opt.label}
+              {opt.isCustom ? ' (Môn cá nhân)' : ''}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  );
+}
+
 function GoalWizardDialog({
   onCreated,
   onActivated,
@@ -146,7 +204,6 @@ function GoalWizardDialog({
   const [title, setTitle] = useState('');
   const [titleTouched, setTitleTouched] = useState(false);
   const [targetScore, setTargetScore] = useState('5');
-  const [advancedOpen, setAdvancedOpen] = useState(false);
   const [examScope, setExamScope] = useState('');
   const [examFormat, setExamFormat] = useState('');
   const [selfReportedScore, setSelfReportedScore] = useState('');
@@ -227,7 +284,7 @@ function GoalWizardDialog({
   const placementMutation = useMutation({
     mutationFn: () => startPlacementCheck(concept),
     onSuccess: (attempt) => setPlacementAttemptId(attempt._id),
-    onError: (err) => toast.error(describeApiError(err, 'Không thể bắt đầu bài đầu vào — có thể chưa có câu hỏi cho môn này')),
+    onError: (err) => toast.error((err as ApiError).message || 'Không thể bắt đầu bài đầu vào — có thể chưa có câu hỏi cho môn này'),
   });
 
   // Step 3 "Kho chung": shared/admin tài liệu for this subject.
@@ -253,7 +310,7 @@ function GoalWizardDialog({
       setDocSource('mine');
       refetchDocs();
     },
-    onError: (err) => toast.error(describeApiError(err, 'Tải tài liệu thất bại')),
+    onError: (err) => toast.error((err as ApiError).message || 'Tải tài liệu thất bại'),
   });
 
   const reset = () => {
@@ -264,7 +321,6 @@ function GoalWizardDialog({
     setTitle('');
     setTitleTouched(false);
     setTargetScore('5');
-    setAdvancedOpen(false);
     setExamScope('');
     setExamFormat('');
     setSelfReportedScore('');
@@ -317,8 +373,8 @@ function GoalWizardDialog({
   const totalCalendarDays =
     startDate && deadline
       ? Math.round(
-          (new Date(`${deadline}T00:00:00Z`).getTime() - new Date(`${startDate}T00:00:00Z`).getTime()) / 86400000,
-        ) + 1
+        (new Date(`${deadline}T00:00:00Z`).getTime() - new Date(`${startDate}T00:00:00Z`).getTime()) / 86400000,
+      ) + 1
       : null;
   const derivedStudyDays = deriveStudyDaysClient(startDate, deadline, restDays);
   const restDaysSubtracted =
@@ -354,7 +410,7 @@ function GoalWizardDialog({
       setDraftId(draft._id);
       setOverlapWarning(draft.overlapWarning ?? null);
     },
-    onError: (err) => toast.error(describeApiError(err, 'Không thể lưu nháp')),
+    onError: (err) => toast.error((err as ApiError).message || 'Không thể lưu nháp'),
   });
 
   // Step 2 "Thời gian": debounced overlap check — re-saving the draft is cheaper than a dedicated
@@ -395,19 +451,12 @@ function GoalWizardDialog({
       const id = draftId ?? (await saveDraftGoal(draftPayload(step + 1)))._id;
       const goal = await activateGoal(id, payload);
       try {
-        await addStudentSubject({ concept });
-      } catch (err) {
-        if (toApiError(err).code !== 'ALREADY_ADDED') {
-          toast.warning(describeApiError(err, 'Đã tạo mục tiêu nhưng chưa thể thêm môn vào danh sách của bạn'));
-        }
-      }
-      try {
         await createProposal(goal._id);
       } catch (err) {
         // Mục tiêu đã kích hoạt thành công; đề xuất lộ trình lỗi (vd. AI lỗi + không có mẫu) không
         // nên làm mất mục tiêu vừa tạo — báo riêng, sinh viên có thể thử lại từ màn Lộ trình.
         toast.error(
-          describeApiError(err, 'Đã tạo mục tiêu nhưng chưa tạo được lộ trình — thử lại ở màn Lộ trình'),
+          (err as ApiError).message || 'Đã tạo mục tiêu nhưng chưa tạo được lộ trình — thử lại ở màn Lộ trình',
         );
       }
       return goal;
@@ -419,26 +468,10 @@ function GoalWizardDialog({
       onActivated(goal);
       reset();
     },
-    onError: (err) => toast.error(describeApiError(err, 'Tạo mục tiêu thất bại')),
+    onError: (err) => toast.error((err as ApiError).message || 'Tạo mục tiêu thất bại'),
   });
 
-  // examName/targetScore are required by the backend's activateGoalSchema (the wizard's "5 required
-  // questions") but had no required-field gate here, so a blank exam name only surfaced as a raw
-  // "Validation failed" toast at the final step — gate it at step 0 instead.
-  const score = Number(targetScore);
-  const selfScoreNum = selfReportedScore.trim() === '' ? null : Number(selfReportedScore);
-  const selfScoreError =
-    selfScoreNum !== null && !(selfScoreNum >= 0 && selfScoreNum <= 10) ? 'Điểm hiện tại phải từ 0 đến 10' : null;
-  const dailyMinutes = Number(minutesPerDay);
-  const validGoal = !!concept && !!examName.trim() && !!targetScore.trim() && Number.isFinite(score) && score >= 0 && score <= 10 && !selfScoreError;
-  const validSchedule = derivedStudyDays !== null && derivedStudyDays >= 1 && derivedStudyDays <= 180
-    && Number.isInteger(dailyMinutes) && dailyMinutes >= 10 && dailyMinutes <= 480;
-  const canNext = [
-    validGoal,
-    validGoal && validSchedule,
-    true,
-    validGoal && validSchedule,
-  ][step];
+  const canNext = [!!concept, !!startDate && !!deadline && !!minutesPerDay, true, true][step];
 
   const steps: StepperStep[] = WIZARD_STEPS.map((label, i) => ({
     key: String(i),
@@ -468,134 +501,99 @@ function GoalWizardDialog({
       <AddButton size="sm" onClick={openFresh}>
         Mục tiêu mới
       </AddButton>
-      <DialogContent expandable size="lg" className="tw-scope flex max-h-[88dvh] flex-col">
+      <DialogContent expandable size="lg" className="tw-scope">
         <DialogHeader>
           <DialogTitle>Thiết lập mục tiêu ôn thi</DialogTitle>
         </DialogHeader>
-        <Stepper steps={steps} className="mb-2 shrink-0 flex-wrap" />
-        <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pr-1">
+        <Stepper steps={steps} className="shrink-0 flex-wrap" />
+        <DialogBody resetScrollKey={step} className="flex flex-col gap-3">
           {step === 0 && (
             <>
-              <div>
-                <p className="mb-1 text-xs text-muted-foreground">
-                  Môn học <span className="text-danger">*</span>
-                </p>
-                <ConceptSelect
-                  value={concept}
-                  onChange={setConcept}
-                  parentConcept={null}
-                  placeholder="Chọn môn học"
-                  disabled={!!initialConcept}
-                />
-              </div>
-              {/* WP-06 (BR-N09) / LUONG_E2E_DON_GIAN việc 1: ô chọn loại kỳ thi, trước đây không có
-                  nên server luôn tự gán 'other'. */}
-              <Select value={examType} onValueChange={(v) => setExamType(v as typeof examType)}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Chọn loại kỳ thi" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="midterm">Giữa kỳ</SelectItem>
-                  <SelectItem value="final">Cuối kỳ</SelectItem>
-                  <SelectItem value="retake">Thi lại</SelectItem>
-                  <SelectItem value="other">Khác</SelectItem>
-                </SelectContent>
-              </Select>
-              <div>
-                <p className="mb-1 text-xs text-muted-foreground">
-                  Tên kỳ thi <span className="text-danger">*</span>
-                </p>
-                <Input placeholder="VD: Giữa kỳ Xác suất thống kê" value={examName} onChange={(e) => setExamName(e.target.value)} />
-              </div>
-
-              <div>
-                <p className="mb-1 text-xs text-muted-foreground">
-                  Điểm mong muốn (thang điểm 10) <span className="text-danger">*</span>
-                </p>
-                <div className="flex items-center gap-3">
-                  <input
-                    type="range"
-                    min={0}
-                    max={10}
-                    step={0.5}
-                    value={targetScore || '5'}
-                    onChange={(e) => setTargetScore(e.target.value)}
-                    className="h-2 flex-1 accent-primary"
-                  />
-                  <Input
-                    type="number"
-                    min={0}
-                    max={10}
-                    step={0.5}
-                    className="w-20"
-                    value={targetScore}
-                    onChange={(e) => setTargetScore(e.target.value)}
-                    placeholder="Nhập điểm"
-                  />
+              <StudentSubjectSelect
+                value={concept}
+                onChange={setConcept}
+                disabled={!!initialConcept}
+              />
+              <div className={cn('grid gap-3', examType === 'other' && 'sm:grid-cols-2')}>
+                <div>
+                  <p className="mb-1 text-xs font-medium text-foreground">
+                    Loại kỳ thi <span className="text-danger">*</span>
+                  </p>
+                  <Select value={examType} onValueChange={(v) => setExamType(v as typeof examType)}>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Chọn loại kỳ thi" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="midterm">Giữa kỳ</SelectItem>
+                      <SelectItem value="final">Cuối kỳ</SelectItem>
+                      <SelectItem value="retake">Thi lại</SelectItem>
+                      <SelectItem value="other">Khác</SelectItem>
+                    </SelectContent>
+                  </Select>
                 </div>
-                <div className="relative mt-0.5 h-3 text-[10px] text-muted-foreground">
-                  <span className="absolute left-0">0</span>
-                  <span className="absolute left-1/2 -translate-x-1/2">5</span>
-                  <span className="absolute left-[80%] -translate-x-1/2">8</span>
-                  <span className="absolute right-0">10</span>
-                </div>
-              </div>
-
-              <div>
-                <p className="mb-1 text-xs text-muted-foreground">Tên mục tiêu</p>
-                {titleTouched ? (
-                  <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Nhập tên mục tiêu" />
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => setTitleTouched(true)}
-                    className="flex w-full items-center justify-between gap-2 rounded-control border border-dashed border-border bg-muted/30 px-3 py-2 text-left text-sm text-foreground"
-                  >
-                    <span className="truncate">{title || 'Chọn môn + điểm mong muốn để tự đặt tên'}</span>
-                    <PenLine className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                  </button>
+                {examType === 'other' && (
+                  <div>
+                    <p className="mb-1 text-xs font-medium text-foreground">Tên kỳ thi (tùy chọn)</p>
+                    <Input placeholder="VD: Kiểm tra định kỳ" value={examName} onChange={(e) => setExamName(e.target.value)} />
+                  </div>
                 )}
               </div>
 
-              <button
-                type="button"
-                onClick={() => setAdvancedOpen((v) => !v)}
-                className="w-fit text-xs font-medium text-primary"
-              >
-                {advancedOpen ? '▾' : '▸'} Tùy chọn nâng cao
-              </button>
-              {advancedOpen && (
-                <div className="flex flex-col gap-2 rounded-control border border-border bg-muted/20 p-3">
-                  <Input
-                    placeholder="Nhập phạm vi kiến thức thi"
-                    value={examScope}
-                    onChange={(e) => setExamScope(e.target.value)}
-                  />
-                  <Select value={examFormat || undefined} onValueChange={setExamFormat}>
-                    <SelectTrigger>
-                      <SelectValue placeholder="Chọn hình thức thi" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {EXAM_FORMATS.map((f) => (
-                        <SelectItem key={f} value={f}>
-                          {f}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <Input
-                    type="number"
-                    min={0}
-                    max={10}
-                    step={0.5}
-                    placeholder="Nhập điểm số hiện tại"
-                    value={selfReportedScore}
-                    onChange={(e) => setSelfReportedScore(e.target.value)}
-                    className={selfScoreError ? 'border-danger' : undefined}
-                  />
-                  {selfScoreError && <p className="text-xs text-danger">{selfScoreError}</p>}
+              <div className="grid items-start gap-3 sm:grid-cols-2">
+                <div>
+                  <div className="mb-1 flex items-center justify-between gap-2">
+                    <p className="text-xs font-medium text-foreground">
+                      Điểm mong muốn (thang 10)
+                    </p>
+                    <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
+                      {targetScore || '5'} / 10
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2.5">
+                    <input
+                      type="range"
+                      min={0}
+                      max={10}
+                      step={0.5}
+                      value={targetScore || '5'}
+                      onChange={(e) => setTargetScore(e.target.value)}
+                      className="h-2 flex-1 accent-primary"
+                    />
+                    <Input
+                      type="number"
+                      min={0}
+                      max={10}
+                      step={0.5}
+                      className="w-16 text-center"
+                      value={targetScore}
+                      onChange={(e) => setTargetScore(e.target.value)}
+                      placeholder="5"
+                    />
+                  </div>
+                  <p className="mt-1 text-[11px] text-muted-foreground">
+                    Hỗ trợ số thập phân từ 0 đến 10.
+                  </p>
                 </div>
-              )}
+
+                <div>
+                  <p className="mb-1 text-xs font-medium text-foreground">Tên mục tiêu</p>
+                  {titleTouched ? (
+                    <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Nhập tên mục tiêu" />
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setTitleTouched(true)}
+                      className="flex h-10 w-full items-center justify-between gap-2 rounded-control border border-dashed border-border bg-muted/30 px-3 text-left text-sm text-foreground"
+                    >
+                      <span className="truncate">{title || 'Chọn môn + điểm mong muốn để tự đặt tên'}</span>
+                      <PenLine className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                    </button>
+                  )}
+                  <p className="mt-1 text-[11px] text-muted-foreground">
+                    Tự động cập nhật theo môn học và mức điểm.
+                  </p>
+                </div>
+              </div>
             </>
           )}
 
@@ -603,23 +601,17 @@ function GoalWizardDialog({
             <>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <p className="mb-1 text-xs text-muted-foreground">
-                    Ngày bắt đầu ôn <span className="text-danger">*</span>
-                  </p>
-                  <Input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
+                  <p className="mb-1 text-xs text-muted-foreground">Ngày bắt đầu ôn</p>
+                  <Input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} placeholder="Nhập ngày bắt đầu ôn" />
                 </div>
                 <div>
-                  <p className="mb-1 text-xs text-muted-foreground">
-                    Ngày thi / kết thúc ôn <span className="text-danger">*</span>
-                  </p>
-                  <Input type="date" value={deadline} onChange={(e) => setDeadline(e.target.value)} />
+                  <p className="mb-1 text-xs text-muted-foreground">Ngày thi / kết thúc ôn</p>
+                  <Input type="date" value={deadline} onChange={(e) => setDeadline(e.target.value)} placeholder="Nhập ngày thi" />
                 </div>
               </div>
 
               <div>
-                <p className="mb-1 text-xs text-muted-foreground">
-                  Số phút ôn mỗi ngày <span className="text-danger">*</span>
-                </p>
+                <p className="mb-1 text-xs text-muted-foreground">Số phút ôn mỗi ngày</p>
                 <div className="flex items-center gap-3">
                   <input
                     type="range"
@@ -650,11 +642,10 @@ function GoalWizardDialog({
                       key={d}
                       type="button"
                       onClick={() => toggleRestDay(d)}
-                      className={`flex h-8 w-9 items-center justify-center rounded-control border text-xs font-medium transition-colors ${
-                        restDays.includes(d)
-                          ? 'border-primary bg-primary text-primary-foreground'
-                          : 'border-border bg-card text-muted-foreground'
-                      }`}
+                      className={`flex h-8 w-9 items-center justify-center rounded-control border text-xs font-medium transition-colors ${restDays.includes(d)
+                        ? 'border-primary bg-primary text-primary-foreground'
+                        : 'border-border bg-card text-muted-foreground'
+                        }`}
                     >
                       {label}
                     </button>
@@ -838,7 +829,7 @@ function GoalWizardDialog({
                           placementMutation.mutate();
                         }}
                       >
-                        Làm bài test nhanh (tối đa 15 câu)
+                        Làm bài test nhanh (15 câu, ~15 phút)
                       </Button>
                       <Button
                         type="button"
@@ -882,8 +873,8 @@ function GoalWizardDialog({
               </div>
             </div>
           )}
-        </div>
-        <DialogFooter className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 sm:justify-between">
+        </DialogBody>
+        <DialogFooter className="flex flex-wrap items-center justify-between gap-2 sm:justify-between">
           <span className="text-xs text-muted-foreground">
             Lộ trình giúp bạn chuẩn bị; hệ thống không đảm bảo kết quả thi.
           </span>
@@ -902,7 +893,6 @@ function GoalWizardDialog({
                   <Button
                     type="button"
                     variant="outline"
-                    disabled={saveDraftMutation.isPending}
                     onClick={() => {
                       saveDraftMutation.mutate(4);
                       setStep(3);
@@ -921,7 +911,7 @@ function GoalWizardDialog({
                 </Button>
                 <Button
                   type="button"
-                  disabled={!canNext || saveDraftMutation.isPending}
+                  disabled={!canNext}
                   onClick={() => {
                     saveDraftMutation.mutate(step + 2);
                     setStep((s) => s + 1);
@@ -941,7 +931,7 @@ function GoalWizardDialog({
                 >
                   Lưu nháp
                 </Button>
-                <Button type="button" disabled={!canNext || saveDraftMutation.isPending || mutation.isPending} onClick={() => mutation.mutate()}>
+                <Button type="button" disabled={!canNext || mutation.isPending} onClick={() => mutation.mutate()}>
                   {mutation.isPending ? 'Đang tạo…' : 'Tạo lộ trình'}
                 </Button>
               </>
@@ -968,20 +958,20 @@ function SessionForm({ planId, onCreated }: { planId: string; onCreated: () => v
   const mutation = useMutation({
     mutationFn: () =>
       addSession(planId, {
-        title: title.trim(),
+        title,
         concept,
         startAt: new Date(startAt).toISOString(),
         durationMin: Number(durationMin),
       }),
     onSuccess: () => {
-      toast.success('Thêm buổi học thành công');
+      toast.success('Đã thêm buổi học');
       setOpen(false);
       setTitle('');
       setConcept('');
       setStartAt('');
       onCreated();
     },
-    onError: (err) => toast.error(describeApiError(err, 'Buổi học bị trùng giờ hoặc không hợp lệ')),
+    onError: (err) => toast.error((err as ApiError).message || 'Buổi học bị trùng giờ hoặc không hợp lệ'),
   });
 
   return (
@@ -993,9 +983,13 @@ function SessionForm({ planId, onCreated }: { planId: string; onCreated: () => v
         <DialogHeader>
           <DialogTitle>Thêm buổi học</DialogTitle>
         </DialogHeader>
-        <div className="flex flex-col gap-3">
+        <DialogBody className="flex flex-col gap-3">
           <Input placeholder="Nhập tên buổi học" value={title} onChange={(e) => setTitle(e.target.value)} />
-          <ConceptSelect value={concept} onChange={setConcept} placeholder="Chọn kiến thức cho buổi học" />
+          <Input
+            placeholder="Nhập mã khái niệm"
+            value={concept}
+            onChange={(e) => setConcept(e.target.value)}
+          />
           <Input type="datetime-local" value={startAt} onChange={(e) => setStartAt(e.target.value)} placeholder="Nhập thời gian bắt đầu" />
           <Input
             type="number"
@@ -1005,14 +999,14 @@ function SessionForm({ planId, onCreated }: { planId: string; onCreated: () => v
             onChange={(e) => setDurationMin(e.target.value)}
             placeholder="Nhập số phút"
           />
-        </div>
+        </DialogBody>
         <DialogFooter>
           <Button type="button" variant="outline" onClick={() => setOpen(false)}>
             Hủy
           </Button>
           <Button
             type="button"
-            disabled={!title.trim() || !concept || !startAt || Number(durationMin) < 5 || Number(durationMin) > 480 || mutation.isPending}
+            disabled={!title || !concept || !startAt || mutation.isPending}
             onClick={() => mutation.mutate()}
           >
             Thêm
@@ -1097,8 +1091,8 @@ function ProposedPlanCard({
 }: {
   plan: Plan;
   matchedGoal?: Goal;
-  onConfirm: (acceptRisk?: boolean) => void;
-  onCancel: (reason: 'too_heavy' | 'too_little_time' | 'wrong_scope' | 'other') => void;
+  onConfirm: () => void;
+  onCancel: () => void;
   onSaveExamScope: (value: string) => void;
   confirming: boolean;
   cancelling: boolean;
@@ -1108,9 +1102,6 @@ function ProposedPlanCard({
   const [draftSaved, setDraftSaved] = useState(false);
   const [editingScope, setEditingScope] = useState(false);
   const [scopeDraft, setScopeDraft] = useState(matchedGoal?.examScope ?? '');
-  const [riskAccepted, setRiskAccepted] = useState(false);
-  const [rejectReason, setRejectReason] = useState<'too_heavy' | 'too_little_time' | 'wrong_scope' | 'other'>('other');
-  const isRed = plan.feasibility === 'red';
 
   const totalMinutes = plan.sessions.reduce((sum, s) => sum + s.durationMin, 0);
   const hours = Math.round((totalMinutes / 60) * 10) / 10;
@@ -1182,10 +1173,10 @@ function ProposedPlanCard({
               Kế hoạch ngày
               {activeDay
                 ? ` · Ngày ${dayIdx + 1} (${activeDay.date.toLocaleDateString('vi-VN', {
-                    weekday: 'short',
-                    day: '2-digit',
-                    month: '2-digit',
-                  })})`
+                  weekday: 'short',
+                  day: '2-digit',
+                  month: '2-digit',
+                })})`
                 : ''}
             </p>
             <div className="flex gap-1">
@@ -1304,46 +1295,18 @@ function ProposedPlanCard({
         </div>
       </div>
 
-      {isRed && (
-        <label className="flex items-center gap-2 rounded-control border border-warning/40 bg-warning/5 p-3 text-xs text-foreground">
-          <input
-            type="checkbox"
-            checked={riskAccepted}
-            onChange={(e) => setRiskAccepted(e.target.checked)}
-            className="h-4 w-4"
-          />
-          Tôi hiểu rủi ro: quỹ thời gian không đủ cho nội dung cốt lõi của lộ trình này.
-        </label>
-      )}
-
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2">
         <p className="text-xs text-muted-foreground">
           Chỉ có hiệu lực khi bạn xác nhận. Lộ trình giúp bạn chuẩn bị; hệ thống không đảm bảo kết quả thi.
         </p>
-        <div className="flex shrink-0 items-center gap-2">
-          <Select value={rejectReason} onValueChange={(v) => setRejectReason(v as typeof rejectReason)}>
-            <SelectTrigger className="h-8 w-[180px] text-xs">
-              <SelectValue placeholder="Lý do chỉnh sửa lại" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="too_heavy">Quá nặng</SelectItem>
-              <SelectItem value="too_little_time">Không đủ thời gian</SelectItem>
-              <SelectItem value="wrong_scope">Sai phạm vi</SelectItem>
-              <SelectItem value="other">Khác</SelectItem>
-            </SelectContent>
-          </Select>
-          <Button type="button" variant="outline" size="sm" disabled={cancelling} onClick={() => onCancel(rejectReason)}>
+        <div className="flex shrink-0 gap-2">
+          <Button type="button" variant="outline" size="sm" disabled={cancelling} onClick={onCancel}>
             Chỉnh sửa lại
           </Button>
           <Button type="button" variant="ghost" size="sm" onClick={() => setDraftSaved(true)}>
             Lưu nháp
           </Button>
-          <Button
-            type="button"
-            size="sm"
-            disabled={confirming || (isRed && !riskAccepted)}
-            onClick={() => onConfirm(isRed ? riskAccepted : undefined)}
-          >
+          <Button type="button" size="sm" disabled={confirming} onClick={onConfirm}>
             Xác nhận và kích hoạt
           </Button>
         </div>
@@ -1365,8 +1328,8 @@ export default function PlannerPage() {
   const [examResultScore, setExamResultScore] = useState('');
   const [closingNote, setClosingNote] = useState('');
   const [newPlanTitle, setNewPlanTitle] = useState('');
-  const [quizSession, setQuizSession] = useState<{ planId: string; sessionId: string } | null>(null);
-  const [treePlanId, setTreePlanId] = useState<string | null>(null);
+  const [quizSessionId, setQuizSessionId] = useState<string | null>(null);
+  const [treePlan, setTreePlan] = useState<Plan | null>(null);
   const [selectedGoalId, setSelectedGoalId] = useState<string | null>(null);
   const [shortfall, setShortfall] = useState<ReplanShortfall | null>(null);
   const [wizardTrigger, setWizardTrigger] = useState(false);
@@ -1384,11 +1347,8 @@ export default function PlannerPage() {
     queryFn: () => listPlans({ limit: 20, subjectId: selectedSubjectId ?? undefined }),
   });
   const plans = plansRes?.data ?? [];
-  const treePlan = plans.find((p) => p._id === treePlanId);
-  const quizPlan = plans.find((p) => p._id === quizSession?.planId);
   const activePlan = plans.find((p) => p.status === 'active');
   const proposedPlans = plans.filter((p) => p.status === 'proposed');
-  const expiredPlans = plans.filter((p) => p.status === 'expired');
 
   const { data: goalsRes, refetch: refetchGoals } = useQuery({
     queryKey: planningKeys.goals({ limit: 50, subjectId: selectedSubjectId ?? undefined }),
@@ -1401,9 +1361,8 @@ export default function PlannerPage() {
     goals[0] ??
     null;
   const selectedGoalPlan = selectedGoal
-    ? plans.find((p) => p.goal === selectedGoal._id && p.status === 'active')
+    ? (plans.find((p) => p.goal === selectedGoal._id && p.status === 'active') ?? activePlan)
     : activePlan;
-  const canCreateSchedule = !selectedGoal || (selectedGoal.status ?? 'active') === 'active';
 
   const invalidatePlans = () => queryClient.invalidateQueries({ queryKey: planningKeys.all });
 
@@ -1422,50 +1381,47 @@ export default function PlannerPage() {
       if (minutesPerDay && activePlan?.goal) await updateGoal(activePlan.goal, { minutesPerDay });
       return replan(activePlan!._id);
     },
-    onSuccess: ({ shortfall: missing, tier }) => {
+    onSuccess: ({ reason, shortfall: missing, tier }) => {
       setShortfall(missing);
       // WP-14: cấp 'reschedule' đã tự áp dụng thẳng (không cần xác nhận); 'repath' vẫn là đề xuất
       // chờ xác nhận như trước.
-      toast.success(
-        tier === 'reschedule'
-          ? 'Đã tự động dời lịch, bạn có thể hoàn tác trong 24 giờ'
-          : 'Đã đề xuất xếp lại lịch, vui lòng xác nhận',
-      );
+      toast.success(tier === 'reschedule' ? `Đã tự động dời lịch — ${reason}` : `Đã đề xuất xếp lại lịch — ${reason}`);
       invalidatePlans();
     },
-    onError: (err) => toast.error(describeApiError(err, 'Xếp lại lịch thất bại')),
+    onError: (err) => toast.error((err as ApiError).message || 'Xếp lại lịch thất bại'),
   });
 
   // WP-14 (BR-N06.3).
   const undoRescheduleMutation = useMutation({
     mutationFn: (id: string) => undoReschedule(id),
     onSuccess: () => {
-      toast.success('Đã hoàn tác, lịch trở về như trước');
+      toast.success('Đã hoàn tác, lịch trở về trước khi tự dời');
       invalidatePlans();
     },
-    onError: (err) => toast.error(describeApiError(err, 'Hoàn tác thất bại')),
+    onError: (err) => toast.error((err as ApiError).message || 'Hoàn tác thất bại'),
   });
 
   const confirmMutation = useMutation({
-    mutationFn: ({ id, acceptRisk }: { id: string; acceptRisk?: boolean }) => confirmPlan(id, acceptRisk),
+    mutationFn: (id: string) => confirmPlan(id),
     onSuccess: () => {
-      toast.success('Đã xác nhận lộ trình, chúc bạn học tốt');
+      toast.success('Đã xác nhận kế hoạch mới');
       setShortfall(null);
       invalidatePlans();
     },
-    onError: (err) => toast.error(describeApiError(err, 'Xác nhận kế hoạch thất bại')),
+    onError: (err) => toast.error((err as ApiError).message || 'Xác nhận kế hoạch thất bại'),
   });
 
-  // WP-12 (BR-N05.2): từ chối có lý do thay vì xóa cứng — giữ lịch sử, không gọi lại AI.
+  // WP-12 (BR-N05.2): từ chối có lý do thay vì xóa cứng — giữ lịch sử, không gọi lại AI. Nút giữ
+  // nguyên hành vi một-cú-bấm "Chỉnh sửa lại" như trước; lý do mặc định 'other' (chưa có màn chọn
+  // lý do riêng — xem đặc tả 5.1 bước 3 nếu cần làm đủ 4 lý do sau này).
   const cancelProposedMutation = useMutation({
-    mutationFn: ({ id, reason }: { id: string; reason: 'too_heavy' | 'too_little_time' | 'wrong_scope' | 'other' }) =>
-      rejectPlan(id, reason),
+    mutationFn: (id: string) => rejectPlan(id, 'other'),
     onSuccess: () => {
       toast.success('Đã hủy đề xuất');
       setShortfall(null);
       invalidatePlans();
     },
-    onError: (err) => toast.error(describeApiError(err, 'Hủy đề xuất thất bại')),
+    onError: (err) => toast.error((err as ApiError).message || 'Hủy đề xuất thất bại'),
   });
 
   // Phase D preview's "Sửa phạm vi" — reuses the existing updateGoal endpoint/mutation (Phase C),
@@ -1477,45 +1433,29 @@ export default function PlannerPage() {
       toast.success('Đã cập nhật phạm vi kiến thức thi');
       invalidatePlans();
     },
-    onError: (err) => toast.error(describeApiError(err, 'Cập nhật phạm vi thất bại')),
+    onError: (err) => toast.error((err as ApiError).message || 'Cập nhật phạm vi thất bại'),
   });
 
   const createPlanMutation = useMutation({
-    mutationFn: (title: string) => createPlan({ title: title.trim(), goalId: selectedGoal?._id }),
+    mutationFn: (title: string) => createPlan({ title }),
     onSuccess: () => {
       toast.success('Đã tạo kế hoạch học tập — thêm buổi học ở mục Lịch học bên dưới');
       setNewPlanTitle('');
       invalidatePlans();
     },
-    onError: (err) => toast.error(describeApiError(err, 'Tạo kế hoạch thất bại')),
+    onError: (err) => toast.error((err as ApiError).message || 'Tạo kế hoạch thất bại'),
   });
 
   const sessionActionMutation = useMutation({
-    mutationFn: async (action: { type: 'done' | 'cancel' | 'remove'; planId: string; sessionId: string }) => {
-      if (action.type === 'remove') return removeSession(action.planId, action.sessionId);
-      await updateSession(action.planId, action.sessionId, {
+    mutationFn: async (action: { type: 'done' | 'cancel' | 'remove'; sessionId: string }) => {
+      if (!activePlan) throw new Error('No active plan');
+      if (action.type === 'remove') return removeSession(activePlan._id, action.sessionId);
+      await updateSession(activePlan._id, action.sessionId, {
         status: action.type === 'done' ? 'done' : 'cancelled',
       });
     },
-    onSuccess: async (_data, action) => {
-      if (action.type === 'done') void invalidateStudyActivity(queryClient);
-      await invalidatePlans();
-      if (action.type === 'done') toast.success('Đã hoàn thành buổi học');
-      if (action.type === 'cancel') toast.success('Đã hủy buổi học');
-      if (action.type === 'remove') toast.success('Xóa buổi học thành công');
-    },
-    onError: (err) => toast.error(describeApiError(err, 'Cập nhật buổi học thất bại')),
-  });
-
-  // F-? (BR-N05.x): một đề xuất quá hạn trước khi sinh viên xác nhận — cho tạo lại ngay từ banner
-  // thay vì chỉ ẩn lặng lẽ.
-  const recreateProposalMutation = useMutation({
-    mutationFn: (goalId: string) => createProposal(goalId),
-    onSuccess: () => {
-      toast.success('Đã tạo lại đề xuất lộ trình');
-      invalidatePlans();
-    },
-    onError: (err) => toast.error(describeApiError(err, 'Tạo lại đề xuất thất bại')),
+    onSuccess: () => invalidatePlans(),
+    onError: (err) => toast.error((err as ApiError).message || 'Cập nhật buổi học thất bại'),
   });
 
   const generatePlanMutation = useMutation({
@@ -1528,7 +1468,7 @@ export default function PlannerPage() {
       );
       invalidatePlans();
     },
-    onError: (err) => toast.error(describeApiError(err, 'Tạo lộ trình bằng AI thất bại')),
+    onError: (err) => toast.error((err as ApiError).message || 'Tạo lộ trình bằng AI thất bại'),
   });
 
   // "Tự thiết kế": chỉ một kế hoạch đang hoạt động cùng lúc — nếu đã có, hướng dẫn thêm buổi học
@@ -1539,7 +1479,7 @@ export default function PlannerPage() {
       toast.success('Đã tạo kế hoạch — thêm buổi học ở mục Lịch học bên dưới');
       invalidatePlans();
     },
-    onError: (err) => toast.error(describeApiError(err, 'Tạo kế hoạch thất bại')),
+    onError: (err) => toast.error((err as ApiError).message || 'Tạo kế hoạch thất bại'),
   });
 
   const handleManualDesign = (goal: Goal) => {
@@ -1553,15 +1493,10 @@ export default function PlannerPage() {
   const deleteGoalMutation = useMutation({
     mutationFn: (id: string) => removeGoal(id),
     onSuccess: () => {
-      toast.success('Xóa mục tiêu thành công');
-      void Promise.all([
-        invalidatePlans(),
-        queryClient.invalidateQueries({ queryKey: ['dashboard-plans'] }),
-        queryClient.invalidateQueries({ queryKey: ['knowledge-map-active-goals'] }),
-        queryClient.invalidateQueries({ queryKey: ['mastery-goals'] }),
-      ]);
+      toast.success('Đã xoá mục tiêu');
+      refetchGoals();
     },
-    onError: (err) => toast.error(describeApiError(err, 'Xóa mục tiêu thất bại')),
+    onError: (err) => toast.error((err as ApiError).message || 'Xoá mục tiêu thất bại'),
     onSettled: () => setDeletingGoal(null),
   });
 
@@ -1573,7 +1508,7 @@ export default function PlannerPage() {
       setPausingGoal(null);
       setPauseReason('');
     },
-    onError: (err) => toast.error(describeApiError(err, 'Tạm dừng mục tiêu thất bại')),
+    onError: (err) => toast.error((err as ApiError).message || 'Tạm dừng mục tiêu thất bại'),
   });
 
   const resumeGoalMutation = useMutation({
@@ -1582,24 +1517,23 @@ export default function PlannerPage() {
       toast.success('Đã tiếp tục mục tiêu');
       refetchGoals();
     },
-    onError: (err) => toast.error(describeApiError(err, 'Tiếp tục mục tiêu thất bại')),
+    onError: (err) => toast.error((err as ApiError).message || 'Tiếp tục mục tiêu thất bại'),
   });
 
   const closeGoalMutation = useMutation({
     mutationFn: ({ id, score, note }: { id: string; score?: number; note?: string }) =>
       closeGoal(id, { examResultScore: score, closingNote: note }),
     onSuccess: () => {
-      toast.success('Đã đóng mục tiêu');
+      toast.success('Đã đóng mục tiêu ôn thi');
       refetchGoals();
-      invalidatePlans();
       setClosingGoal(null);
       setExamResultScore('');
       setClosingNote('');
     },
-    onError: (err) => toast.error(describeApiError(err, 'Đóng mục tiêu thất bại')),
+    onError: (err) => toast.error((err as ApiError).message || 'Đóng mục tiêu thất bại'),
   });
 
-  const scheduleItems: ScheduleItem[] = (selectedGoalPlan?.sessions ?? [])
+  const scheduleItems: ScheduleItem[] = (activePlan?.sessions ?? [])
     .filter((s) => s.status === 'planned')
     .map((s) => ({
       id: s._id,
@@ -1609,7 +1543,7 @@ export default function PlannerPage() {
       time: new Date(s.startAt).toLocaleString('vi-VN'),
       meta: s.note ?? '',
     }));
-  const calendarEvents = (selectedGoalPlan?.sessions ?? []).filter((s) => s.status !== 'cancelled').map((s) => ({
+  const calendarEvents = (activePlan?.sessions ?? []).map((s) => ({
     day: new Date(s.startAt).getDate(),
     type: 'class' as const,
   }));
@@ -1648,8 +1582,6 @@ export default function PlannerPage() {
               // Wizard đã tự gọi createProposal (BR-N04) — ở đây chỉ cần chọn mục tiêu vừa tạo và
               // để invalidatePlans (đã chạy trong onCreated/các mutation khác) hiển thị đề xuất mới.
               setSelectedGoalId(goal._id);
-              void queryClient.invalidateQueries({ queryKey: studentSubjectKeys.all });
-              void useSubjectStore.getState().loadSubjects(true);
               invalidatePlans();
             }}
             initialConcept={conceptFromCourses ?? undefined}
@@ -1665,430 +1597,396 @@ export default function PlannerPage() {
       </div>
 
       <div className="flex flex-col gap-6">
-            {/* WP-14 (BR-N06.2/3): cấp reschedule đã tự áp dụng — chỉ cho hoàn tác trong hạn undoUntil. */}
-            {activePlan?.autoApplied && activePlan.undoUntil && new Date(activePlan.undoUntil) > new Date() && (
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-primary/30 bg-primary/5 p-4">
-                <div>
-                  <p className="font-semibold text-foreground">Đã tự động dời lịch các buổi bị bỏ lỡ</p>
-                  <p className="text-sm text-muted-foreground">
-                    Có thể hoàn tác tới {new Date(activePlan.undoUntil).toLocaleString('vi-VN')}.
-                  </p>
-                </div>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={undoRescheduleMutation.isPending}
-                  onClick={() => undoRescheduleMutation.mutate(activePlan._id)}
-                >
-                  Hoàn tác
-                </Button>
-              </div>
-            )}
+        {/* WP-14 (BR-N06.2/3): cấp reschedule đã tự áp dụng — chỉ cho hoàn tác trong hạn undoUntil. */}
+        {activePlan?.autoApplied && activePlan.undoUntil && new Date(activePlan.undoUntil) > new Date() && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-primary/30 bg-primary/5 p-4">
+            <div>
+              <p className="font-semibold text-foreground">Đã tự động dời lịch các buổi bị bỏ lỡ</p>
+              <p className="text-sm text-muted-foreground">
+                Có thể hoàn tác tới {new Date(activePlan.undoUntil).toLocaleString('vi-VN')}.
+              </p>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={undoRescheduleMutation.isPending}
+              onClick={() => undoRescheduleMutation.mutate(activePlan._id)}
+            >
+              Hoàn tác
+            </Button>
+          </div>
+        )}
 
-            {proposedPlans.length === 0 && replanCheck?.needed && (
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-warning/30 bg-warning/5 p-4">
-                <div className="flex items-start gap-2.5">
-                  <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-warning" />
-                  <div>
-                    <p className="font-semibold text-foreground">Kế hoạch của bạn có buổi học bị bỏ lỡ</p>
-                    <p className="text-sm text-muted-foreground">
-                      {replanCheck.missedCount} phiên đã quá hạn. Xếp lại các buổi chưa học theo mức ưu tiên —
-                      kế hoạch hiện tại vẫn giữ nguyên cho tới khi bạn xác nhận đề xuất mới.
-                    </p>
-                  </div>
-                </div>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="shrink-0"
-                  disabled={replanMutation.isPending}
-                  onClick={() => replanMutation.mutate()}
-                >
-                  Đề xuất xếp lại lịch
-                </Button>
-              </div>
-            )}
-
-            {expiredPlans.map((p) => (
-              <div key={p._id} className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-warning/30 bg-warning/5 p-4">
-                <p className="text-sm font-medium text-foreground">Đề xuất đã hết hạn, bạn có thể tạo lại</p>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={recreateProposalMutation.isPending && recreateProposalMutation.variables === p.goal}
-                  onClick={() => p.goal && recreateProposalMutation.mutate(p.goal)}
-                >
-                  Tạo lại đề xuất
-                </Button>
-              </div>
-            ))}
-
-            {proposedPlans.length > 0 && (
-              <div className="flex flex-col gap-3 rounded-card border border-warning/30 bg-warning/5 p-4">
-                <h3 className="font-semibold text-foreground">Đề xuất kế hoạch mới cần xác nhận</h3>
-                {/* Only "increase daily time" is offered: narrowing scope needs a priority tier per session and
-                    extending days needs an exam date separate from the deadline; neither exists yet. */}
-                {shortfall && (
-                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-control border border-warning/40 bg-card p-3">
-                    <p className="text-sm text-foreground">
-                      Quỹ thời gian chưa đủ: các buổi chưa học vượt {shortfall.missingMinutes} phút so với số phút ôn mỗi
-                      ngày của bạn. Đề xuất vẫn giữ đủ nội dung và hạn ôn — hệ thống không tự cắt nội dung hay kéo dài
-                      thời gian. Bạn có thể tăng thời gian học mỗi ngày rồi xếp lại, hoặc giữ đề xuất này.
-                    </p>
-                    {shortfall.suggestedMinutesPerDay && (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        className="shrink-0"
-                        disabled={replanMutation.isPending}
-                        onClick={() => replanMutation.mutate(shortfall.suggestedMinutesPerDay!)}
-                      >
-                        Tăng lên {shortfall.suggestedMinutesPerDay} phút/ngày và xếp lại
-                      </Button>
-                    )}
-                  </div>
-                )}                
-                {proposedPlans.map((p) => {
-                  // Plan↔Goal link (direct FK) — replaces the old heuristic of matching a session's
-                  // concept against a goal's own concept, which broke whenever a student had 2+
-                  // goals on related subjects.
-                  const matchedGoal = p.goal ? goals.find((g) => g._id === p.goal) : undefined;
-                  return (
-                    <ProposedPlanCard
-                      key={p._id}
-                      plan={p}
-                      matchedGoal={matchedGoal}
-                      confirming={confirmMutation.isPending}
-                      cancelling={cancelProposedMutation.isPending}
-                      savingExamScope={updateExamScopeMutation.isPending}
-                      onConfirm={(acceptRisk) => confirmMutation.mutate({ id: p._id, acceptRisk })}
-                      onCancel={(reason) => cancelProposedMutation.mutate({ id: p._id, reason })}
-                      onSaveExamScope={(examScope) =>
-                        matchedGoal && updateExamScopeMutation.mutate({ goalId: matchedGoal._id, examScope })
-                      }
-                    />
-                  );
-                })}
-              </div>
-            )}
-
-            {/* Mục tiêu học tập (banner tổng quan + chuyển đổi mục tiêu) */}
-            {goals.length > 1 && (
-              <div className="flex flex-wrap items-center gap-2">
-                {goals.map((g) => {
-                  const isCurrent = selectedGoal?._id === g._id;
-                  return (
-                    <button
-                      key={g._id}
-                      type="button"
-                      onClick={() => setSelectedGoalId(g._id)}
-                      className={cn(
-                        'rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors',
-                        isCurrent
-                          ? 'border-primary bg-primary text-primary-foreground shadow-sm'
-                          : 'border-border bg-card text-foreground hover:bg-muted',
-                      )}
-                    >
-                      {g.title}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-
-            {goals.length === 0 && (
-              <div className="rounded-card border border-dashed border-border bg-card p-6 text-center text-sm text-muted-foreground">
-                Chưa có mục tiêu nào — bấm “Thiết lập mục tiêu mới” ở góc phải để bắt đầu.
-              </div>
-            )}
-
-            {selectedGoal && (() => {
-              const g = selectedGoal;
-              const status = g.status ?? 'active';
-              const statusBadge =
-                status === 'paused'
-                  ? { label: 'Tạm dừng', cls: 'bg-muted text-muted-foreground' }
-                  : status === 'completed'
-                    ? { label: 'Hoàn thành', cls: 'bg-primary/10 text-primary' }
-                    : status === 'archived'
-                      ? { label: 'Lưu trữ', cls: 'bg-muted text-muted-foreground' }
-                      : status === 'expired'
-                        ? { label: 'Hết hạn', cls: 'bg-danger/15 text-danger' }
-                        : { label: 'Đang ôn', cls: 'bg-primary text-primary-foreground' };
-
-              const planSessions = selectedGoalPlan?.sessions ?? [];
-              const doneCount = planSessions.filter((s) => s.status === 'done').length;
-              const totalCount = planSessions.length;
-              const progressPct = totalCount > 0 ? Math.round((doneCount / totalCount) * 100) : 0;
-              const doneHours = (
-                planSessions.filter((s) => s.status === 'done').reduce((acc, s) => acc + s.durationMin, 0) / 60
-              ).toFixed(1);
-              const totalHours = (
-                planSessions.reduce((acc, s) => acc + s.durationMin, 0) / 60
-              ).toFixed(1);
-
-              return (
-                <Card tone="learning" artwork="target" className="p-5">
-                  <div className="relative z-10 flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex flex-wrap items-center gap-2 text-xs">
-                      <span className={`rounded-full px-2.5 py-0.5 font-semibold ${statusBadge.cls}`}>
-                        {statusBadge.label}
-                      </span>
-                      <span className="rounded-md bg-muted px-2.5 py-0.5 font-medium text-foreground">
-                        {conceptName(g.concept)}
-                      </span>
-                      <span className="rounded-md bg-muted px-2.5 py-0.5 text-muted-foreground">
-                        Hạn {new Date(g.deadline).toLocaleDateString('vi-VN')}
-                      </span>
-                      <span className="rounded-md bg-muted px-2.5 py-0.5 text-muted-foreground">
-                        Ưu tiên {g.importance}/5
-                      </span>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        className="h-7 border-primary/20 bg-primary/10 px-2.5 text-xs font-semibold text-primary hover:bg-primary/20"
-                        onClick={() => {
-                          if (selectedGoalPlan) setTreePlanId(selectedGoalPlan._id);
-                          else navigate(`${PATHS.student.knowledgeMap}?subject=${typeof g.concept === 'string' ? g.concept : g.concept._id}&mode=tree`);
-                        }}
-                      >
-                        <Network className="h-3.5 w-3.5" /> Sơ đồ cây
-                      </Button>
-                      {status !== 'paused' ? (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          className="h-7 px-2.5 text-xs"
-                          disabled={manualMutation.isPending}
-                          onClick={() => handleManualDesign(g)}
-                        >
-                          Tự thiết kế
-                        </Button>
-                      ) : (
-                        <Button
-                          type="button"
-                          size="sm"
-                          className="h-7 px-2.5 text-xs"
-                          disabled={resumeGoalMutation.isPending}
-                          onClick={() => resumeGoalMutation.mutate(g._id)}
-                        >
-                          Tiếp tục
-                        </Button>
-                      )}
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        className="h-7 px-2.5 text-xs"
-                        disabled={generatePlanMutation.isPending && generatePlanMutation.variables === g._id}
-                        onClick={() => generatePlanMutation.mutate(g._id)}
-                      >
-                        {generatePlanMutation.isPending && generatePlanMutation.variables === g._id
-                          ? 'Đang tạo…'
-                          : 'AI đề xuất'}
-                      </Button>
-                      {status === 'active' && (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          className="h-7 px-2 text-xs text-muted-foreground"
-                          onClick={() => setPausingGoal(g)}
-                        >
-                          <PauseCircle className="h-3.5 w-3.5" /> Tạm dừng
-                        </Button>
-                      )}
-                      {(status === 'active' || status === 'paused' || status === 'expired') && (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          className="h-7 px-2.5 text-xs"
-                          onClick={() => {
-                            setExamResultScore('');
-                            setClosingNote('');
-                            setClosingGoal(g);
-                          }}
-                        >
-                          Đóng mục tiêu
-                        </Button>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => setDeletingGoal(g)}
-                        className="rounded p-1.5 text-danger/80 transition-colors hover:bg-danger/10 hover:text-danger"
-                        title="Xoá mục tiêu"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                  </div>
-
-                  <h2 className="mt-2.5 text-base font-bold text-foreground">{g.title}</h2>
-
-                  {/* WP-13 (BR-N10.4): bản tổng kết — chỉ hiện khi mục tiêu đã kết thúc. */}
-                  {(status === 'completed' || status === 'expired') && g.summary && (
-                    <div className="mt-3 rounded-card border border-border bg-muted/20 p-3">
-                      <p className="text-xs font-semibold text-foreground">Tổng kết</p>
-                      <p className="mt-1 text-xs text-muted-foreground">
-                        Điểm trung bình các kiến thức đã đánh giá:{' '}
-                        <span className="font-semibold text-foreground">
-                          {g.summary.averageScore != null ? `${g.summary.averageScore}%` : 'chưa có dữ liệu'}
-                        </span>
-                        {g.examResultScore != null && (
-                          <>
-                            {' '}
-                            · Điểm thi thực tế:{' '}
-                            <span className="font-semibold text-foreground">{g.examResultScore}/10</span> (mục tiêu{' '}
-                            {g.targetScore}/10)
-                          </>
-                        )}
-                      </p>
-                      {g.summary.weakConcepts.length > 0 && (
-                        <p className="mt-1 text-xs text-muted-foreground">
-                          Chủ đề còn yếu: {g.summary.weakConcepts.map((w) => w.name).join(', ')}
-                        </p>
-                      )}
-                    </div>
-                  )}
-
-                  <div className="mt-4 grid items-center gap-4 lg:grid-cols-[1fr_auto]">
-                    <div className="flex flex-col gap-1.5">
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="font-medium text-muted-foreground">Tiến độ tổng quan</span>
-                        <span className="font-bold text-foreground">{progressPct}%</span>
-                      </div>
-                      <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
-                        <div
-                          className="h-full rounded-full bg-primary transition-all duration-300"
-                          style={{ width: `${progressPct}%` }}
-                        />
-                      </div>
-                    </div>
-
-                    <div className="grid auto-rows-fr grid-cols-3 gap-2.5">
-                      <div className="flex h-full items-center gap-2 rounded-xl border border-border/70 bg-muted/20 px-3 py-2">
-                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                          <BookOpen className="h-3.5 w-3.5" />
-                        </span>
-                        <div>
-                          <p className="text-xs font-bold text-foreground">
-                            {doneCount}/{totalCount}
-                          </p>
-                          <p className="text-[11px] text-muted-foreground">Chặng hoàn thành</p>
-                        </div>
-                      </div>
-
-                      <div className="flex h-full items-center gap-2 rounded-xl border border-border/70 bg-muted/20 px-3 py-2">
-                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                          <Clock className="h-3.5 w-3.5" />
-                        </span>
-                        <div>
-                          <p className="text-xs font-bold text-foreground">
-                            {doneHours}h / {totalHours}h
-                          </p>
-                          <p className="text-[11px] text-muted-foreground">Thời gian học</p>
-                        </div>
-                      </div>
-
-                      <div className="flex h-full items-center gap-2 rounded-xl border border-amber-foreground/30 bg-amber px-3 py-2 text-amber-foreground">
-                        <Star className="h-4 w-4 shrink-0 fill-current" />
-                        <div>
-                          <p className="text-xs font-bold">
-                            {g.targetScore != null ? `≥ ${g.targetScore}` : 'Đạt'}
-                          </p>
-                          <p className="text-[11px] text-amber-foreground/80">Điểm mục tiêu</p>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </Card>
-              );
-            })()}
-
-            {/* Khối Lộ trình từng chặng (gộp trực tiếp từ LearningRoadmap) */}
-            <RoadmapStagesSection
-              activePlan={selectedGoalPlan}
-              onOpenTree={(plan) => setTreePlanId(plan._id)}
-              onCreateRoadmap={() => setWizardTrigger(true)}
-            />
-
-            <div className="flex flex-wrap items-center justify-between gap-3">
+        {proposedPlans.length === 0 && replanCheck?.needed && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-warning/30 bg-warning/5 p-4">
+            <div className="flex items-start gap-2.5">
+              <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-warning" />
               <div>
-                <h3 className="text-base font-bold text-foreground">Lịch học</h3>
-                <p className="text-xs text-muted-foreground">Theo dõi các buổi học, hạn nộp bài và lịch thi trong tháng.</p>
+                <p className="font-semibold text-foreground">Kế hoạch của bạn có buổi học bị bỏ lỡ</p>
+                <p className="text-sm text-muted-foreground">
+                  {replanCheck.missedCount} phiên đã quá hạn. Xếp lại các buổi chưa học theo mức ưu tiên —
+                  kế hoạch hiện tại vẫn giữ nguyên cho tới khi bạn xác nhận đề xuất mới.
+                </p>
               </div>
-              <div className="flex flex-wrap items-center gap-2">
-                {selectedGoalPlan ? (
-                  <SessionForm key={selectedGoalPlan._id} planId={selectedGoalPlan._id} onCreated={invalidatePlans} />
-                ) : canCreateSchedule && (
-                  <div className="flex items-center gap-2">
-                    <Input
-                      placeholder="Nhập tên kế hoạch"
-                      value={newPlanTitle}
-                      onChange={(e) => setNewPlanTitle(e.target.value)}
-                      className="h-9 w-48"
-                    />
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="shrink-0"
+              disabled={replanMutation.isPending}
+              onClick={() => replanMutation.mutate()}
+            >
+              Đề xuất xếp lại lịch
+            </Button>
+          </div>
+        )}
+
+        {proposedPlans.length > 0 && (
+          <div className="flex flex-col gap-3 rounded-card border border-warning/30 bg-warning/5 p-4">
+            <h3 className="font-semibold text-foreground">Đề xuất kế hoạch mới cần xác nhận</h3>
+            {/* Only "increase daily time" is offered: narrowing scope needs a priority tier per session and
+                    extending days needs an exam date separate from the deadline; neither exists yet. */}
+            {shortfall && (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-control border border-warning/40 bg-card p-3">
+                <p className="text-sm text-foreground">
+                  Quỹ thời gian chưa đủ: các buổi chưa học vượt {shortfall.missingMinutes} phút so với số phút ôn mỗi
+                  ngày của bạn. Đề xuất vẫn giữ đủ nội dung và hạn ôn — hệ thống không tự cắt nội dung hay kéo dài
+                  thời gian. Bạn có thể tăng thời gian học mỗi ngày rồi xếp lại, hoặc giữ đề xuất này.
+                </p>
+                {shortfall.suggestedMinutesPerDay && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="shrink-0"
+                    disabled={replanMutation.isPending}
+                    onClick={() => replanMutation.mutate(shortfall.suggestedMinutesPerDay!)}
+                  >
+                    Tăng lên {shortfall.suggestedMinutesPerDay} phút/ngày và xếp lại
+                  </Button>
+                )}
+              </div>
+            )}
+            {proposedPlans.map((p) => {
+              // Plan↔Goal link (direct FK) — replaces the old heuristic of matching a session's
+              // concept against a goal's own concept, which broke whenever a student had 2+
+              // goals on related subjects.
+              const matchedGoal = p.goal ? goals.find((g) => g._id === p.goal) : undefined;
+              return (
+                <ProposedPlanCard
+                  key={p._id}
+                  plan={p}
+                  matchedGoal={matchedGoal}
+                  confirming={confirmMutation.isPending}
+                  cancelling={cancelProposedMutation.isPending}
+                  savingExamScope={updateExamScopeMutation.isPending}
+                  onConfirm={() => confirmMutation.mutate(p._id)}
+                  onCancel={() => cancelProposedMutation.mutate(p._id)}
+                  onSaveExamScope={(examScope) =>
+                    matchedGoal && updateExamScopeMutation.mutate({ goalId: matchedGoal._id, examScope })
+                  }
+                />
+              );
+            })}
+          </div>
+        )}
+
+        {/* Mục tiêu học tập (banner tổng quan + chuyển đổi mục tiêu) */}
+        {goals.length > 1 && (
+          <div className="flex flex-wrap items-center gap-2">
+            {goals.map((g) => {
+              const isCurrent = selectedGoal?._id === g._id;
+              return (
+                <button
+                  key={g._id}
+                  type="button"
+                  onClick={() => setSelectedGoalId(g._id)}
+                  className={cn(
+                    'rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors',
+                    isCurrent
+                      ? 'border-primary bg-primary text-primary-foreground shadow-sm'
+                      : 'border-border bg-card text-foreground hover:bg-muted',
+                  )}
+                >
+                  {g.title}
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {goals.length === 0 && (
+          <div className="rounded-card border border-dashed border-border bg-card p-6 text-center text-sm text-muted-foreground">
+            Chưa có mục tiêu nào — bấm “Thiết lập mục tiêu mới” ở góc phải để bắt đầu.
+          </div>
+        )}
+
+        {selectedGoal && (() => {
+          const g = selectedGoal;
+          const status = g.status ?? 'active';
+          const statusBadge =
+            status === 'paused'
+              ? { label: 'Tạm dừng', cls: 'bg-muted text-muted-foreground' }
+              : status === 'completed'
+                ? { label: 'Hoàn thành', cls: 'bg-primary/10 text-primary' }
+                : status === 'archived'
+                  ? { label: 'Lưu trữ', cls: 'bg-muted text-muted-foreground' }
+                  : status === 'expired'
+                    ? { label: 'Hết hạn', cls: 'bg-danger/15 text-danger' }
+                    : { label: 'Đang ôn', cls: 'bg-primary text-primary-foreground' };
+
+          const planSessions = selectedGoalPlan?.sessions ?? [];
+          const doneCount = planSessions.filter((s) => s.status === 'done').length;
+          const totalCount = planSessions.length;
+          const progressPct = totalCount > 0 ? Math.round((doneCount / totalCount) * 100) : 0;
+          const doneHours = (
+            planSessions.filter((s) => s.status === 'done').reduce((acc, s) => acc + s.durationMin, 0) / 60
+          ).toFixed(1);
+          const totalHours = (
+            planSessions.reduce((acc, s) => acc + s.durationMin, 0) / 60
+          ).toFixed(1);
+
+          return (
+            <Card tone="learning" artwork="target" className="p-5">
+              <div className="relative z-10 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <span className={`rounded-full px-2.5 py-0.5 font-semibold ${statusBadge.cls}`}>
+                    {statusBadge.label}
+                  </span>
+                  <span className="rounded-md bg-muted px-2.5 py-0.5 font-medium text-foreground">
+                    {conceptName(g.concept)}
+                  </span>
+                  <span className="rounded-md bg-muted px-2.5 py-0.5 text-muted-foreground">
+                    Hạn {new Date(g.deadline).toLocaleDateString('vi-VN')}
+                  </span>
+                  <span className="rounded-md bg-muted px-2.5 py-0.5 text-muted-foreground">
+                    Ưu tiên {g.importance}/5
+                  </span>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-7 border-primary/20 bg-primary/10 px-2.5 text-xs font-semibold text-primary hover:bg-primary/20"
+                    onClick={() => {
+                      if (selectedGoalPlan) setTreePlan(selectedGoalPlan);
+                      else navigate(`${PATHS.student.knowledgeMap}?subject=${typeof g.concept === 'string' ? g.concept : g.concept._id}&mode=tree`);
+                    }}
+                  >
+                    <Network className="h-3.5 w-3.5" /> Sơ đồ cây
+                  </Button>
+                  {status !== 'paused' ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-7 px-2.5 text-xs"
+                      disabled={manualMutation.isPending}
+                      onClick={() => handleManualDesign(g)}
+                    >
+                      Tự thiết kế
+                    </Button>
+                  ) : (
                     <Button
                       type="button"
                       size="sm"
-                      disabled={!newPlanTitle.trim() || createPlanMutation.isPending}
-                      onClick={() => createPlanMutation.mutate(newPlanTitle)}
+                      className="h-7 px-2.5 text-xs"
+                      disabled={resumeGoalMutation.isPending}
+                      onClick={() => resumeGoalMutation.mutate(g._id)}
                     >
-                      Tạo kế hoạch
+                      Tiếp tục
                     </Button>
-                  </div>
-                )}
+                  )}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-7 px-2.5 text-xs"
+                    disabled={generatePlanMutation.isPending && generatePlanMutation.variables === g._id}
+                    onClick={() => generatePlanMutation.mutate(g._id)}
+                  >
+                    {generatePlanMutation.isPending && generatePlanMutation.variables === g._id
+                      ? 'Đang tạo…'
+                      : 'AI đề xuất'}
+                  </Button>
+                  {status === 'active' && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="h-7 px-2 text-xs text-muted-foreground"
+                      onClick={() => setPausingGoal(g)}
+                    >
+                      <PauseCircle className="h-3.5 w-3.5" /> Tạm dừng
+                    </Button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setDeletingGoal(g)}
+                    className="rounded p-1.5 text-danger/80 transition-colors hover:bg-danger/10 hover:text-danger"
+                    title="Xoá mục tiêu"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
               </div>
-            </div>
 
-            {selectedGoalPlan ? (
-              <CalendarScheduleCard
-                year={now.getFullYear()}
-                month={now.getMonth()}
-                today={now.getDate()}
-                events={calendarEvents}
-                schedule={scheduleItems}
-              />
+              <h2 className="mt-2.5 text-base font-bold text-foreground">{g.title}</h2>
+
+              {/* WP-13 (BR-N10.4): bản tổng kết — chỉ hiện khi mục tiêu đã kết thúc. */}
+              {(status === 'completed' || status === 'expired') && g.summary && (
+                <div className="mt-3 rounded-card border border-border bg-muted/20 p-3">
+                  <p className="text-xs font-semibold text-foreground">Tổng kết</p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Điểm trung bình các kiến thức đã đánh giá:{' '}
+                    <span className="font-semibold text-foreground">
+                      {g.summary.averageScore != null ? `${g.summary.averageScore}%` : 'chưa có dữ liệu'}
+                    </span>
+                    {g.examResultScore != null && (
+                      <>
+                        {' '}
+                        · Điểm thi thực tế:{' '}
+                        <span className="font-semibold text-foreground">{g.examResultScore}/10</span> (mục tiêu{' '}
+                        {g.targetScore}/10)
+                      </>
+                    )}
+                  </p>
+                  {g.summary.weakConcepts.length > 0 && (
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      Chủ đề còn yếu: {g.summary.weakConcepts.map((w) => w.name).join(', ')}
+                    </p>
+                  )}
+                </div>
+              )}
+
+              <div className="mt-4 grid items-center gap-4 lg:grid-cols-[1fr_auto]">
+                <div className="flex flex-col gap-1.5">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-medium text-muted-foreground">Tiến độ tổng quan</span>
+                    <span className="font-bold text-foreground">{progressPct}%</span>
+                  </div>
+                  <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
+                    <div
+                      className="h-full rounded-full bg-primary transition-all duration-300"
+                      style={{ width: `${progressPct}%` }}
+                    />
+                  </div>
+                </div>
+
+                <div className="grid auto-rows-fr grid-cols-3 gap-2.5">
+                  <div className="flex h-full items-center gap-2 rounded-xl border border-border/70 bg-muted/20 px-3 py-2">
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                      <BookOpen className="h-3.5 w-3.5" />
+                    </span>
+                    <div>
+                      <p className="text-xs font-bold text-foreground">
+                        {doneCount}/{totalCount}
+                      </p>
+                      <p className="text-[11px] text-muted-foreground">Chặng hoàn thành</p>
+                    </div>
+                  </div>
+
+                  <div className="flex h-full items-center gap-2 rounded-xl border border-border/70 bg-muted/20 px-3 py-2">
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                      <Clock className="h-3.5 w-3.5" />
+                    </span>
+                    <div>
+                      <p className="text-xs font-bold text-foreground">
+                        {doneHours}h / {totalHours}h
+                      </p>
+                      <p className="text-[11px] text-muted-foreground">Thời gian học</p>
+                    </div>
+                  </div>
+
+                  <div className="flex h-full items-center gap-2 rounded-xl border border-amber-foreground/30 bg-amber px-3 py-2 text-amber-foreground">
+                    <Star className="h-4 w-4 shrink-0 fill-current" />
+                    <div>
+                      <p className="text-xs font-bold">
+                        {g.targetScore != null ? `≥ ${g.targetScore}` : 'Đạt'}
+                      </p>
+                      <p className="text-[11px] text-amber-foreground/80">Điểm mục tiêu</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </Card>
+          );
+        })()}
+
+        {/* Khối Lộ trình từng chặng (gộp trực tiếp từ LearningRoadmap) */}
+        <RoadmapStagesSection
+          activePlan={selectedGoalPlan}
+          onOpenTree={setTreePlan}
+          onCreateRoadmap={() => setWizardTrigger(true)}
+        />
+
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 className="text-base font-bold text-foreground">Lịch học</h3>
+            <p className="text-xs text-muted-foreground">Theo dõi các buổi học, hạn nộp bài và lịch thi trong tháng.</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {activePlan ? (
+              <SessionForm planId={activePlan._id} onCreated={invalidatePlans} />
             ) : (
-              <p className="text-sm text-muted-foreground">
-                {canCreateSchedule
-                  ? 'Chưa có kế hoạch học tập nào đang hoạt động. Bạn có thể tạo kế hoạch ở trên.'
-                  : 'Mục tiêu này hiện không có lịch học đang hoạt động.'}
-              </p>
+              <div className="flex items-center gap-2">
+                <Input
+                  placeholder="Nhập tên kế hoạch"
+                  value={newPlanTitle}
+                  onChange={(e) => setNewPlanTitle(e.target.value)}
+                  className="h-9 w-48"
+                />
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={!newPlanTitle || createPlanMutation.isPending}
+                  onClick={() => createPlanMutation.mutate(newPlanTitle)}
+                >
+                  Tạo kế hoạch
+                </Button>
+              </div>
             )}
           </div>
+        </div>
 
-      <Dialog open={!!treePlan} onOpenChange={(v) => !v && setTreePlanId(null)}>
-        <DialogContent expandable size="lg" className="tw-scope flex max-h-[88dvh] flex-col">
+        {activePlan ? (
+          <CalendarScheduleCard
+            year={now.getFullYear()}
+            month={now.getMonth()}
+            today={now.getDate()}
+            events={calendarEvents}
+            schedule={scheduleItems}
+          />
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            Chưa có kế hoạch học tập nào đang hoạt động — tạo kế hoạch mới ở trên.
+          </p>
+        )}
+      </div>
+
+      <Dialog open={!!treePlan} onOpenChange={(v) => !v && setTreePlan(null)}>
+        <DialogContent expandable size="lg" className="tw-scope">
           <DialogHeader>
             <DialogTitle>Sơ đồ cây lộ trình — {treePlan?.title ?? ''}</DialogTitle>
           </DialogHeader>
-          <div className="min-h-0 flex-1 overflow-y-auto pr-1">
+          <DialogBody>
             {treePlan && (
               <RoadmapTree
                 sessions={treePlan.sessions}
-                onSessionAction={treePlan.status === 'active' && !sessionActionMutation.isPending
-                  ? (action) => sessionActionMutation.mutate({ ...action, planId: treePlan._id })
-                  : undefined}
+                onSessionAction={(action) => sessionActionMutation.mutate(action)}
                 onStartQuiz={(sessionId) => {
-                  setTreePlanId(null);
-                  setQuizSession({ planId: treePlan._id, sessionId });
+                  setTreePlan(null);
+                  setQuizSessionId(sessionId);
                 }}
               />
             )}
-          </div>
+          </DialogBody>
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setTreePlanId(null)}>
+            <Button type="button" variant="outline" onClick={() => setTreePlan(null)}>
               Đóng
             </Button>
           </DialogFooter>
@@ -2098,8 +1996,8 @@ export default function PlannerPage() {
       <ConfirmDialog
         open={!!deletingGoal}
         onOpenChange={(v) => !v && setDeletingGoal(null)}
-        title="Xóa mục tiêu?"
-        description={`${deletingGoal?.title ?? 'Mục tiêu này'} sẽ bị xóa khỏi hệ thống.`}
+        title="Xoá mục tiêu học tập?"
+        description={`Mục tiêu "${deletingGoal?.title ?? ''}" sẽ bị xoá.`}
         onConfirm={() => deletingGoal && deleteGoalMutation.mutate(deletingGoal._id)}
       />
 
@@ -2108,7 +2006,7 @@ export default function PlannerPage() {
           <DialogHeader>
             <DialogTitle>Tạm dừng mục tiêu ôn thi</DialogTitle>
           </DialogHeader>
-          <div className="flex flex-col gap-3 py-2">
+          <DialogBody className="flex flex-col gap-3">
             <p className="text-sm text-muted-foreground">
               Kế hoạch sẽ tạm dừng; các ngày trôi qua không bị tính là bỏ lỡ. Khi tiếp tục, hệ thống sẽ giữ nguyên số ngày còn lại.
             </p>
@@ -2117,7 +2015,7 @@ export default function PlannerPage() {
               value={pauseReason}
               onChange={(e) => setPauseReason(e.target.value)}
             />
-          </div>
+          </DialogBody>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => setPausingGoal(null)}>
               Huỷ
@@ -2144,7 +2042,7 @@ export default function PlannerPage() {
           <DialogHeader>
             <DialogTitle>Đóng mục tiêu & ghi nhận kết quả</DialogTitle>
           </DialogHeader>
-          <div className="flex flex-col gap-3 py-2">
+          <DialogBody className="flex flex-col gap-3">
             <div>
               <p className="mb-1 text-xs font-medium text-muted-foreground">
                 Điểm thi thực tế (thang 0–10, tùy chọn)
@@ -2167,14 +2065,14 @@ export default function PlannerPage() {
                 onChange={(e) => setClosingNote(e.target.value)}
               />
             </div>
-          </div>
+          </DialogBody>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => setClosingGoal(null)}>
               Huỷ
             </Button>
             <Button
               type="button"
-              disabled={closeGoalMutation.isPending || Number(examResultScore) < 0 || Number(examResultScore) > 10}
+              disabled={closeGoalMutation.isPending}
               onClick={() =>
                 closingGoal &&
                 closeGoalMutation.mutate({
@@ -2190,15 +2088,15 @@ export default function PlannerPage() {
         </DialogContent>
       </Dialog>
 
-      {quizPlan && quizSession && (
+      {activePlan && (
         <SessionQuizDialog
-          planId={quizPlan._id}
-          sessionId={quizSession.sessionId}
-          questionIds={quizPlan.sessions.find((s) => s._id === quizSession.sessionId)?.questions ?? []}
-          onClose={() => setQuizSession(null)}
+          planId={activePlan._id}
+          sessionId={quizSessionId}
+          questionIds={activePlan.sessions.find((s) => s._id === quizSessionId)?.questions ?? []}
+          onClose={() => setQuizSessionId(null)}
           onPassed={() => {
-            sessionActionMutation.mutate({ type: 'done', ...quizSession });
-            setQuizSession(null);
+            sessionActionMutation.mutate({ type: 'done', sessionId: quizSessionId! });
+            setQuizSessionId(null);
           }}
         />
       )}

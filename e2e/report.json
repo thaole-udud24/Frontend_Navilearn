@@ -3,10 +3,7 @@
     "argv": [
       "C:\\nvm4w\\nodejs\\node.exe",
       "D:\\NaviLearn\\frontend_navilearn\\node_modules\\@playwright\\test\\cli.js",
-      "test",
-      "e2e/final-v21.spec.ts",
-      "e2e/core-loop.spec.ts",
-      "e2e/admin-crud.spec.ts"
+      "test"
     ],
     "configFile": "D:\\NaviLearn\\frontend_navilearn\\playwright.config.ts",
     "rootDir": "D:/NaviLearn/frontend_navilearn/e2e",
@@ -121,7 +118,7 @@
           "specs": [
             {
               "title": "1. Concept tree: create child, edit, archive/restore, reject a cycle",
-              "ok": true,
+              "ok": false,
               "tags": [],
               "tests": [
                 {
@@ -143,13 +140,32 @@
                     {
                       "workerIndex": 0,
                       "parallelIndex": 0,
-                      "status": "passed",
-                      "duration": 10087,
-                      "errors": [],
+                      "status": "failed",
+                      "duration": 5204,
+                      "error": {
+                        "message": "Error: seeded leaf concept \"Vật chất\" must exist\n\n\u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBeTruthy\u001b[2m()\u001b[22m\n\nReceived: \u001b[31mundefined\u001b[39m",
+                        "stack": "Error: seeded leaf concept \"Vật chất\" must exist\n\n\u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBeTruthy\u001b[2m()\u001b[22m\n\nReceived: \u001b[31mundefined\u001b[39m\n    at D:\\NaviLearn\\frontend_navilearn\\e2e\\admin-crud.spec.ts:74:70",
+                        "location": {
+                          "file": "D:\\NaviLearn\\frontend_navilearn\\e2e\\admin-crud.spec.ts",
+                          "column": 70,
+                          "line": 74
+                        },
+                        "snippet": " \u001b[90m 72 |\u001b[39m     \u001b[36mconst\u001b[39m token \u001b[33m=\u001b[39m \u001b[36mawait\u001b[39m apiLogin(request\u001b[33m,\u001b[39m \u001b[33mADMIN\u001b[39m\u001b[33m.\u001b[39midentifier\u001b[33m,\u001b[39m \u001b[33mADMIN\u001b[39m\u001b[33m.\u001b[39mpassword)\u001b[33m;\u001b[39m\n \u001b[90m 73 |\u001b[39m     \u001b[36mconst\u001b[39m leaf \u001b[33m=\u001b[39m \u001b[36mawait\u001b[39m findConceptByName(request\u001b[33m,\u001b[39m token\u001b[33m,\u001b[39m \u001b[33mLEAF_CONCEPT\u001b[39m)\u001b[33m;\u001b[39m\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 74 |\u001b[39m     expect(leaf\u001b[33m,\u001b[39m \u001b[32m`seeded leaf concept \"${LEAF_CONCEPT}\" must exist`\u001b[39m)\u001b[33m.\u001b[39mtoBeTruthy()\u001b[33m;\u001b[39m\n \u001b[90m    |\u001b[39m                                                                      \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 75 |\u001b[39m\n \u001b[90m 76 |\u001b[39m     \u001b[90m// \"Kiến thức cha\" is now the ConceptSelect combobox (search-then-pick), not a raw id input.\u001b[39m\n \u001b[90m 77 |\u001b[39m     \u001b[36mawait\u001b[39m pickConcept(page\u001b[33m,\u001b[39m \u001b[33mLEAF_CONCEPT\u001b[39m)\u001b[33m;\u001b[39m"
+                      },
+                      "errors": [
+                        {
+                          "location": {
+                            "file": "D:\\NaviLearn\\frontend_navilearn\\e2e\\admin-crud.spec.ts",
+                            "column": 70,
+                            "line": 74
+                          },
+                          "message": "Error: seeded leaf concept \"Vật chất\" must exist\n\n\u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBeTruthy\u001b[2m()\u001b[22m\n\nReceived: \u001b[31mundefined\u001b[39m\n\n  72 |     const token = await apiLogin(request, ADMIN.identifier, ADMIN.password);\n  73 |     const leaf = await findConceptByName(request, token, LEAF_CONCEPT);\n> 74 |     expect(leaf, `seeded leaf concept \"${LEAF_CONCEPT}\" must exist`).toBeTruthy();\n     |                                                                      ^\n  75 |\n  76 |     // \"Kiến thức cha\" is now the ConceptSelect combobox (search-then-pick), not a raw id input.\n  77 |     await pickConcept(page, LEAF_CONCEPT);\n    at D:\\NaviLearn\\frontend_navilearn\\e2e\\admin-crud.spec.ts:74:70"
+                        }
+                      ],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-11-27T18:56:01.406Z",
+                      "startTime": "2026-12-05T20:21:43.157Z",
                       "annotations": [
                         {
                           "type": "serial",
@@ -160,10 +176,31 @@
                           }
                         }
                       ],
-                      "attachments": []
+                      "attachments": [
+                        {
+                          "name": "screenshot",
+                          "contentType": "image/png",
+                          "path": "D:\\NaviLearn\\frontend_navilearn\\test-results\\admin-crud-Admin-CRUD-Admi-ee651-hive-restore-reject-a-cycle-chromium\\test-failed-1.png"
+                        },
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "D:\\NaviLearn\\frontend_navilearn\\test-results\\admin-crud-Admin-CRUD-Admi-ee651-hive-restore-reject-a-cycle-chromium\\error-context.md"
+                        },
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "D:\\NaviLearn\\frontend_navilearn\\test-results\\admin-crud-Admin-CRUD-Admi-ee651-hive-restore-reject-a-cycle-chromium\\trace.zip"
+                        }
+                      ],
+                      "errorLocation": {
+                        "file": "D:\\NaviLearn\\frontend_navilearn\\e2e\\admin-crud.spec.ts",
+                        "column": 70,
+                        "line": 74
+                      }
                     }
                   ],
-                  "status": "expected"
+                  "status": "unexpected"
                 }
               ],
               "id": "fd8ad0f406f90b8c1a36-19924bea6a83aae6f0e8",
@@ -193,29 +230,20 @@
                   "projectName": "chromium",
                   "results": [
                     {
-                      "workerIndex": 0,
-                      "parallelIndex": 0,
-                      "status": "passed",
-                      "duration": 5533,
+                      "workerIndex": -1,
+                      "parallelIndex": -1,
+                      "status": "skipped",
+                      "duration": 0,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-11-27T18:56:11.794Z",
-                      "annotations": [
-                        {
-                          "type": "serial",
-                          "location": {
-                            "file": "D:\\NaviLearn\\frontend_navilearn\\e2e\\admin-crud.spec.ts",
-                            "line": 53,
-                            "column": 15
-                          }
-                        }
-                      ],
+                      "startTime": "2026-12-05T20:21:48.898Z",
+                      "annotations": [],
                       "attachments": []
                     }
                   ],
-                  "status": "expected"
+                  "status": "skipped"
                 }
               ],
               "id": "fd8ad0f406f90b8c1a36-ba7e28e61e60c65c96ae",
@@ -245,29 +273,20 @@
                   "projectName": "chromium",
                   "results": [
                     {
-                      "workerIndex": 0,
-                      "parallelIndex": 0,
-                      "status": "passed",
-                      "duration": 7049,
+                      "workerIndex": -1,
+                      "parallelIndex": -1,
+                      "status": "skipped",
+                      "duration": 0,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-11-27T18:56:17.345Z",
-                      "annotations": [
-                        {
-                          "type": "serial",
-                          "location": {
-                            "file": "D:\\NaviLearn\\frontend_navilearn\\e2e\\admin-crud.spec.ts",
-                            "line": 53,
-                            "column": 15
-                          }
-                        }
-                      ],
+                      "startTime": "2026-12-05T20:21:48.898Z",
+                      "annotations": [],
                       "attachments": []
                     }
                   ],
-                  "status": "expected"
+                  "status": "skipped"
                 }
               ],
               "id": "fd8ad0f406f90b8c1a36-8047202ae2bc2c694819",
@@ -297,29 +316,20 @@
                   "projectName": "chromium",
                   "results": [
                     {
-                      "workerIndex": 0,
-                      "parallelIndex": 0,
-                      "status": "passed",
-                      "duration": 8159,
+                      "workerIndex": -1,
+                      "parallelIndex": -1,
+                      "status": "skipped",
+                      "duration": 0,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-11-27T18:56:24.416Z",
-                      "annotations": [
-                        {
-                          "type": "serial",
-                          "location": {
-                            "file": "D:\\NaviLearn\\frontend_navilearn\\e2e\\admin-crud.spec.ts",
-                            "line": 53,
-                            "column": 15
-                          }
-                        }
-                      ],
+                      "startTime": "2026-12-05T20:21:48.899Z",
+                      "annotations": [],
                       "attachments": []
                     }
                   ],
-                  "status": "expected"
+                  "status": "skipped"
                 }
               ],
               "id": "fd8ad0f406f90b8c1a36-d266efe65f318953dc79",
@@ -349,29 +359,20 @@
                   "projectName": "chromium",
                   "results": [
                     {
-                      "workerIndex": 0,
-                      "parallelIndex": 0,
-                      "status": "passed",
-                      "duration": 7021,
+                      "workerIndex": -1,
+                      "parallelIndex": -1,
+                      "status": "skipped",
+                      "duration": 0,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-11-27T18:56:32.598Z",
-                      "annotations": [
-                        {
-                          "type": "serial",
-                          "location": {
-                            "file": "D:\\NaviLearn\\frontend_navilearn\\e2e\\admin-crud.spec.ts",
-                            "line": 53,
-                            "column": 15
-                          }
-                        }
-                      ],
+                      "startTime": "2026-12-05T20:21:48.900Z",
+                      "annotations": [],
                       "attachments": []
                     }
                   ],
-                  "status": "expected"
+                  "status": "skipped"
                 }
               ],
               "id": "fd8ad0f406f90b8c1a36-c2844a2b783c935b72fa",
@@ -401,29 +402,20 @@
                   "projectName": "chromium",
                   "results": [
                     {
-                      "workerIndex": 0,
-                      "parallelIndex": 0,
-                      "status": "passed",
-                      "duration": 11184,
+                      "workerIndex": -1,
+                      "parallelIndex": -1,
+                      "status": "skipped",
+                      "duration": 0,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-11-27T18:56:39.635Z",
-                      "annotations": [
-                        {
-                          "type": "serial",
-                          "location": {
-                            "file": "D:\\NaviLearn\\frontend_navilearn\\e2e\\admin-crud.spec.ts",
-                            "line": 53,
-                            "column": 15
-                          }
-                        }
-                      ],
+                      "startTime": "2026-12-05T20:21:48.900Z",
+                      "annotations": [],
                       "attachments": []
                     }
                   ],
-                  "status": "expected"
+                  "status": "skipped"
                 }
               ],
               "id": "fd8ad0f406f90b8c1a36-aa8225429212613e488e",
@@ -453,29 +445,20 @@
                   "projectName": "chromium",
                   "results": [
                     {
-                      "workerIndex": 0,
-                      "parallelIndex": 0,
-                      "status": "passed",
-                      "duration": 9433,
+                      "workerIndex": -1,
+                      "parallelIndex": -1,
+                      "status": "skipped",
+                      "duration": 0,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-11-27T18:56:50.841Z",
-                      "annotations": [
-                        {
-                          "type": "serial",
-                          "location": {
-                            "file": "D:\\NaviLearn\\frontend_navilearn\\e2e\\admin-crud.spec.ts",
-                            "line": 53,
-                            "column": 15
-                          }
-                        }
-                      ],
+                      "startTime": "2026-12-05T20:21:48.900Z",
+                      "annotations": [],
                       "attachments": []
                     }
                   ],
-                  "status": "expected"
+                  "status": "skipped"
                 }
               ],
               "id": "fd8ad0f406f90b8c1a36-fe98377975d6340ba060",
@@ -505,29 +488,20 @@
                   "projectName": "chromium",
                   "results": [
                     {
-                      "workerIndex": 0,
-                      "parallelIndex": 0,
-                      "status": "passed",
-                      "duration": 559,
+                      "workerIndex": -1,
+                      "parallelIndex": -1,
+                      "status": "skipped",
+                      "duration": 0,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-11-27T18:57:00.296Z",
-                      "annotations": [
-                        {
-                          "type": "serial",
-                          "location": {
-                            "file": "D:\\NaviLearn\\frontend_navilearn\\e2e\\admin-crud.spec.ts",
-                            "line": 53,
-                            "column": 15
-                          }
-                        }
-                      ],
+                      "startTime": "2026-12-05T20:21:48.900Z",
+                      "annotations": [],
                       "attachments": []
                     }
                   ],
-                  "status": "expected"
+                  "status": "skipped"
                 }
               ],
               "id": "fd8ad0f406f90b8c1a36-3157ee589aa9196330c9",
@@ -554,7 +528,7 @@
           "specs": [
             {
               "title": "1. Student creates an exam goal via the 4-step wizard",
-              "ok": true,
+              "ok": false,
               "tags": [],
               "tests": [
                 {
@@ -574,15 +548,34 @@
                   "projectName": "chromium",
                   "results": [
                     {
-                      "workerIndex": 0,
+                      "workerIndex": 1,
                       "parallelIndex": 0,
-                      "status": "passed",
-                      "duration": 6102,
-                      "errors": [],
+                      "status": "failed",
+                      "duration": 14994,
+                      "error": {
+                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByText('Mục tiêu học tập mới')\nExpected: visible\nTimeout: 10000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" getByText('Mục tiêu học tập mới') with timeout 10000ms\u001b[22m\n\u001b[2m  - waiting for getByText('Mục tiêu học tập mới')\u001b[22m\n",
+                        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByText('Mục tiêu học tập mới')\nExpected: visible\nTimeout: 10000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" getByText('Mục tiêu học tập mới') with timeout 10000ms\u001b[22m\n\u001b[2m  - waiting for getByText('Mục tiêu học tập mới')\u001b[22m\n\n    at D:\\NaviLearn\\frontend_navilearn\\e2e\\core-loop.spec.ts:26:58",
+                        "location": {
+                          "file": "D:\\NaviLearn\\frontend_navilearn\\e2e\\core-loop.spec.ts",
+                          "column": 58,
+                          "line": 26
+                        },
+                        "snippet": " \u001b[90m 24 |\u001b[39m\n \u001b[90m 25 |\u001b[39m     \u001b[36mawait\u001b[39m page\u001b[33m.\u001b[39mgetByRole(\u001b[32m'button'\u001b[39m\u001b[33m,\u001b[39m { name\u001b[33m:\u001b[39m \u001b[32m'Mục tiêu mới'\u001b[39m })\u001b[33m.\u001b[39mclick()\u001b[33m;\u001b[39m\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 26 |\u001b[39m     \u001b[36mawait\u001b[39m expect(page\u001b[33m.\u001b[39mgetByText(\u001b[32m'Mục tiêu học tập mới'\u001b[39m))\u001b[33m.\u001b[39mtoBeVisible()\u001b[33m;\u001b[39m\n \u001b[90m    |\u001b[39m                                                          \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 27 |\u001b[39m\n \u001b[90m 28 |\u001b[39m     \u001b[90m// Step 1 \"Mục tiêu\": subject + exam name + điểm mong muốn (slider's paired numeric input)\u001b[39m\n \u001b[90m 29 |\u001b[39m     \u001b[36mawait\u001b[39m page\u001b[33m.\u001b[39mgetByRole(\u001b[32m'combobox'\u001b[39m)\u001b[33m.\u001b[39mclick()\u001b[33m;\u001b[39m"
+                      },
+                      "errors": [
+                        {
+                          "location": {
+                            "file": "D:\\NaviLearn\\frontend_navilearn\\e2e\\core-loop.spec.ts",
+                            "column": 58,
+                            "line": 26
+                          },
+                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByText('Mục tiêu học tập mới')\nExpected: visible\nTimeout: 10000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" getByText('Mục tiêu học tập mới') with timeout 10000ms\u001b[22m\n\u001b[2m  - waiting for getByText('Mục tiêu học tập mới')\u001b[22m\n\n\n  24 |\n  25 |     await page.getByRole('button', { name: 'Mục tiêu mới' }).click();\n> 26 |     await expect(page.getByText('Mục tiêu học tập mới')).toBeVisible();\n     |                                                          ^\n  27 |\n  28 |     // Step 1 \"Mục tiêu\": subject + exam name + điểm mong muốn (slider's paired numeric input)\n  29 |     await page.getByRole('combobox').click();\n    at D:\\NaviLearn\\frontend_navilearn\\e2e\\core-loop.spec.ts:26:58"
+                        }
+                      ],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-11-27T18:57:00.897Z",
+                      "startTime": "2026-12-05T20:21:55.316Z",
                       "annotations": [
                         {
                           "type": "serial",
@@ -593,10 +586,31 @@
                           }
                         }
                       ],
-                      "attachments": []
+                      "attachments": [
+                        {
+                          "name": "screenshot",
+                          "contentType": "image/png",
+                          "path": "D:\\NaviLearn\\frontend_navilearn\\test-results\\core-loop-Core-loop-Mục-ti-ce915--goal-via-the-4-step-wizard-chromium\\test-failed-1.png"
+                        },
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "D:\\NaviLearn\\frontend_navilearn\\test-results\\core-loop-Core-loop-Mục-ti-ce915--goal-via-the-4-step-wizard-chromium\\error-context.md"
+                        },
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "D:\\NaviLearn\\frontend_navilearn\\test-results\\core-loop-Core-loop-Mục-ti-ce915--goal-via-the-4-step-wizard-chromium\\trace.zip"
+                        }
+                      ],
+                      "errorLocation": {
+                        "file": "D:\\NaviLearn\\frontend_navilearn\\e2e\\core-loop.spec.ts",
+                        "column": 58,
+                        "line": 26
+                      }
                     }
                   ],
-                  "status": "expected"
+                  "status": "unexpected"
                 }
               ],
               "id": "64409cf81a4470b889c7-11fcb8e898ebb9c2ff97",
@@ -626,29 +640,20 @@
                   "projectName": "chromium",
                   "results": [
                     {
-                      "workerIndex": 0,
-                      "parallelIndex": 0,
-                      "status": "passed",
-                      "duration": 6780,
+                      "workerIndex": -1,
+                      "parallelIndex": -1,
+                      "status": "skipped",
+                      "duration": 0,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-11-27T18:57:07.017Z",
-                      "annotations": [
-                        {
-                          "type": "serial",
-                          "location": {
-                            "file": "D:\\NaviLearn\\frontend_navilearn\\e2e\\core-loop.spec.ts",
-                            "line": 20,
-                            "column": 15
-                          }
-                        }
-                      ],
+                      "startTime": "2026-12-05T20:22:11.001Z",
+                      "annotations": [],
                       "attachments": []
                     }
                   ],
-                  "status": "expected"
+                  "status": "skipped"
                 }
               ],
               "id": "64409cf81a4470b889c7-4c4abcd6d390e579ffc4",
@@ -678,29 +683,20 @@
                   "projectName": "chromium",
                   "results": [
                     {
-                      "workerIndex": 0,
-                      "parallelIndex": 0,
-                      "status": "passed",
-                      "duration": 3880,
+                      "workerIndex": -1,
+                      "parallelIndex": -1,
+                      "status": "skipped",
+                      "duration": 0,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-11-27T18:57:13.816Z",
-                      "annotations": [
-                        {
-                          "type": "serial",
-                          "location": {
-                            "file": "D:\\NaviLearn\\frontend_navilearn\\e2e\\core-loop.spec.ts",
-                            "line": 20,
-                            "column": 15
-                          }
-                        }
-                      ],
+                      "startTime": "2026-12-05T20:22:11.002Z",
+                      "annotations": [],
                       "attachments": []
                     }
                   ],
-                  "status": "expected"
+                  "status": "skipped"
                 }
               ],
               "id": "64409cf81a4470b889c7-e94a898b06359e5bdef5",
@@ -730,29 +726,20 @@
                   "projectName": "chromium",
                   "results": [
                     {
-                      "workerIndex": 0,
-                      "parallelIndex": 0,
-                      "status": "passed",
-                      "duration": 6783,
+                      "workerIndex": -1,
+                      "parallelIndex": -1,
+                      "status": "skipped",
+                      "duration": 0,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-11-27T18:57:17.713Z",
-                      "annotations": [
-                        {
-                          "type": "serial",
-                          "location": {
-                            "file": "D:\\NaviLearn\\frontend_navilearn\\e2e\\core-loop.spec.ts",
-                            "line": 20,
-                            "column": 15
-                          }
-                        }
-                      ],
+                      "startTime": "2026-12-05T20:22:11.002Z",
+                      "annotations": [],
                       "attachments": []
                     }
                   ],
-                  "status": "expected"
+                  "status": "skipped"
                 }
               ],
               "id": "64409cf81a4470b889c7-8cde6d64bd37885b16ea",
@@ -782,29 +769,20 @@
                   "projectName": "chromium",
                   "results": [
                     {
-                      "workerIndex": 0,
-                      "parallelIndex": 0,
-                      "status": "passed",
-                      "duration": 9655,
+                      "workerIndex": -1,
+                      "parallelIndex": -1,
+                      "status": "skipped",
+                      "duration": 0,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-11-27T18:57:24.511Z",
-                      "annotations": [
-                        {
-                          "type": "serial",
-                          "location": {
-                            "file": "D:\\NaviLearn\\frontend_navilearn\\e2e\\core-loop.spec.ts",
-                            "line": 20,
-                            "column": 15
-                          }
-                        }
-                      ],
+                      "startTime": "2026-12-05T20:22:11.002Z",
+                      "annotations": [],
                       "attachments": []
                     }
                   ],
-                  "status": "expected"
+                  "status": "skipped"
                 }
               ],
               "id": "64409cf81a4470b889c7-b3449421600642d0cae2",
@@ -834,29 +812,20 @@
                   "projectName": "chromium",
                   "results": [
                     {
-                      "workerIndex": 0,
-                      "parallelIndex": 0,
-                      "status": "passed",
-                      "duration": 3828,
+                      "workerIndex": -1,
+                      "parallelIndex": -1,
+                      "status": "skipped",
+                      "duration": 0,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-11-27T18:57:34.181Z",
-                      "annotations": [
-                        {
-                          "type": "serial",
-                          "location": {
-                            "file": "D:\\NaviLearn\\frontend_navilearn\\e2e\\core-loop.spec.ts",
-                            "line": 20,
-                            "column": 15
-                          }
-                        }
-                      ],
+                      "startTime": "2026-12-05T20:22:11.002Z",
+                      "annotations": [],
                       "attachments": []
                     }
                   ],
-                  "status": "expected"
+                  "status": "skipped"
                 }
               ],
               "id": "64409cf81a4470b889c7-91315bb3c2c3f1c942cc",
@@ -903,34 +872,34 @@
                   "projectName": "chromium",
                   "results": [
                     {
-                      "workerIndex": 0,
+                      "workerIndex": 2,
                       "parallelIndex": 0,
                       "status": "failed",
-                      "duration": 13834,
+                      "duration": 3090,
                       "error": {
-                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByRole('heading', { name: 'Lộ trình học tập' })\nExpected: visible\nTimeout: 10000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" getByRole('heading', { name: 'Lộ trình học tập' }) with timeout 10000ms\u001b[22m\n\u001b[2m  - waiting for getByRole('heading', { name: 'Lộ trình học tập' })\u001b[22m\n",
-                        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByRole('heading', { name: 'Lộ trình học tập' })\nExpected: visible\nTimeout: 10000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" getByRole('heading', { name: 'Lộ trình học tập' }) with timeout 10000ms\u001b[22m\n\u001b[2m  - waiting for getByRole('heading', { name: 'Lộ trình học tập' })\u001b[22m\n\n    at D:\\NaviLearn\\frontend_navilearn\\e2e\\final-v21.spec.ts:26:75",
+                        "message": "Error: locator.click: Error: strict mode violation: getByRole('button', { name: 'Mục tiêu ôn thi' }) resolved to 3 elements:\n    1) <button type=\"button\" aria-expanded=\"false\" class=\"flex min-h-11 w-full items-center gap-3 rounded-control px-3 py-2 text-[15px] leading-snug transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary text-foreground hover:bg-muted\">…</button> aka getByRole('navigation').getByRole('button', { name: 'Mục tiêu ôn thi' })\n    2) <button type=\"button\" class=\"inline-flex items-center gap-2 whitespace-nowrap text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 border border-border bg-card hover:bg-muted text-foreground h-9 rounded-control px-3 w-full justify-between\">…</button> aka getByRole('button', { name: 'Mục tiêu ôn thi' }).nth(1)\n    3) <button type=\"button\" class=\"inline-flex items-center gap-2 whitespace-nowrap text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 border border-border bg-card hover:bg-muted text-foreground h-9 rounded-control px-3 w-full justify-between\">…</button> aka getByRole('button', { name: 'Mục tiêu ôn thi' }).nth(2)\n\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: 'Mục tiêu ôn thi' })\u001b[22m\n",
+                        "stack": "Error: locator.click: Error: strict mode violation: getByRole('button', { name: 'Mục tiêu ôn thi' }) resolved to 3 elements:\n    1) <button type=\"button\" aria-expanded=\"false\" class=\"flex min-h-11 w-full items-center gap-3 rounded-control px-3 py-2 text-[15px] leading-snug transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary text-foreground hover:bg-muted\">…</button> aka getByRole('navigation').getByRole('button', { name: 'Mục tiêu ôn thi' })\n    2) <button type=\"button\" class=\"inline-flex items-center gap-2 whitespace-nowrap text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 border border-border bg-card hover:bg-muted text-foreground h-9 rounded-control px-3 w-full justify-between\">…</button> aka getByRole('button', { name: 'Mục tiêu ôn thi' }).nth(1)\n    3) <button type=\"button\" class=\"inline-flex items-center gap-2 whitespace-nowrap text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 border border-border bg-card hover:bg-muted text-foreground h-9 rounded-control px-3 w-full justify-between\">…</button> aka getByRole('button', { name: 'Mục tiêu ôn thi' }).nth(2)\n\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: 'Mục tiêu ôn thi' })\u001b[22m\n\n    at D:\\NaviLearn\\frontend_navilearn\\e2e\\final-v21.spec.ts:23:65",
                         "location": {
                           "file": "D:\\NaviLearn\\frontend_navilearn\\e2e\\final-v21.spec.ts",
-                          "column": 75,
-                          "line": 26
+                          "column": 65,
+                          "line": 23
                         },
-                        "snippet": " \u001b[90m 24 |\u001b[39m     \u001b[36mawait\u001b[39m page\u001b[33m.\u001b[39mwaitForURL(\u001b[35m/\\/student\\/learning-roadmap/\u001b[39m\u001b[33m,\u001b[39m { timeout\u001b[33m:\u001b[39m \u001b[35m10_000\u001b[39m })\u001b[33m;\u001b[39m\n \u001b[90m 25 |\u001b[39m\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 26 |\u001b[39m     \u001b[36mawait\u001b[39m expect(page\u001b[33m.\u001b[39mgetByRole(\u001b[32m'heading'\u001b[39m\u001b[33m,\u001b[39m { name\u001b[33m:\u001b[39m \u001b[32m'Lộ trình học tập'\u001b[39m }))\u001b[33m.\u001b[39mtoBeVisible()\u001b[33m;\u001b[39m\n \u001b[90m    |\u001b[39m                                                                           \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 27 |\u001b[39m     \u001b[90m// Either 3-panel roadmap (when active plan exists) or clean empty state\u001b[39m\n \u001b[90m 28 |\u001b[39m     \u001b[36mconst\u001b[39m panel1 \u001b[33m=\u001b[39m page\u001b[33m.\u001b[39mgetByRole(\u001b[32m'heading'\u001b[39m\u001b[33m,\u001b[39m { name\u001b[33m:\u001b[39m \u001b[32m'Giáo trình môn học'\u001b[39m })\u001b[33m;\u001b[39m\n \u001b[90m 29 |\u001b[39m     \u001b[36mconst\u001b[39m empty \u001b[33m=\u001b[39m page\u001b[33m.\u001b[39mgetByText(\u001b[32m'Bạn chưa có lộ trình học tập nào đang chạy'\u001b[39m)\u001b[33m;\u001b[39m"
+                        "snippet": " \u001b[90m 21 |\u001b[39m\n \u001b[90m 22 |\u001b[39m     \u001b[36mawait\u001b[39m loginStudent(page)\u001b[33m;\u001b[39m\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 23 |\u001b[39m     \u001b[36mawait\u001b[39m page\u001b[33m.\u001b[39mgetByRole(\u001b[32m'button'\u001b[39m\u001b[33m,\u001b[39m { name\u001b[33m:\u001b[39m \u001b[32m'Mục tiêu ôn thi'\u001b[39m })\u001b[33m.\u001b[39mclick()\u001b[33m;\u001b[39m\n \u001b[90m    |\u001b[39m                                                                 \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 24 |\u001b[39m     \u001b[36mawait\u001b[39m page\u001b[33m.\u001b[39mgetByRole(\u001b[32m'link'\u001b[39m\u001b[33m,\u001b[39m { name\u001b[33m:\u001b[39m \u001b[32m'Lộ trình'\u001b[39m\u001b[33m,\u001b[39m exact\u001b[33m:\u001b[39m \u001b[36mtrue\u001b[39m })\u001b[33m.\u001b[39mclick()\u001b[33m;\u001b[39m\n \u001b[90m 25 |\u001b[39m     \u001b[36mawait\u001b[39m page\u001b[33m.\u001b[39mwaitForURL(\u001b[35m/\\/student\\/learning-roadmap/\u001b[39m\u001b[33m,\u001b[39m { timeout\u001b[33m:\u001b[39m \u001b[35m10_000\u001b[39m })\u001b[33m;\u001b[39m\n \u001b[90m 26 |\u001b[39m"
                       },
                       "errors": [
                         {
                           "location": {
                             "file": "D:\\NaviLearn\\frontend_navilearn\\e2e\\final-v21.spec.ts",
-                            "column": 75,
-                            "line": 26
+                            "column": 65,
+                            "line": 23
                           },
-                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByRole('heading', { name: 'Lộ trình học tập' })\nExpected: visible\nTimeout: 10000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" getByRole('heading', { name: 'Lộ trình học tập' }) with timeout 10000ms\u001b[22m\n\u001b[2m  - waiting for getByRole('heading', { name: 'Lộ trình học tập' })\u001b[22m\n\n\n  24 |     await page.waitForURL(/\\/student\\/learning-roadmap/, { timeout: 10_000 });\n  25 |\n> 26 |     await expect(page.getByRole('heading', { name: 'Lộ trình học tập' })).toBeVisible();\n     |                                                                           ^\n  27 |     // Either 3-panel roadmap (when active plan exists) or clean empty state\n  28 |     const panel1 = page.getByRole('heading', { name: 'Giáo trình môn học' });\n  29 |     const empty = page.getByText('Bạn chưa có lộ trình học tập nào đang chạy');\n    at D:\\NaviLearn\\frontend_navilearn\\e2e\\final-v21.spec.ts:26:75"
+                          "message": "Error: locator.click: Error: strict mode violation: getByRole('button', { name: 'Mục tiêu ôn thi' }) resolved to 3 elements:\n    1) <button type=\"button\" aria-expanded=\"false\" class=\"flex min-h-11 w-full items-center gap-3 rounded-control px-3 py-2 text-[15px] leading-snug transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary text-foreground hover:bg-muted\">…</button> aka getByRole('navigation').getByRole('button', { name: 'Mục tiêu ôn thi' })\n    2) <button type=\"button\" class=\"inline-flex items-center gap-2 whitespace-nowrap text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 border border-border bg-card hover:bg-muted text-foreground h-9 rounded-control px-3 w-full justify-between\">…</button> aka getByRole('button', { name: 'Mục tiêu ôn thi' }).nth(1)\n    3) <button type=\"button\" class=\"inline-flex items-center gap-2 whitespace-nowrap text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 border border-border bg-card hover:bg-muted text-foreground h-9 rounded-control px-3 w-full justify-between\">…</button> aka getByRole('button', { name: 'Mục tiêu ôn thi' }).nth(2)\n\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: 'Mục tiêu ôn thi' })\u001b[22m\n\n\n  21 |\n  22 |     await loginStudent(page);\n> 23 |     await page.getByRole('button', { name: 'Mục tiêu ôn thi' }).click();\n     |                                                                 ^\n  24 |     await page.getByRole('link', { name: 'Lộ trình', exact: true }).click();\n  25 |     await page.waitForURL(/\\/student\\/learning-roadmap/, { timeout: 10_000 });\n  26 |\n    at D:\\NaviLearn\\frontend_navilearn\\e2e\\final-v21.spec.ts:23:65"
                         }
                       ],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-11-27T18:57:38.098Z",
+                      "startTime": "2026-12-05T20:22:16.440Z",
                       "annotations": [
                         {
                           "type": "serial",
@@ -960,8 +929,8 @@
                       ],
                       "errorLocation": {
                         "file": "D:\\NaviLearn\\frontend_navilearn\\e2e\\final-v21.spec.ts",
-                        "column": 75,
-                        "line": 26
+                        "column": 65,
+                        "line": 23
                       }
                     }
                   ],
@@ -1003,7 +972,7 @@
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-11-27T18:57:52.778Z",
+                      "startTime": "2026-12-05T20:22:19.948Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -1013,7 +982,7 @@
               ],
               "id": "ea01a297df413d7ce123-e71c021809a5bcacef1a",
               "file": "final-v21.spec.ts",
-              "line": 41,
+              "line": 42,
               "column": 3
             },
             {
@@ -1046,7 +1015,7 @@
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-11-27T18:57:52.778Z",
+                      "startTime": "2026-12-05T20:22:19.948Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -1056,7 +1025,7 @@
               ],
               "id": "ea01a297df413d7ce123-65b0a8ade161f7ab932c",
               "file": "final-v21.spec.ts",
-              "line": 58,
+              "line": 59,
               "column": 3
             },
             {
@@ -1089,7 +1058,7 @@
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-11-27T18:57:52.778Z",
+                      "startTime": "2026-12-05T20:22:19.948Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -1099,7 +1068,288 @@
               ],
               "id": "ea01a297df413d7ce123-d4b01ce0bd188d5e3b25",
               "file": "final-v21.spec.ts",
-              "line": 84,
+              "line": 91,
+              "column": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "required-fields.spec.ts",
+      "file": "required-fields.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [],
+      "suites": [
+        {
+          "title": "Required-field audit: submit blocking + Vietnamese messages on Thêm mới forms",
+          "file": "required-fields.spec.ts",
+          "line": 45,
+          "column": 15,
+          "specs": [
+            {
+              "title": "1. Question bank: submit blocked until nội dung câu hỏi is filled, then creates + cleans up",
+              "ok": false,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [
+                    {
+                      "type": "serial",
+                      "location": {
+                        "file": "D:\\NaviLearn\\frontend_navilearn\\e2e\\required-fields.spec.ts",
+                        "line": 45,
+                        "column": 15
+                      }
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 3,
+                      "parallelIndex": 0,
+                      "status": "failed",
+                      "duration": 15106,
+                      "error": {
+                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByText('Đã tạo câu hỏi')\nExpected: visible\nTimeout: 10000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" getByText('Đã tạo câu hỏi') with timeout 10000ms\u001b[22m\n\u001b[2m  - waiting for getByText('Đã tạo câu hỏi')\u001b[22m\n",
+                        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByText('Đã tạo câu hỏi')\nExpected: visible\nTimeout: 10000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" getByText('Đã tạo câu hỏi') with timeout 10000ms\u001b[22m\n\u001b[2m  - waiting for getByText('Đã tạo câu hỏi')\u001b[22m\n\n    at D:\\NaviLearn\\frontend_navilearn\\e2e\\required-fields.spec.ts:76:52",
+                        "location": {
+                          "file": "D:\\NaviLearn\\frontend_navilearn\\e2e\\required-fields.spec.ts",
+                          "column": 52,
+                          "line": 76
+                        },
+                        "snippet": " \u001b[90m 74 |\u001b[39m     \u001b[36mawait\u001b[39m page\u001b[33m.\u001b[39mgetByPlaceholder(\u001b[32m'Nhập phương án 2'\u001b[39m)\u001b[33m.\u001b[39mfill(\u001b[32m'Đáp án sai'\u001b[39m)\u001b[33m;\u001b[39m\n \u001b[90m 75 |\u001b[39m     \u001b[36mawait\u001b[39m submit\u001b[33m.\u001b[39mclick()\u001b[33m;\u001b[39m\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 76 |\u001b[39m     \u001b[36mawait\u001b[39m expect(page\u001b[33m.\u001b[39mgetByText(\u001b[32m'Đã tạo câu hỏi'\u001b[39m))\u001b[33m.\u001b[39mtoBeVisible({ timeout\u001b[33m:\u001b[39m \u001b[35m10_000\u001b[39m })\u001b[33m;\u001b[39m\n \u001b[90m    |\u001b[39m                                                    \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 77 |\u001b[39m\n \u001b[90m 78 |\u001b[39m     \u001b[36mconst\u001b[39m token \u001b[33m=\u001b[39m \u001b[36mawait\u001b[39m apiLogin(request\u001b[33m,\u001b[39m \u001b[33mADMIN\u001b[39m\u001b[33m.\u001b[39midentifier\u001b[33m,\u001b[39m \u001b[33mADMIN\u001b[39m\u001b[33m.\u001b[39mpassword)\u001b[33m;\u001b[39m\n \u001b[90m 79 |\u001b[39m     \u001b[36mconst\u001b[39m res \u001b[33m=\u001b[39m \u001b[36mawait\u001b[39m request\u001b[33m.\u001b[39mget(\u001b[32m`${API}/question-bank-items?concept=${conceptId}&limit=50`\u001b[39m\u001b[33m,\u001b[39m {"
+                      },
+                      "errors": [
+                        {
+                          "location": {
+                            "file": "D:\\NaviLearn\\frontend_navilearn\\e2e\\required-fields.spec.ts",
+                            "column": 52,
+                            "line": 76
+                          },
+                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByText('Đã tạo câu hỏi')\nExpected: visible\nTimeout: 10000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" getByText('Đã tạo câu hỏi') with timeout 10000ms\u001b[22m\n\u001b[2m  - waiting for getByText('Đã tạo câu hỏi')\u001b[22m\n\n\n  74 |     await page.getByPlaceholder('Nhập phương án 2').fill('Đáp án sai');\n  75 |     await submit.click();\n> 76 |     await expect(page.getByText('Đã tạo câu hỏi')).toBeVisible({ timeout: 10_000 });\n     |                                                    ^\n  77 |\n  78 |     const token = await apiLogin(request, ADMIN.identifier, ADMIN.password);\n  79 |     const res = await request.get(`${API}/question-bank-items?concept=${conceptId}&limit=50`, {\n    at D:\\NaviLearn\\frontend_navilearn\\e2e\\required-fields.spec.ts:76:52"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-05T20:22:20.788Z",
+                      "annotations": [
+                        {
+                          "type": "serial",
+                          "location": {
+                            "file": "D:\\NaviLearn\\frontend_navilearn\\e2e\\required-fields.spec.ts",
+                            "line": 45,
+                            "column": 15
+                          }
+                        }
+                      ],
+                      "attachments": [
+                        {
+                          "name": "screenshot",
+                          "contentType": "image/png",
+                          "path": "D:\\NaviLearn\\frontend_navilearn\\test-results\\required-fields-Required-f-cf698-lled-then-creates-cleans-up-chromium\\test-failed-1.png"
+                        },
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "D:\\NaviLearn\\frontend_navilearn\\test-results\\required-fields-Required-f-cf698-lled-then-creates-cleans-up-chromium\\error-context.md"
+                        },
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "D:\\NaviLearn\\frontend_navilearn\\test-results\\required-fields-Required-f-cf698-lled-then-creates-cleans-up-chromium\\trace.zip"
+                        }
+                      ],
+                      "errorLocation": {
+                        "file": "D:\\NaviLearn\\frontend_navilearn\\e2e\\required-fields.spec.ts",
+                        "column": 52,
+                        "line": 76
+                      }
+                    }
+                  ],
+                  "status": "unexpected"
+                }
+              ],
+              "id": "1e06e442692f63b91ab3-b26f89ef17e1ac334943",
+              "file": "required-fields.spec.ts",
+              "line": 55,
+              "column": 3
+            },
+            {
+              "title": "2. Assessment config: submit stays blocked while Câu hỏi is empty (regression guard)",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [
+                    {
+                      "type": "serial",
+                      "location": {
+                        "file": "D:\\NaviLearn\\frontend_navilearn\\e2e\\required-fields.spec.ts",
+                        "line": 45,
+                        "column": 15
+                      }
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": -1,
+                      "parallelIndex": -1,
+                      "status": "skipped",
+                      "duration": 0,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-05T20:22:37.191Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "skipped"
+                }
+              ],
+              "id": "1e06e442692f63b91ab3-f0b0f042ca31dcae8ff8",
+              "file": "required-fields.spec.ts",
+              "line": 93,
+              "column": 3
+            },
+            {
+              "title": "3. Plan template: submit blocked until every step has a title (regression guard), then creates + cleans up",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [
+                    {
+                      "type": "serial",
+                      "location": {
+                        "file": "D:\\NaviLearn\\frontend_navilearn\\e2e\\required-fields.spec.ts",
+                        "line": 45,
+                        "column": 15
+                      }
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": -1,
+                      "parallelIndex": -1,
+                      "status": "skipped",
+                      "duration": 0,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-05T20:22:37.191Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "skipped"
+                }
+              ],
+              "id": "1e06e442692f63b91ab3-32ac9c1bb18ac502910d",
+              "file": "required-fields.spec.ts",
+              "line": 109,
+              "column": 3
+            },
+            {
+              "title": "4. Flashcard: deck + card submit blocked on empty required fields, then creates + cleans up",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [
+                    {
+                      "type": "serial",
+                      "location": {
+                        "file": "D:\\NaviLearn\\frontend_navilearn\\e2e\\required-fields.spec.ts",
+                        "line": 45,
+                        "column": 15
+                      }
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": -1,
+                      "parallelIndex": -1,
+                      "status": "skipped",
+                      "duration": 0,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-05T20:22:37.191Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "skipped"
+                }
+              ],
+              "id": "1e06e442692f63b91ab3-ec662013bb9fabad4913",
+              "file": "required-fields.spec.ts",
+              "line": 144,
+              "column": 3
+            },
+            {
+              "title": "5. Rubric: submit blocked until title/concept/criteria are set, then creates + archives",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [
+                    {
+                      "type": "serial",
+                      "location": {
+                        "file": "D:\\NaviLearn\\frontend_navilearn\\e2e\\required-fields.spec.ts",
+                        "line": 45,
+                        "column": 15
+                      }
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": -1,
+                      "parallelIndex": -1,
+                      "status": "skipped",
+                      "duration": 0,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-05T20:22:37.191Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "skipped"
+                }
+              ],
+              "id": "1e06e442692f63b91ab3-f3465b0abb54744188b8",
+              "file": "required-fields.spec.ts",
+              "line": 192,
               "column": 3
             }
           ]
@@ -1109,11 +1359,11 @@
   ],
   "errors": [],
   "stats": {
-    "startTime": "2026-11-27T18:55:59.862Z",
-    "duration": 113623.77500000001,
-    "expected": 14,
-    "skipped": 3,
-    "unexpected": 1,
+    "startTime": "2026-12-05T20:21:42.059Z",
+    "duration": 59726.246,
+    "expected": 0,
+    "skipped": 19,
+    "unexpected": 4,
     "flaky": 0
   }
 }

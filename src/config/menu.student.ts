@@ -70,8 +70,7 @@ export const studentMenu: MenuGroup[] = [
   {
     label: 'Tài nguyên',
     items: [
-      { label: 'Tài liệu học tập', icon: FileText, path: PATHS.student.resources, roles: ['student'] },
-      { label: 'Tài nguyên khoá', icon: LayoutGrid, path: PATHS.student.courseResources, roles: ['student'] },
+      { label: 'Tài nguyên chung', icon: LayoutGrid, path: PATHS.student.resources, roles: ['student'] },
     ],
   },
   {

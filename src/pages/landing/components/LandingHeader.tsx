@@ -14,6 +14,7 @@ const NAV_ITEMS = [
   { id: 'problem', href: '#problem', label: 'Khám phá' },
   { id: 'ecosystem', href: '#ecosystem', label: 'Cách hoạt động' },
   { id: 'experience', href: '#experience', label: 'Trải nghiệm' },
+  { id: 'quick-start', href: '#quick-start', label: 'Hướng dẫn' },
 ] as const;
 
 export function LandingHeader() {
@@ -70,6 +71,7 @@ export function LandingHeader() {
               <a
                 key={item.href}
                 href={item.href}
+                onClick={() => setActiveSection(item.id)}
                 className={`group relative whitespace-nowrap rounded-lg px-2.5 py-2 text-sm font-medium transition-colors duration-200 lg:px-3.5 ${
                   isActive
                     ? 'text-[var(--accent-primary)]'

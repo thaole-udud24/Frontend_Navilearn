@@ -17,6 +17,8 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { StatusBadge } from '@/components/StatusBadge';
 import { DocumentPreviewDialog } from '@/components/DocumentPreviewDialog';
+import { SubjectFilterPill } from '@/components/GlobalSubjectFilter';
+import { StatCard } from '@/components/StatCard';
 import { FormField } from '@/components/DialogForm';
 import { RecordFormDialog } from '@/components/RecordFormDialog';
 import { DataTablePage, ClampLine } from '@/components/DataTablePage';
@@ -363,7 +365,7 @@ export default function MyDocumentsPage() {
   const logout = useAuthStore((s) => s.logout);
   const user = useAuthStore((s) => s.user);
   const [tableKey, setTableKey] = useState(0);
-  const [searchContent, setSearchContent] = useState(false);
+  const [searchContent] = useState(false);
   const { selectedSubjectId, selectedSubject, subjects: courses, loaded: coursesLoaded, error: courseError, reload: reloadCourses } = useSelectedSubject();
   const [courseSelection, setCourseSelection] = useState<string>();
   const subjectFilter = courseSelection ?? selectedSubject?._id ?? '';
@@ -541,29 +543,20 @@ export default function MyDocumentsPage() {
       }}
     >
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold text-foreground">Tài liệu của tôi</h1>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            Tài liệu ôn thi riêng của bạn (PDF/DOCX, tối đa 20 MB mỗi tệp và 30 tài liệu mỗi môn). Chỉ bạn
-            thấy được tài liệu này — có thể gắn vào mục tiêu ôn thi của bạn.
-          </p>
-        </div>
+        <h1 className="text-xl font-bold text-foreground">Tài liệu của tôi</h1>
         <div className="flex flex-wrap items-center gap-2">
-          <CourseSelect
-            courses={courses}
-            value={subjectFilter}
-            onChange={setCourseSelection}
-            empty={scopePending ? 'Môn học đã chọn' : 'Tất cả môn học'}
-            disabled={!coursesLoaded}
-          />
-          <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" checked={searchContent} onChange={(event) => setSearchContent(event.target.checked)} />
-            Tìm trong nội dung
-          </label>
-          <Button type="button" disabled={scopePending} onClick={() => setRecord({ mode: 'create' })}>
+          <SubjectFilterPill value={subjectFilter || null} onChange={(id) => setCourseSelection(id ?? '')} />
+          <Button type="button" className="shrink-0" disabled={scopePending} onClick={() => setRecord({ mode: 'create' })}>
             <Upload className="h-4 w-4" /> Tải lên
           </Button>
         </div>
+      </div>
+
+      <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <StatCard icon={FileText} tone="blue" label="Môn học đã tham gia" value={courses.length} />
+        <StatCard icon={Sparkles} tone="mint" label="Phân tích AI" value={100} suffix="%" />
+        <StatCard icon={Star} tone="amber" label="Giới hạn mỗi môn" value={30} suffix=" tệp" />
+        <StatCard icon={Upload} tone="lavender" label="Dung lượng tối đa" value={20} suffix=" MB" />
       </div>
       {courseError && (!coursesLoaded || scopePending) && (
         <div className="mb-4 flex flex-wrap items-center gap-3">

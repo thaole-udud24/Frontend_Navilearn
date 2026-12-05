@@ -62,7 +62,9 @@ export const useSubjectStore = create<SubjectStoreState>((set, get) => ({
     inflightRequest = listAllStudentSubjects()
       .then((items) => {
         const currentSelected = get().selectedSubjectId;
-        const validIds = new Set(items.map(getSubjectId).filter((id): id is string => Boolean(id)));
+        const validIds = new Set(
+          items.flatMap((s) => [getSubjectId(s), s._id]).filter((id): id is string => Boolean(id)),
+        );
         // Clear stale selection if the student no longer has access to that subject
         const nextSelected = currentSelected && validIds.has(currentSelected) ? currentSelected : null;
         if (nextSelected !== currentSelected) {

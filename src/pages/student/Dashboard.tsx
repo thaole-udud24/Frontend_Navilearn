@@ -3,9 +3,9 @@ import { useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
 import { motion, useReducedMotion } from 'framer-motion';
-import { ArrowRight, RefreshCw } from 'lucide-react';
+import { ArrowRight, BookOpen, Compass, RefreshCw, Target, PlayCircle } from 'lucide-react';
 
-import { AppShell } from '@/layouts/AppShell';
+import { AppShell, openStudentQuickTour } from '@/layouts/AppShell';
 import { useAuthStore } from '@/hooks/useAuth';
 import { PATHS } from '@/routes/paths';
 import { studentMenu } from '@/config/menu.student';
@@ -219,7 +219,10 @@ export default function StudentDashboard() {
           variants={containerVariants}
           className="flex flex-col gap-6"
         >
-          <div className="flex justify-end">
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button type="button" variant="outline" size="sm" onClick={openStudentQuickTour}>
+              <Compass className="h-4 w-4" /> Xem lại hướng dẫn
+            </Button>
             <Button type="button" variant="outline" size="sm" onClick={() => void queryClient.refetchQueries({ type: 'active' })}>
               <RefreshCw className="h-4 w-4" /> Làm mới
             </Button>
@@ -238,6 +241,79 @@ export default function StudentDashboard() {
               <NextBestActionCard />
             </div>
           </motion.div>
+
+          {!activePlan && (
+            <motion.div
+              variants={itemVariants}
+              className="rounded-2xl border border-primary/25 bg-primary/5 p-5 shadow-card"
+            >
+              <div className="mb-4">
+                <h2 className="text-base font-bold text-foreground">Bắt đầu nhanh trong 3 bước</h2>
+                <p className="text-xs text-muted-foreground">
+                  Thiết lập lần đầu để hệ thống tự động lập lộ trình học và gợi ý ôn tập cho bạn.
+                </p>
+              </div>
+              <div className="grid gap-3 md:grid-cols-3">
+                {[
+                  {
+                    step: '01',
+                    title: 'Thêm môn học',
+                    desc: 'Chọn môn từ danh mục hoặc tạo môn riêng của bạn.',
+                    icon: BookOpen,
+                    path: PATHS.student.courses,
+                    cta: 'Môn học của tôi',
+                  },
+                  {
+                    step: '02',
+                    title: 'Tạo mục tiêu & lộ trình',
+                    desc: 'Nhập kỳ thi, điểm mục tiêu và thời gian học mỗi ngày.',
+                    icon: Target,
+                    path: PATHS.student.planner,
+                    cta: 'Mục tiêu ôn thi',
+                  },
+                  {
+                    step: '03',
+                    title: 'Học theo buổi Hôm nay',
+                    desc: 'Mở bài học, làm trắc nghiệm và ôn thẻ ghi nhớ.',
+                    icon: PlayCircle,
+                    path: PATHS.student.today,
+                    cta: 'Đi tới Hôm nay',
+                  },
+                ].map((item) => {
+                  const StepIcon = item.icon;
+                  return (
+                    <div
+                      key={item.step}
+                      className="flex flex-col justify-between gap-3 rounded-xl border border-border bg-card p-4"
+                    >
+                      <div className="flex items-start gap-3">
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-xs font-extrabold text-primary">
+                          {item.step}
+                        </span>
+                        <div>
+                          <div className="flex items-center gap-1.5 text-sm font-bold text-foreground">
+                            <StepIcon className="h-4 w-4 text-primary" />
+                            <span>{item.title}</span>
+                          </div>
+                          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{item.desc}</p>
+                        </div>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="w-full justify-between"
+                        onClick={() => navigate(item.path)}
+                      >
+                        <span>{item.cta}</span>
+                        <ArrowRight className="h-3.5 w-3.5" />
+                      </Button>
+                    </div>
+                  );
+                })}
+              </div>
+            </motion.div>
+          )}
 
           <motion.div variants={itemVariants}>
             <Suspense fallback={<ChartSkeleton className="h-80" />}>

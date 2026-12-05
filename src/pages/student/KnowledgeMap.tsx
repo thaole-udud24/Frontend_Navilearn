@@ -198,8 +198,7 @@ export default function KnowledgeMapPage() {
 
   const linkedSubjectId = searchParams.get('subject');
   const catalogIds = useMemo(() => new Set(catalogSubjects.map(getSubjectId)), [catalogSubjects]);
-  const effectiveSubjectId = [selectedSubjectId, linkedSubjectId].find((id) => id && catalogIds.has(id))
-    ?? defaultSubjectId;
+  const effectiveSubjectId = selectedSubjectId ?? linkedSubjectId ?? defaultSubjectId;
 
   useEffect(() => {
     if (!loaded || error || !linkedSubjectId || catalogIds.has(linkedSubjectId)) return;

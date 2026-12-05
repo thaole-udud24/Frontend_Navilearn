@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { EDITORIAL_STYLES } from './landingStyles';
 import { LandingHeader } from './components/LandingHeader';
 import { HeroSection } from './components/HeroSection';
+import { QuickStartSection } from './components/QuickStartSection';
 import { ProblemSection } from './components/ProblemSection';
 import { EcosystemSection } from './components/EcosystemSection';
 import { JourneySection } from './components/JourneySection';
@@ -43,7 +44,9 @@ export default function App() {
         <MasterySection />
         <SectionSeam from="deep" to="elevated" variant="left-tab" />
         <FinalCTASection />
-        <SectionSeam from="elevated" to="footer" variant="right-tab" />
+        <SectionSeam from="elevated" to="deep" variant="right-tab" />
+        <QuickStartSection />
+        <SectionSeam from="deep" to="footer" variant="left-tab" />
       </main>
 
       <LandingFooter />

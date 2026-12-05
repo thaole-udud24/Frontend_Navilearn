@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Camera, Loader2 } from 'lucide-react';
+import { Camera, Clock, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { GoogleSignInButton } from '@/components/GoogleSignInButton';
@@ -148,57 +148,81 @@ export function ProfileSection({ variant }: ProfileSectionProps) {
   const avatar = assetUrl(profile.avatarUrl);
   const canSave = fullName.trim().length > 0 && !saveMutation.isPending;
   const isGoogleLinked = profile.googleLinked ?? googleLinked;
+  const weeklyQuota = isStudent ? Object.values(availability).reduce((sum, m) => sum + m, 0) : 0;
 
   return (
-    <div className="flex flex-col gap-6">
-      {/* Avatar row — avatar + info left, nút đổi ảnh right */}
-      <div className="flex items-center gap-4">
-        <button
-          type="button"
-          aria-label="Đổi ảnh đại diện"
-          onClick={() => fileInput.current?.click()}
-          disabled={avatarMutation.isPending}
-          className="group relative flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-primary to-primary-hover text-xl font-bold text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          {avatar ? (
-            <img src={avatar} alt="" className="h-full w-full object-cover" />
-          ) : (
-            (profile.fullName ?? '').trim().charAt(0).toUpperCase() || '?'
-          )}
-          <span className="absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
-            {avatarMutation.isPending ? <Loader2 className="h-5 w-5 animate-spin" /> : <Camera className="h-5 w-5" />}
-          </span>
-        </button>
-        <input
-          ref={fileInput}
-          className="hidden"
-          type="file"
-          accept={AVATAR_TYPES.join(',')}
-          onChange={(e) => {
-            pickAvatar(e.target.files?.[0]);
-            e.target.value = '';
-          }}
-        />
-        <div className="min-w-0 flex-1">
-          <p className="truncate font-semibold text-foreground">{profile.fullName}</p>
-          <p className="truncate text-sm text-muted-foreground">{profile.email}</p>
-          <p className="mt-0.5 text-xs text-muted-foreground">PNG, JPG hoặc WebP, tối đa 2 MB</p>
+    <div className="flex flex-col gap-5">
+      {isStudent && (
+        <div className="flex items-center gap-2 self-start rounded-badge border border-border bg-muted px-3 py-1.5 text-xs font-medium text-muted-foreground">
+          <Clock className="h-3.5 w-3.5" />
+          Quỹ học hàng tuần: <span className="font-semibold text-foreground">{weeklyQuota} phút / tuần</span>
         </div>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className="shrink-0"
-          disabled={avatarMutation.isPending}
-          onClick={() => fileInput.current?.click()}
-        >
-          <Camera className="h-4 w-4" />
-          Đổi ảnh đại diện
-        </Button>
-      </div>
+      )}
 
-      <hr className="border-border" />
+      <div className="grid items-stretch gap-5 lg:grid-cols-[310px_1fr]">
+        {/* Cột trái: avatar + liên kết Google */}
+        <aside className="flex h-full flex-col gap-4">
+          <div className="flex flex-col items-center gap-3 rounded-card border border-border bg-card p-5 text-center shadow-card">
+            <button
+              type="button"
+              aria-label="Đổi ảnh đại diện"
+              onClick={() => fileInput.current?.click()}
+              disabled={avatarMutation.isPending}
+              className="group relative flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-primary to-primary-hover text-2xl font-bold text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {avatar ? (
+                <img src={avatar} alt="" className="h-full w-full object-cover" />
+              ) : (
+                (profile.fullName ?? '').trim().charAt(0).toUpperCase() || '?'
+              )}
+              <span className="absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+                {avatarMutation.isPending ? <Loader2 className="h-5 w-5 animate-spin" /> : <Camera className="h-5 w-5" />}
+              </span>
+            </button>
+            <input
+              ref={fileInput}
+              className="hidden"
+              type="file"
+              accept={AVATAR_TYPES.join(',')}
+              onChange={(e) => {
+                pickAvatar(e.target.files?.[0]);
+                e.target.value = '';
+              }}
+            />
+            <div className="min-w-0">
+              <p className="truncate font-semibold text-foreground">{profile.fullName}</p>
+              <p className="truncate text-sm text-muted-foreground">{profile.email}</p>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="w-full"
+              disabled={avatarMutation.isPending}
+              onClick={() => fileInput.current?.click()}
+            >
+              <Camera className="h-4 w-4" />
+              Đổi ảnh đại diện
+            </Button>
+          </div>
 
+          {(googleClientId || isGoogleLinked) && (
+            <div className="flex flex-1 flex-col justify-between gap-3 rounded-card border border-border bg-card p-5 shadow-card">
+              <div>
+                <h3 className="text-sm font-semibold">Liên kết tài khoản Google</h3>
+                <p className="mt-1.5 text-sm text-muted-foreground">
+                  {isGoogleLinked
+                    ? 'Tài khoản Google đã được liên kết.'
+                    : 'Chọn tài khoản Google có cùng email để bật đăng nhập bằng Google.'}
+                </p>
+              </div>
+              {!isGoogleLinked && <GoogleSignInButton intent="link" onCredential={handleGoogleLink} />}
+            </div>
+          )}
+        </aside>
+
+        {/* Cột phải: hồ sơ và thiết lập học tập */}
+        <div className="flex flex-col gap-5 rounded-card border border-border bg-card p-5 shadow-card">
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="text-sm">
           Họ tên
@@ -278,20 +302,8 @@ export function ProfileSection({ variant }: ProfileSectionProps) {
           Lưu hồ sơ
         </Button>
       </div>
-
-      {(googleClientId || isGoogleLinked) && (
-        <section className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
-          <div className="space-y-1">
-            <h3 className="text-sm font-semibold">Liên kết tài khoản Google</h3>
-            <p className="text-sm text-muted-foreground">
-              {isGoogleLinked
-                ? 'Tài khoản Google đã được liên kết.'
-                : 'Chọn tài khoản Google có cùng email để bật đăng nhập bằng Google.'}
-            </p>
-          </div>
-          {!isGoogleLinked && <GoogleSignInButton intent="link" onCredential={handleGoogleLink} />}
-        </section>
-      )}
+        </div>
+      </div>
     </div>
   );
 }

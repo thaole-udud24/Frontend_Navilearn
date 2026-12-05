@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { Wrench, HelpCircle, Bug, BookOpen } from 'lucide-react';
 
@@ -15,7 +15,14 @@ import {
 import { Sidebar } from './Sidebar';
 import { Header } from './Header';
 import { MascotWidget } from './MascotWidget';
+import { QuickStartTour, STUDENT_TOUR_STEPS } from './QuickStartTour';
 import type { MenuGroup } from './types';
+
+const TOUR_STORAGE_KEY = 'navilearn:student-tour-seen';
+
+export function openStudentQuickTour() {
+  window.dispatchEvent(new CustomEvent('navilearn:open-tour'));
+}
 
 interface AppShellProps {
   menu: MenuGroup[];
@@ -51,7 +58,35 @@ export function AppShell({
 }: AppShellProps) {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [tourOpen, setTourOpen] = useState(false);
   const reduced = useReducedMotion();
+
+  useEffect(() => {
+    if (area !== 'student') return;
+    const onOpen = () => setTourOpen(true);
+    window.addEventListener('navilearn:open-tour', onOpen);
+    try {
+      if (!localStorage.getItem(TOUR_STORAGE_KEY)) {
+        const timer = window.setTimeout(() => setTourOpen(true), 600);
+        return () => {
+          window.clearTimeout(timer);
+          window.removeEventListener('navilearn:open-tour', onOpen);
+        };
+      }
+    } catch {
+      /* ignore storage errors */
+    }
+    return () => window.removeEventListener('navilearn:open-tour', onOpen);
+  }, [area]);
+
+  const closeTour = () => {
+    setTourOpen(false);
+    try {
+      localStorage.setItem(TOUR_STORAGE_KEY, '1');
+    } catch {
+      /* ignore storage errors */
+    }
+  };
   // Same sidebar, every student page — previously only Dashboard passed `tagline`, so its sidebar
   // looked taller/different from every other menu. Defaulting it here means no page can forget it.
   const resolvedTagline = tagline ?? (area === 'student' ? 'Explore. Learn. Master.' : undefined);
@@ -107,6 +142,7 @@ export function AppShell({
           <motion.button
             type="button"
             aria-label="Hỗ trợ"
+            data-tour-id="tour-support"
             whileHover={{ y: -2 }}
             whileTap={{ scale: 0.97 }}
             className={cn(
@@ -129,12 +165,17 @@ export function AppShell({
               <Link to={PATHS.admin.faq}><BookOpen className="h-4 w-4" /> Hướng dẫn &amp; FAQ</Link>
             </DropdownMenuItem>
           ) : (
-            <DropdownMenuItem><BookOpen className="h-4 w-4" /> Hướng dẫn</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setTourOpen(true)}>
+              <BookOpen className="h-4 w-4" /> Hướng dẫn
+            </DropdownMenuItem>
           )}
         </DropdownMenuContent>
       </DropdownMenu>
 
       {area === 'student' && <MascotWidget />}
+      {area === 'student' && (
+        <QuickStartTour open={tourOpen} steps={STUDENT_TOUR_STEPS} onClose={closeTour} />
+      )}
     </div>
   );
 }

@@ -28,13 +28,23 @@ function isActive(pathname: string, item: MenuItem): boolean {
   return item.children?.some((c) => isActive(pathname, c)) ?? false;
 }
 
+const TOUR_ID_BY_PATH: Record<string, string> = {
+  '/student/courses': 'tour-courses',
+  '/student/goals': 'tour-goals',
+  '/student/today': 'tour-today',
+  '/student/practice': 'tour-practice',
+  '/student/flashcard-review': 'tour-flashcards',
+};
+
 function MenuLeaf({ item, collapsed, active }: { item: MenuItem; collapsed: boolean; active: boolean }) {
   const Icon = item.icon;
+  const tourId = item.path ? TOUR_ID_BY_PATH[item.path] : undefined;
   // Every leaf renders the same way regardless of any other flag on it — only the route that's
   // actually open gets the "selected" look, so no item ever stands out as its own special case.
   const content = (
     <Link
       to={item.path ?? '#'}
+      data-tour-id={tourId}
       className={cn(
         'flex min-h-11 items-center gap-3 rounded-control px-3 py-2 text-[15px] leading-snug transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
         collapsed && 'justify-center px-0',
@@ -81,6 +91,12 @@ function MenuParent({ item, collapsed, pathname }: { item: MenuItem; collapsed: 
   const [open, setOpen] = useState(() => active || (savedMenuOpenState.get(item.label) ?? false));
   const Icon = item.icon;
   const reduced = useReducedMotion();
+  const parentTourId =
+    item.label === 'Mục tiêu ôn thi'
+      ? 'tour-goals'
+      : item.label === 'Luyện tập'
+        ? 'tour-practice'
+        : undefined;
 
   const toggleOpen = () => {
     setOpen((prev) => {
@@ -130,6 +146,7 @@ function MenuParent({ item, collapsed, pathname }: { item: MenuItem; collapsed: 
         type="button"
         onClick={toggleOpen}
         aria-expanded={open}
+        data-tour-id={parentTourId}
         className={cn(
           'flex min-h-11 w-full items-center gap-3 rounded-control px-3 py-2 text-[15px] leading-snug transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
           active ? 'bg-muted/60 font-semibold text-foreground' : 'text-foreground hover:bg-muted',

@@ -109,13 +109,13 @@ export function GoogleSignInButton({ intent, onCredential }: GoogleSignInButtonP
           type: 'standard',
           theme: 'outline',
           size: 'large',
-          shape: 'pill',
-          text: intent === 'link' ? 'continue_with' : 'signin_with',
+          shape: 'rectangular',
+          text: 'signin_with',
           logo_alignment: 'left',
           locale: 'vi',
           state: nonce,
-          // Google caps the rendered width at 400px — matches the auth form's own max card width.
-          width: Math.min(400, container.offsetWidth || 400),
+          // Google caps the rendered width at 400px — clamp to container width so it never overflows narrow cards.
+          width: Math.min(400, Math.max(180, container.clientWidth || 240)),
         });
         setStatus('ready');
       })
@@ -148,7 +148,7 @@ export function GoogleSignInButton({ intent, onCredential }: GoogleSignInButtonP
     <div className="flex min-h-10 w-full flex-col items-center gap-2">
       <div
         ref={containerRef}
-        className="flex w-full justify-center overflow-hidden rounded-full [&>div]:!rounded-full [&_iframe]:!rounded-full"
+        className="flex w-full max-w-full items-center justify-center overflow-hidden transition-transform duration-200 hover:-translate-y-0.5"
         hidden={status === 'submitting' || status === 'complete' || status === 'unavailable'}
       />
       {status === 'loading' || status === 'submitting' ? (
