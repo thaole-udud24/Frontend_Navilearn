@@ -193,7 +193,14 @@ export function BusinessRuleDialog({
     setReason(mode === 'view' && rule?.history?.length ? rule.history[rule.history.length - 1].reason : '');
   }, [rule, mode]);
 
+  const valid = form.ruleCode.trim().length >= 2 && !!form.name.trim() && !!form.value.trim()
+    && (mode !== 'edit' || !!reason.trim());
+
   const submit = async () => {
+    if (mode === 'create' && form.ruleCode.trim().length < 2) {
+      toast.error('Mã quy tắc phải có ít nhất 2 ký tự');
+      return;
+    }
     if (!form.ruleCode.trim() || !form.name.trim() || !form.value.trim()) {
       toast.error('Cần nhập mã quy tắc, tên và giá trị');
       return;
@@ -252,6 +259,7 @@ export function BusinessRuleDialog({
       entityName="Quy tắc nghiệp vụ"
       onSubmit={submit}
       submitting={submitting}
+      disabled={!valid}
     >
       <RuleFields mode={mode} form={form} setForm={setForm} reason={reason} setReason={setReason} />
     </RecordFormDialog>

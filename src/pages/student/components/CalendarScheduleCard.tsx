@@ -258,10 +258,10 @@ export function CalendarScheduleCard({
             // no standalone reminder CRUD in this app (StudyReminderSection explicitly only stores a
             // default hour + rest-days preference), so route to that settings screen instead of
             // leaving a dead button.
-            onClick={() => navigate(PATHS.student.settings)}
+            onClick={() => navigate(`${PATHS.student.settings}?tab=reminder`)}
             className="flex items-center gap-1 text-xs font-medium text-primary hover:underline"
           >
-            Thêm lời nhắc <ArrowRight className="h-3 w-3" />
+            Cài đặt nhắc học <ArrowRight className="h-3 w-3" />
           </button>
         </div>
         <div className="flex flex-col gap-5">

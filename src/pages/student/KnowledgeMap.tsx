@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { FileText, Network, Play, TreePine, X } from 'lucide-react';
@@ -176,7 +176,7 @@ export default function KnowledgeMapPage() {
     setSearchParams(searchParams, { replace: true });
   };
 
-  const { selectedSubjectId, catalogSubjects } = useSelectedSubject();
+  const { selectedSubjectId, catalogSubjects, loaded, error } = useSelectedSubject();
 
   const { data: activeGoalsRes } = useQuery({
     queryKey: ['knowledge-map-active-goals'],
@@ -196,8 +196,19 @@ export default function KnowledgeMapPage() {
     return (preferred ? getSubjectId(preferred) : null) ?? (catalogSubjects[0] ? getSubjectId(catalogSubjects[0]) : null);
   }, [activeGoalsRes, catalogSubjects]);
 
-  // Global filter takes precedence once user picks a subject; deep-link ?subject=... or active-goal default otherwise.
-  const effectiveSubjectId = selectedSubjectId ?? searchParams.get('subject') ?? defaultSubjectId;
+  const linkedSubjectId = searchParams.get('subject');
+  const catalogIds = useMemo(() => new Set(catalogSubjects.map(getSubjectId)), [catalogSubjects]);
+  const effectiveSubjectId = [selectedSubjectId, linkedSubjectId].find((id) => id && catalogIds.has(id))
+    ?? defaultSubjectId;
+
+  useEffect(() => {
+    if (!loaded || error || !linkedSubjectId || catalogIds.has(linkedSubjectId)) return;
+    setSearchParams((params) => {
+      const next = new URLSearchParams(params);
+      next.delete('subject');
+      return next;
+    }, { replace: true });
+  }, [catalogIds, error, linkedSubjectId, loaded, setSearchParams]);
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [activeFilter, setActiveFilter] = useState<NodeState | null>(null);

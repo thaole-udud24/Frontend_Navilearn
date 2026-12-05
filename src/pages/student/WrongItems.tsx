@@ -43,6 +43,7 @@ export function WrongItemsContent() {
   const statusFilter = (searchParams.get('status') as StatusFilter) || 'open';
 
   const [openId, setOpenId] = useState<string | null>(null);
+  const [remainingGroups, setRemainingGroups] = useState<string[][]>([]);
   const [explainRows, setExplainRows] = useState<WrongItem[]>([]);
   const [tableKey, setTableKey] = useState(0);
 
@@ -68,33 +69,42 @@ export function WrongItemsContent() {
   const openCount = openCountRes?.meta?.total ?? openItems.length;
 
   const retryAllMutation = useMutation({
-    mutationFn: () => {
-      if (concept) return startRetryWrongItems(concept);
-      const firstOpen = openItems[0];
-      if (!firstOpen) throw new Error('Không có câu chưa khắc phục để luyện lại');
-      const firstConceptId =
-        typeof firstOpen.concept === 'string' ? firstOpen.concept : firstOpen.concept?._id;
-      // BUG-07: một lượt luyện tập chỉ thuộc một chủ đề (concept) — nếu các câu sai đang mở trải
-      // trên nhiều chủ đề khác nhau mà không báo trước, bấm "Làm lại tất cả" sẽ âm thầm bỏ qua phần
-      // còn lại (nhiều khi chỉ còn đúng 1 câu của chủ đề đầu tiên). Báo rõ thay vì làm lặng lẽ.
-      const distinctConceptIds = new Set(
-        openItems.map((i) => (typeof i.concept === 'string' ? i.concept : i.concept?._id)),
-      );
-      if (distinctConceptIds.size > 1) {
-        throw new Error(
-          'Câu sai đang trải trên nhiều chủ đề khác nhau — hãy chọn một chủ đề cụ thể ở bộ lọc bên dưới để làm lại toàn bộ câu sai của chủ đề đó.',
-        );
+    mutationFn: async () => {
+      if (concept) return { attempt: await startRetryWrongItems(concept), rest: [] };
+      const groups = new Map<string, string[]>();
+      const firstPage = await listWrongItems({ ...openCountFilters, page: 1 });
+      const pageCount = Math.ceil((firstPage.meta?.total ?? firstPage.data.length) / openCountFilters.limit);
+      const pages = await Promise.all(Array.from({ length: Math.max(0, pageCount - 1) }, (_, index) =>
+        listWrongItems({ ...openCountFilters, page: index + 2 }),
+      ));
+      for (const item of [firstPage, ...pages].flatMap((page) => page.data)) {
+        const key = typeof item.concept === 'string' ? item.concept : item.concept?._id;
+        if (!key) continue;
+        const group = groups.get(key) ?? [];
+        group.push(item._id);
+        groups.set(key, group);
       }
-      const sameConceptIds = openItems
-        .filter((i) => (typeof i.concept === 'string' ? i.concept : i.concept?._id) === firstConceptId)
-        .map((i) => i._id);
-      return startRetryWrongItems(undefined, sameConceptIds);
+      const [first, ...rest] = groups.values();
+      if (!first) throw new Error('Không có câu chưa khắc phục để luyện lại');
+      return { attempt: await startRetryWrongItems(undefined, first), rest };
     },
-    onSuccess: (attempt) => setOpenId(attempt._id),
+    onSuccess: ({ attempt, rest }) => {
+      setRemainingGroups(rest);
+      setOpenId(attempt._id);
+    },
     onError: (err) =>
       toast.error(
         describeApiError(err, 'Không thể bắt đầu luyện lại — hãy chọn một chủ đề cụ thể hoặc đánh dấu các câu cùng chủ đề'),
       ),
+  });
+
+  const nextGroupMutation = useMutation({
+    mutationFn: (ids: string[]) => startRetryWrongItems(undefined, ids),
+    onSuccess: (attempt) => {
+      setRemainingGroups((groups) => groups.slice(1));
+      setOpenId(attempt._id);
+    },
+    onError: (err) => toast.error(describeApiError(err, 'Không thể mở chủ đề tiếp theo')),
   });
 
   const retrySelectedMutation = useMutation({
@@ -307,10 +317,15 @@ export function WrongItemsContent() {
       </Dialog>
 
       <AssessmentDialog
+        key={openId}
         assessmentId={openId}
         open={!!openId}
+        onContinue={remainingGroups.length ? () => nextGroupMutation.mutate(remainingGroups[0]) : undefined}
+        continuing={nextGroupMutation.isPending}
         onClose={() => {
+          if (nextGroupMutation.isPending) return;
           setOpenId(null);
+          setRemainingGroups([]);
           queryClient.invalidateQueries({ queryKey: wrongItemKeys.all });
           setTableKey((k) => k + 1);
         }}
