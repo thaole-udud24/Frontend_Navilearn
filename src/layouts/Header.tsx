@@ -22,7 +22,7 @@ import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/hooks/useAuth';
 import { studentMenu } from '@/config/menu.student';
 import { adminMenu } from '@/config/menu.admin';
-import { MascotTransitionOverlay } from '@/components/mascot/MascotTransitionOverlay';
+import { useAuthContext } from '@/contexts/AuthContext';
 import { PATHS } from '@/routes/paths';
 import { assetUrl } from '@/utils/assetUrl';
 import { resolveNotificationLink } from '@/utils/notificationLink';
@@ -204,32 +204,20 @@ function AvatarMenu({
   onLogout?: () => void;
 }) {
   const navigate = useNavigate();
-  const user = useAuthStore((state) => state.user);
-  const logout = useAuthStore((state) => state.logout);
+  const { user, logout, logoutWithFarewell } = useAuthContext();
   const displayName = user?.fullName || userName;
   const initial = displayName.trim().charAt(0).toUpperCase();
   const avatar = assetUrl(user?.avatarUrl);
   const isAdmin = user?.role === 'admin';
   const profilePath = isAdmin ? PATHS.admin.profile : PATHS.student.profile;
   const passwordPath = isAdmin ? PATHS.admin.changePassword : PATHS.student.changePassword;
-  const [farewell, setFarewell] = useState(false);
-  // Pages may pass their own handler; otherwise the menu signs out by itself so it works everywhere.
-  // Cloudy's farewell overlay plays first (same 650ms beat as the login welcome), then the actual
-  // logout + redirect happens — same reasoning as AuthPage's `completeAuth`.
   const handleLogout = () => {
-    if (onLogout) {
-      onLogout();
-      return;
-    }
-    setFarewell(true);
-    window.setTimeout(() => {
+    logoutWithFarewell(onLogout ?? (() => {
       logout();
       navigate(PATHS.login);
-    }, 650);
+    }));
   };
   return (
-    <>
-      <MascotTransitionOverlay visible={farewell} mode="farewell" />
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <button
@@ -276,7 +264,6 @@ function AvatarMenu({
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
-    </>
   );
 }
 
