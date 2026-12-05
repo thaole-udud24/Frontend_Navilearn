@@ -29,6 +29,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { DataTablePage } from '@/components/DataTablePage';
+import { TableScrollArea } from '@/components/DataTablePage/TableScrollArea';
 import type { FetchParams, RowAction } from '@/components/DataTablePage/types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { StatCard } from '@/components/StatCard';
@@ -78,7 +79,7 @@ function LogPagination({ page, totalPages, busy, label, onPageChange }: {
   label: string;
   onPageChange: (page: number) => void;
 }) {
-  if (page <= 1 && totalPages <= 1) return null;
+  if (page <= 1 && totalPages <= 1) return <div aria-hidden="true" className="h-8 shrink-0" />;
   return (
     <nav aria-label={label} className="flex shrink-0 flex-wrap items-center justify-center gap-3 text-sm">
       <Button variant="outline" size="sm" disabled={busy || page <= 1} onClick={() => onPageChange(page - 1)}>
@@ -440,7 +441,11 @@ export default function AdminAccountPage() {
           <DialogHeader>
             <DialogTitle>Lịch sử đăng nhập — {logUser?.email}</DialogTitle>
           </DialogHeader>
-          <div className="min-h-0 overflow-auto rounded-control border border-border">
+          <TableScrollArea
+            page={loginPage}
+            label="Lịch sử đăng nhập"
+            className="h-[clamp(11rem,42dvh,26rem)] min-h-0 rounded-control border border-border"
+          >
             <table className="w-full text-sm">
               <thead className="sticky top-0 bg-muted">
                 <tr>
@@ -472,7 +477,7 @@ export default function AdminAccountPage() {
               emptyText="Chưa có lịch sử đăng nhập."
               onRetry={() => void loginLogs.refetch()}
             />
-          </div>
+          </TableScrollArea>
           <LogPagination
             page={loginPage}
             totalPages={loginLogs.data?.meta?.totalPages ?? 1}
@@ -500,7 +505,11 @@ export default function AdminAccountPage() {
               placeholder="Lọc theo hành động, ví dụ user.lock"
             />
           </div>
-          <div className="min-h-0 overflow-auto rounded-control border border-border">
+          <TableScrollArea
+            page={auditPage}
+            label="Nhật ký thao tác quản trị"
+            className="h-[clamp(11rem,42dvh,26rem)] min-h-0 rounded-control border border-border"
+          >
             <table className="w-full text-sm">
               <thead className="sticky top-0 bg-muted">
                 <tr>
@@ -532,7 +541,7 @@ export default function AdminAccountPage() {
               emptyText="Chưa có nhật ký phù hợp."
               onRetry={() => void auditLogs.refetch()}
             />
-          </div>
+          </TableScrollArea>
           <LogPagination
             page={auditPage}
             totalPages={auditLogs.data?.meta?.totalPages ?? 1}
