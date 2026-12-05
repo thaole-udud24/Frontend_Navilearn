@@ -26,7 +26,7 @@ import { parseTheoryBlocks } from '@/lib/theoryBlocks';
 import { cn } from '@/lib/utils';
 import { getPlan, updateSession } from '@/services/planning';
 import { planningKeys } from '@/services/planning/queryKeys';
-import { accountKeys } from '@/services/account';
+import { invalidateStudyActivity } from '@/services/account';
 import { createConceptNote, deleteConceptNote, listConceptNotes } from '@/services/knowledge';
 import { describeApiError } from '@/services/apiError';
 import { SessionQuizDialog } from './components/SessionQuizDialog';
@@ -99,7 +99,7 @@ export default function LessonPlayerPage() {
     onSuccess: () => {
       toast.success('Đã hoàn thành bài học!');
       queryClient.invalidateQueries({ queryKey: planningKeys.all });
-      queryClient.invalidateQueries({ queryKey: accountKeys.streak });
+      void invalidateStudyActivity(queryClient);
     },
     onError: (err) => toast.error(describeApiError(err, 'Không thể hoàn thành chặng')),
   });
@@ -304,7 +304,7 @@ export default function LessonPlayerPage() {
           onClose={() => setQuizOpen(false)}
           onPassed={() => {
             queryClient.invalidateQueries({ queryKey: planningKeys.all });
-            queryClient.invalidateQueries({ queryKey: accountKeys.streak });
+            void invalidateStudyActivity(queryClient);
             setQuizOpen(false);
           }}
         />

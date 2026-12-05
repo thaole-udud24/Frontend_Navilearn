@@ -20,6 +20,7 @@ import { CardArtwork } from '@/components/CardArtwork';
 import { ListSkeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 import { cardStateKeys, listDueCards, listSuspendedCards, reviewCard, unsuspendCard } from '@/services/card-state';
+import { invalidateStudyActivity } from '@/services/account';
 import type { DueCardState, ReviewGrade } from '@/services/card-state/types';
 import { describeApiError } from '@/services/apiError';
 
@@ -147,6 +148,7 @@ export function FlashcardReviewContent() {
       setQueue((q) => q.slice(1));
       setFlipped(false);
       queryClient.invalidateQueries({ queryKey: cardStateKeys.all });
+      void invalidateStudyActivity(queryClient);
     },
     onError: (err) => toast.error(describeApiError(err, 'Không ghi nhận được kết quả ôn thẻ')),
   });
