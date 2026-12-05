@@ -16,7 +16,6 @@ import {
   Eye,
   Flag,
   GraduationCap,
-  History,
   LayoutGrid,
   MoreVertical,
   Pencil,
@@ -74,8 +73,6 @@ import {
   addStudentSubject,
   deleteStudentSubjectPermanently,
   listStudentSubjects,
-  listTrashedStudentSubjects,
-  restoreStudentSubject,
   studentSubjectKeys,
   updateStudentSubject,
 } from '@/services/student-subject';
@@ -436,25 +433,22 @@ function PersonalSubjectDialog({ record, enrolledConceptIds, onClose, onSaved }:
   );
 }
 
-function RecoverSubjectsDialog({ open, onOpenChange, archived, onRestored }: {
+function ArchivedSubjectsDialog({ open, onOpenChange, onRestored }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
-  archived: boolean;
   onRestored: () => void;
 }) {
-  const queryClient = useQueryClient();
   const { data, isLoading } = useQuery({
-    queryKey: [...studentSubjectKeys.all, archived ? 'archived' : 'trash'],
-    queryFn: () => archived ? listStudentSubjects({ limit: 100, status: 'archived' }) : listTrashedStudentSubjects({ limit: 100 }),
+    queryKey: studentSubjectKeys.list({ limit: 100, status: 'archived' }),
+    queryFn: () => listStudentSubjects({ limit: 100, status: 'archived' }),
     enabled: open,
   });
   const items = data?.data ?? [];
 
   const restoreMutation = useMutation({
-    mutationFn: (id: string) => archived ? updateStudentSubject(id, { archived: false }) : restoreStudentSubject(id),
+    mutationFn: (id: string) => updateStudentSubject(id, { archived: false }),
     onSuccess: () => {
       toast.success('Đã khôi phục môn học');
-      void queryClient.invalidateQueries({ queryKey: studentSubjectKeys.all });
       onRestored();
     },
     onError: (err: unknown) => toast.error(describeApiError(err, 'Khôi phục thất bại')),
@@ -464,13 +458,13 @@ function RecoverSubjectsDialog({ open, onOpenChange, archived, onRestored }: {
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent size="sm" className="tw-scope">
         <DialogHeader>
-          <DialogTitle>{archived ? 'Môn học đã lưu trữ' : 'Đã xóa gần đây'}</DialogTitle>
+          <DialogTitle>Môn học đã lưu trữ</DialogTitle>
         </DialogHeader>
         {isLoading ? (
           <p className="py-6 text-center text-sm text-muted-foreground">Đang tải…</p>
         ) : items.length === 0 ? (
           <p className="py-6 text-center text-sm text-muted-foreground">
-            {archived ? 'Chưa có môn học nào được lưu trữ.' : 'Chưa có môn học nào đã xóa.'}
+            Chưa có môn học nào được lưu trữ.
           </p>
         ) : (
           <ul className="flex max-h-80 flex-col gap-2 overflow-y-auto">
@@ -732,7 +726,6 @@ export default function CoursesPage() {
   const user = useAuthStore((s) => s.user);
   const queryClient = useQueryClient();
   const [subjectRecord, setSubjectRecord] = useState<PersonalSubjectRecord | null>(null);
-  const [trashOpen, setTrashOpen] = useState(false);
   const [archivedOpen, setArchivedOpen] = useState(false);
   const [archiving, setArchiving] = useState<StudentSubject | null>(null);
   const [removing, setRemoving] = useState<StudentSubject | null>(null);
@@ -783,6 +776,8 @@ export default function CoursesPage() {
       toast.success('Đã xóa vĩnh viễn môn học');
       setRemoving(null);
       invalidate();
+      void queryClient.invalidateQueries({ queryKey: planningKeys.all });
+      void queryClient.invalidateQueries({ queryKey: ['dashboard-plans'] });
     },
     onError: (err) => toast.error(describeApiError(err, 'Xóa môn học thất bại')),
   });
@@ -992,9 +987,6 @@ export default function CoursesPage() {
           <p className="text-sm text-muted-foreground">Theo dõi tiến độ và quản lý các môn học của bạn.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Button type="button" variant="ghost" size="sm" onClick={() => setTrashOpen(true)}>
-            <History className="h-4 w-4" /> Đã xóa gần đây
-          </Button>
           <Button type="button" variant="ghost" size="sm" onClick={() => setArchivedOpen(true)}>
             <Archive className="h-4 w-4" /> Đã lưu trữ
           </Button>
@@ -1047,13 +1039,8 @@ export default function CoursesPage() {
           </span>
           <h2 className="text-lg font-bold text-foreground">Chưa có môn học nào</h2>
           <p className="max-w-sm text-sm text-muted-foreground">
-            Thêm một môn từ danh mục chung để bắt đầu đặt mục tiêu và xây lộ trình học tập.
+            Bấm Thêm môn để chọn từ danh mục chung hoặc tạo môn của riêng bạn.
           </p>
-          <AddSubjectMenu
-            label="Thêm môn đầu tiên"
-            onPickCatalog={() => setSubjectRecord({ mode: 'create', source: 'catalog' })}
-            onPickCustom={() => setSubjectRecord({ mode: 'create', source: 'custom' })}
-          />
         </div>
       ) : (
         <>
@@ -1079,7 +1066,7 @@ export default function CoursesPage() {
                   className="h-9 w-full rounded-control border border-input bg-card pl-9 pr-3 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 />
               </label>
-              <GlobalSubjectFilter compact />
+              {cards.some((card) => !card.isCustom) && <GlobalSubjectFilter compact />}
               <Select value={sort} onValueChange={(v) => setSort(v as 'newest' | 'name')}>
                 <SelectTrigger className="h-9 w-32">
                   <SelectValue />
@@ -1384,8 +1371,7 @@ export default function CoursesPage() {
         onClose={() => setSubjectRecord(null)}
         onSaved={invalidate}
       />}
-      <RecoverSubjectsDialog open={trashOpen} onOpenChange={setTrashOpen} archived={false} onRestored={invalidate} />
-      <RecoverSubjectsDialog open={archivedOpen} onOpenChange={setArchivedOpen} archived onRestored={invalidate} />
+      <ArchivedSubjectsDialog open={archivedOpen} onOpenChange={setArchivedOpen} onRestored={invalidate} />
       <ConfirmDialog
         open={!!archiving}
         onOpenChange={(v) => !v && setArchiving(null)}

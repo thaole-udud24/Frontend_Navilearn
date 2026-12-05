@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { toast } from 'sonner';
 import { useSubjectStore } from '@/hooks/useSubjectStore';
+import { useAiChatStore } from '@/hooks/useAiChatStore';
 import { logout as revokeLoginSession } from '@/services/account/account.auth.api';
 import type { LoginResponse, User } from '@/services/account/account.auth.types';
 import { queryClient } from '@/services/queryClient';
@@ -22,6 +23,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     if (current?.id !== user?.id || current?.role !== user?.role) {
       invalidateAuthRequests();
       queryClient.clear();
+      useAiChatStore.getState().reset();
       if (current) useSubjectStore.getState().reset();
     }
     set({ user });
@@ -41,6 +43,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     bindTabSession(null);
     if (ownSession) clearAuthSession();
     queryClient.clear();
+    useAiChatStore.getState().reset();
     useSubjectStore.getState().reset();
     set({ user: null });
     if (refreshToken) void revokeLoginSession(refreshToken).catch(() => {

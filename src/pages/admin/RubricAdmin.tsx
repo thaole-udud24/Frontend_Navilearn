@@ -12,6 +12,7 @@ import { adminMenu } from '@/config/menu.admin';
 import { AddButton } from '@/components/ui/add-button';
 import { Input } from '@/components/ui/input';
 import { DetailFieldValue, FormField } from '@/components/DialogForm';
+import { ConceptSelect } from '@/components/ConceptSelect';
 import { RecordFormDialog } from '@/components/RecordFormDialog';
 import { DataTablePage } from '@/components/DataTablePage';
 import { PromptDialog } from '@/components/PromptDialog';
@@ -109,10 +110,10 @@ function RubricRecordDialog({ record, onClose, onSaved }: {
           {readOnly ? <DetailFieldValue>{conceptName ?? concept}</DetailFieldValue> : (
             // Backend keeps concept immutable after creation (updateRubricSchema has no concept
             // field) — still shown, just read-only, so Edit never drops a field View/Create show.
-            <Input
+            <ConceptSelect
               value={concept}
-              onChange={(e) => setConcept(e.target.value)}
-              placeholder="Nhập mã kiến thức"
+              onChange={setConcept}
+              placeholder="Chọn kiến thức"
               disabled={mode === 'edit'}
             />
           )}

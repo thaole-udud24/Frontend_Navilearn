@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { AppShell } from '@/layouts/AppShell';
 import { studentMenu } from '@/config/menu.student';
@@ -19,6 +19,7 @@ const SECTION = 'rounded-card border border-border bg-card p-5 shadow-card';
 /** Cài đặt tài khoản: hồ sơ, mật khẩu, phiên đăng nhập và xóa tài khoản trên một trang. */
 export default function StudentAccountPage() {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const authUser = useAuthStore((s) => s.user);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const logout = useAuthStore((s) => s.logout);
@@ -39,7 +40,13 @@ export default function StudentAccountPage() {
       onLogout={signOut}
     >
       <div className="mx-auto flex max-w-4xl flex-col gap-6">
-      <Tabs defaultValue="account">
+      <Tabs value={searchParams.get('tab') === 'reminder' ? 'reminder' : 'account'}
+        onValueChange={(tab) => setSearchParams((previous) => {
+          const next = new URLSearchParams(previous);
+          if (tab === 'reminder') next.set('tab', tab);
+          else next.delete('tab');
+          return next;
+        }, { replace: true })}>
         <TabsList className="mb-4">
           <TabsTrigger value="account">Tài khoản</TabsTrigger>
           <TabsTrigger value="reminder">Nhắc học</TabsTrigger>

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -14,6 +14,8 @@ import { PATHS } from '@/routes/paths';
 import { askAi, listAiAssistLogs } from '@/services/ai-assist';
 import { Mascot } from '@/components/mascot/Mascot';
 
+const AiAnswer = lazy(() => import('@/components/AiAnswer').then(({ AiAnswer }) => ({ default: AiAnswer })));
+
 /** Cloudy, linh vật NaviLearn (bồng bềnh tại chỗ) trên mọi trang Student trừ trang AI đầy đủ —
  * bấm vào mở một khung chat nổi kiểu Messenger desktop (không rời trang), hoặc bấm "Mở trang đầy
  * đủ" để sang trang Trợ lý AI. Cloudy đổi sang biểu cảm "đang nghĩ" trong lúc chờ AI trả lời. */
@@ -25,11 +27,11 @@ export function MascotWidget() {
   const scrollRef = useRef<HTMLDivElement>(null);
   const queryClient = useQueryClient();
   const subjectId = useSubjectStore((state) => state.selectedSubjectId);
-  const { messages, pushMessage, hydrateFromLogs } = useAiChatStore();
+  const { messages, pushMessage, setMessages, hydrateFromLogs } = useAiChatStore();
 
   const { data: logsData } = useQuery({
-    queryKey: ['ai-assist-logs', 'widget-sync'],
-    queryFn: () => listAiAssistLogs({ page: 1, limit: 15 }),
+    queryKey: ['ai-assist-logs', 'chat'],
+    queryFn: () => listAiAssistLogs({ page: 1, limit: 50 }),
     enabled: open && messages.length === 0,
     staleTime: 30_000,
   });
@@ -41,13 +43,19 @@ export function MascotWidget() {
   }, [logsData, hydrateFromLogs]);
 
   const askMutation = useMutation({
-    mutationFn: (q: string) => askAi({ question: q, subjectId: subjectId ?? undefined }),
-    onSuccess: (res) => {
+    mutationFn: ({ question }: { question: string; localMessageId: string }) =>
+      askAi({ question, subjectId: subjectId ?? undefined }),
+    onSuccess: (res, input) => {
+      if (res.logId) setMessages((current) => current.map((message) =>
+        message.id === input.localMessageId && message.role === 'user'
+          ? { ...message, logId: res.logId }
+          : message));
       pushMessage({
         id: crypto.randomUUID(),
         role: 'ai',
         text: res.answer,
         sources: res.sources,
+        logId: res.logId,
       });
       void queryClient.invalidateQueries({ queryKey: ['ai-assist-logs'] });
     },
@@ -63,9 +71,10 @@ export function MascotWidget() {
   function send() {
     const q = question.trim();
     if (!q || askMutation.isPending) return;
-    pushMessage({ id: crypto.randomUUID(), role: 'user', text: q });
+    const localMessageId = crypto.randomUUID();
+    pushMessage({ id: localMessageId, role: 'user', text: q });
     setQuestion('');
-    askMutation.mutate(q);
+    askMutation.mutate({ question: q, localMessageId });
   }
 
   if (location.pathname === PATHS.student.aiAssist) return null;
@@ -125,15 +134,19 @@ export function MascotWidget() {
                 if (m.role === 'ai-essay-form') return null;
                 return (
                   <div key={m.id} className={m.role === 'user' ? 'flex justify-end' : 'flex justify-start'}>
-                    <p
+                    <div
                       className={
                         m.role === 'user'
                           ? 'max-w-[80%] whitespace-pre-wrap rounded-2xl rounded-br-sm bg-primary px-3 py-2 text-sm text-primary-foreground'
-                          : 'max-w-[80%] whitespace-pre-wrap rounded-2xl rounded-bl-sm bg-card px-3 py-2 text-sm text-foreground shadow-sm'
+                          : 'max-w-[85%] min-w-0 rounded-2xl rounded-bl-sm bg-card px-3 py-2 text-sm text-foreground shadow-sm'
                       }
                     >
-                      {m.text}
-                    </p>
+                      {m.role === 'user' ? m.text : (
+                        <Suspense fallback={<span className="whitespace-pre-wrap">{m.text}</span>}>
+                          <AiAnswer text={m.text} />
+                        </Suspense>
+                      )}
+                    </div>
                   </div>
                 );
               })}
