@@ -395,6 +395,9 @@ export default function MasteryPage() {
                   />
                   <YAxis hide domain={[0, 108]} />
                   <Tooltip
+                    contentStyle={{ background: 'var(--popover)', border: '1px solid var(--border)', borderRadius: 8 }}
+                    labelStyle={{ color: 'var(--muted-foreground)' }}
+                    itemStyle={{ color: 'var(--foreground)' }}
                     formatter={(val) => [`${val ?? 0}%`, 'Thành thạo']}
                     labelFormatter={(_, payload) => payload?.[0]?.payload?.fullName ?? ''}
                   />

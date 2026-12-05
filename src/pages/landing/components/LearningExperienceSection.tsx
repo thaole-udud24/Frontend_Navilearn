@@ -45,8 +45,8 @@ export function LearningExperienceSection() {
     >
       <div className="mx-auto max-w-[1180px] px-5 sm:px-8 lg:px-12">
         {/* Compact Top Header + 3 Interactive Pillar Chips */}
-        <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
-          <div className="max-w-xl">
+        <div className="flex flex-col justify-between gap-6">
+           <div className="max-w-xl lg:w-[36rem] lg:shrink-0">
             <FadeUp>
               <div className="flex items-center gap-2.5 text-xs font-bold uppercase tracking-[0.18em] text-[var(--accent-primary)]">
                 <span className="h-px w-8 bg-[#4e88d9]" />
@@ -56,7 +56,7 @@ export function LearningExperienceSection() {
             <h2 className="nl-heading mt-3 text-[clamp(24px,3.2vw,36px)] font-bold leading-[1.12] text-[var(--text-primary)]">
               <LineReveal delay={0.04}>Học vượt ra ngoài bài giảng.</LineReveal>
             </h2>
-            <p className="mt-2.5 text-sm text-[var(--text-secondary)] sm:text-base">{currentPillar.summary}</p>
+            <p className="mt-2.5 text-sm text-[var(--text-secondary)] sm:text-base lg:min-h-12">{currentPillar.summary}</p>
           </div>
 
           <div className="flex flex-wrap gap-2">

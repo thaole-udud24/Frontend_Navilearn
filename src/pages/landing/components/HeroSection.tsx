@@ -10,7 +10,7 @@ import { FadeUp, LineReveal, SectionSeam, StaggerGrid, StaggerItem } from './Mot
 
 export function HeroSection({ onJumpToEcosystem }: { onJumpToEcosystem: (id: string) => void }) {
   const goToAuth = useAuthNavigate();
-  const [selectedConcept, setSelectedConcept] = useState('goals');
+  const [selectedConcept, setSelectedConcept] = useState('');
 
   const tiers = [
     { step: '01', name: 'Môn học', desc: 'Môn học chuẩn & riêng' },

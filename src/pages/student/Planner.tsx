@@ -62,6 +62,7 @@ import {
 } from '@/services/planning';
 import { planningKeys } from '@/services/planning/queryKeys';
 import type { Goal, GoalOverlapWarning, Plan, PlanSession } from '@/services/planning/types';
+import { addStudentSubject, studentSubjectKeys } from '@/services/student-subject';
 import { listStudentDocuments, uploadStudentDocument } from '@/services/student-document';
 import type { StudentDocument } from '@/services/student-document/types';
 import { listAssets } from '@/services/asset';
@@ -133,6 +134,7 @@ function GoalWizardDialog({
   forceOpen?: boolean;
   onForceOpenHandled?: () => void;
 }) {
+  const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState(0);
 
@@ -392,6 +394,9 @@ function GoalWizardDialog({
       // guards only the edge case of landing on step 4 without ever advancing.
       const id = draftId ?? (await saveDraftGoal(draftPayload(step + 1)))._id;
       const goal = await activateGoal(id, payload);
+      // Đưa môn vào "Môn học của tôi"; bỏ qua lỗi nếu môn đã có sẵn
+      await addStudentSubject({ concept }).catch(() => undefined);
+      queryClient.invalidateQueries({ queryKey: studentSubjectKeys.all });
       try {
         await createProposal(goal._id);
       } catch (err) {
@@ -975,11 +980,7 @@ function SessionForm({ planId, onCreated }: { planId: string; onCreated: () => v
         </DialogHeader>
         <div className="flex flex-col gap-3">
           <Input placeholder="Nhập tên buổi học" value={title} onChange={(e) => setTitle(e.target.value)} />
-          <Input
-            placeholder="Nhập mã khái niệm"
-            value={concept}
-            onChange={(e) => setConcept(e.target.value)}
-          />
+          <ConceptSelect value={concept} onChange={setConcept} placeholder="Chọn khái niệm" />
           <Input type="datetime-local" value={startAt} onChange={(e) => setStartAt(e.target.value)} placeholder="Nhập thời gian bắt đầu" />
           <Input
             type="number"
@@ -1472,10 +1473,11 @@ export default function PlannerPage() {
   });
 
   const sessionActionMutation = useMutation({
-    mutationFn: async (action: { type: 'done' | 'cancel' | 'remove'; sessionId: string }) => {
-      if (!activePlan) throw new Error('No active plan');
-      if (action.type === 'remove') return removeSession(activePlan._id, action.sessionId);
-      await updateSession(activePlan._id, action.sessionId, {
+    mutationFn: async (action: { type: 'done' | 'cancel' | 'remove'; sessionId: string; planId?: string }) => {
+      const planId = action.planId ?? activePlan?._id;
+      if (!planId) throw new Error('No active plan');
+      if (action.type === 'remove') return removeSession(planId, action.sessionId);
+      await updateSession(planId, action.sessionId, {
         status: action.type === 'done' ? 'done' : 'cancelled',
       });
     },
@@ -2032,7 +2034,7 @@ export default function PlannerPage() {
             {treePlan && (
               <RoadmapTree
                 sessions={treePlan.sessions}
-                onSessionAction={(action) => sessionActionMutation.mutate(action)}
+                onSessionAction={(action) => sessionActionMutation.mutate({ ...action, planId: treePlan._id })}
                 onStartQuiz={(sessionId) => {
                   setTreePlan(null);
                   setQuizSessionId(sessionId);
