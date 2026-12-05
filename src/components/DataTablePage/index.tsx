@@ -34,6 +34,7 @@ import { toCsv } from '@/utils/csv';
 import { cn } from '@/lib/utils';
 import { Toolbar } from './Toolbar';
 import { Pagination } from './Pagination';
+import { TableScrollArea } from './TableScrollArea';
 import type { DataTablePageProps, FetchParams, RowAction } from './types';
 
 // Column ids injected by DataTablePage itself; never part of the caller's columns.
@@ -402,7 +403,6 @@ export function DataTablePage<T>({
   const rows = table.getRowModel().rows;
   const total = isManual ? remoteTotal : table.getFilteredRowModel().rows.length;
   const selectedRows = table.getSelectedRowModel().rows.map((r) => r.original);
-  const scrollRef = useRef<HTMLDivElement>(null);
 
   const reload = () => {
     reloadToken.current += 1;
@@ -491,15 +491,15 @@ export function DataTablePage<T>({
         />
       </div>
 
-      <div
-        ref={scrollRef}
+      <TableScrollArea
+        page={pagination.pageIndex + 1}
+        pageSize={pagination.pageSize}
         onScroll={(e) => {
           const el = e.currentTarget;
           setScrolledRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 1);
         }}
-        className="max-h-[560px] overflow-auto [&::-webkit-scrollbar]:h-1.5 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-transparent hover:[&::-webkit-scrollbar-thumb]:bg-border"
       >
-        <Table>
+        <Table unwrapped>
           <colgroup>
             {table
               .getHeaderGroups()[0]
@@ -510,7 +510,7 @@ export function DataTablePage<T>({
                 />
               ))}
           </colgroup>
-          <TableHeader className="sticky top-0 z-20 bg-muted">
+          <TableHeader className="sticky top-0 z-30 bg-muted">
             {table.getHeaderGroups().map((hg) => (
               <TableRow key={hg.id} className="border-b border-border">
                 {hg.headers.map((header) => {
@@ -629,7 +629,7 @@ export function DataTablePage<T>({
             )}
           </TableBody>
         </Table>
-      </div>
+      </TableScrollArea>
 
       <Pagination
         page={pagination.pageIndex + 1}
