@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { CheckCircle2, Flag, XCircle } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
+import { AiAnswer } from '@/components/AiAnswer';
 import { PATHS } from '@/routes/paths';
 import {
   Dialog,
@@ -22,6 +23,7 @@ import {
   submitAssessment,
 } from '@/services/assessment';
 import { assessmentKeys } from '@/services/assessment/queryKeys';
+import { invalidateStudyActivity } from '@/services/account';
 import type { Assessment } from '@/services/assessment/types';
 import { getAssessmentConfig, listRubrics } from '@/services/assessment-config';
 import { getQuestion } from '@/services/question-bank';
@@ -53,6 +55,7 @@ export function AssessmentDialog({
   const [flags, setFlags] = useState<Record<string, boolean>>({});
   const [result, setResult] = useState<Assessment | null>(null);
   const [aiAnswers, setAiAnswers] = useState<Record<string, string>>({});
+  const [pendingAiQuestions, setPendingAiQuestions] = useState<Set<string>>(() => new Set());
   const [followUpId, setFollowUpId] = useState<string | null>(null);
   const currentAssessmentId = followUpId ?? assessmentId;
 
@@ -109,6 +112,7 @@ export function AssessmentDialog({
     setFlags(seedFlags);
     setResult(null);
     setAiAnswers({});
+    setPendingAiQuestions(new Set());
   }, [attempt]);
 
   const saveDraftMutation = useMutation({
@@ -132,6 +136,7 @@ export function AssessmentDialog({
     onSuccess: (graded) => {
       setResult(graded);
       queryClient.invalidateQueries({ queryKey: assessmentKeys.all });
+      void invalidateStudyActivity(queryClient);
       toast('Đã nộp bài, xem kết quả bên dưới');
     },
     onError: () => toast('Nộp bài thất bại, thử lại sau.'),
@@ -157,6 +162,13 @@ export function AssessmentDialog({
       setAiAnswers((current) => ({ ...current, [questionId]: answer }));
     },
     onError: () => toast.error('Không thể nhận hỗ trợ AI cho bài làm này'),
+    onSettled: (_data, _error, { questionId }) => {
+      setPendingAiQuestions((current) => {
+        const next = new Set(current);
+        next.delete(questionId);
+        return next;
+      });
+    },
   });
   return (
     <Dialog
@@ -333,20 +345,21 @@ export function AssessmentDialog({
                         type="button"
                         size="sm"
                         variant="outline"
-                        disabled={aiHelpMutation.isPending}
-                        onClick={() =>
+                        disabled={pendingAiQuestions.has(q._id)}
+                        onClick={() => {
+                          setPendingAiQuestions((current) => new Set(current).add(q._id));
                           aiHelpMutation.mutate({
                             questionId: q._id,
                             text: `Hãy gợi ý cách giải câu hỏi này, không làm hộ toàn bộ bài: ${q.text}`,
-                          })
-                        }
+                          });
+                        }}
                       >
-                        {aiHelpMutation.isPending ? 'Đang hỏi AI…' : 'Hỏi AI'}
+                        {pendingAiQuestions.has(q._id) ? 'Đang hỏi AI…' : 'Hỏi AI'}
                       </Button>
 
                       {aiAnswers[q._id] && (
                         <div className="rounded-control border border-border bg-muted/40 p-3 text-sm">
-                          {aiAnswers[q._id]}
+                          <AiAnswer text={aiAnswers[q._id]} />
                         </div>
                       )}
                     </div>
