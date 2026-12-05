@@ -21,6 +21,7 @@ export default function StudentAccountPage() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const authUser = useAuthStore((s) => s.user);
+  const english = authUser?.locale === 'en';
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const logout = useAuthStore((s) => s.logout);
 
@@ -48,8 +49,8 @@ export default function StudentAccountPage() {
           return next;
         }, { replace: true })}>
         <TabsList className="mb-4">
-          <TabsTrigger value="account">Tài khoản</TabsTrigger>
-          <TabsTrigger value="reminder">Nhắc học</TabsTrigger>
+          <TabsTrigger value="account">{english ? 'Account' : 'Tài khoản'}</TabsTrigger>
+          <TabsTrigger value="reminder">{english ? 'Study reminders' : 'Nhắc học'}</TabsTrigger>
         </TabsList>
 
         <TabsContent value="reminder">
@@ -60,7 +61,7 @@ export default function StudentAccountPage() {
 
         <TabsContent value="account" className="flex flex-col gap-6">
         <section className={SECTION}>
-          <h2 className="mb-4 text-lg font-semibold">Hồ sơ và thiết lập học tập</h2>
+          <h2 className="mb-4 text-lg font-semibold">{english ? 'Profile and study preferences' : 'Hồ sơ và thiết lập học tập'}</h2>
           <ProfileSection variant="student" />
         </section>
         <section className={SECTION}>
