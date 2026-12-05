@@ -1,4 +1,5 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { MascotTransitionOverlay } from '@/components/mascot/MascotTransitionOverlay';
 import { STORAGE_KEYS } from '@/constants/storageKeys';
 import { useAuthStore } from '@/hooks/useAuth';
 import { me } from '@/services/account/account.auth.api';
@@ -7,6 +8,7 @@ import { bindTabSession, getTabSessionId, readAuthSession } from '@/utils/authSe
 import { invalidateAuthRequests } from '@/utils/request';
 
 const authStorageKeys: readonly string[] = [STORAGE_KEYS.AUTH_SESSION, STORAGE_KEYS.ACCESS_TOKEN, STORAGE_KEYS.REFRESH_TOKEN];
+const FAREWELL_DURATION_MS = 1250;
 
 export interface AuthContextValue {
   /** Signed-in account, or null for a guest. */
@@ -16,6 +18,7 @@ export interface AuthContextValue {
   /** Store the tokens returned by login/register/Google and mark this tab as signed in. */
   startSession: (result: LoginResponse) => void;
   logout: () => void;
+  logoutWithFarewell: (signOut: () => void) => void;
   setUser: (user: User | null) => void;
 }
 
@@ -29,6 +32,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const startSession = useAuthStore((state) => state.startSession);
   const logout = useAuthStore((state) => state.logout);
   const [authReady, setAuthReady] = useState(false);
+  const [farewellVisible, setFarewellVisible] = useState(false);
+  const farewellTimer = useRef<number | null>(null);
+
+  const logoutWithFarewell = useCallback((signOut: () => void) => {
+    if (farewellTimer.current !== null) return;
+    setFarewellVisible(true);
+    farewellTimer.current = window.setTimeout(() => {
+      farewellTimer.current = null;
+      setFarewellVisible(false);
+    }, FAREWELL_DURATION_MS);
+    signOut();
+  }, []);
+
+  useEffect(() => () => {
+    if (farewellTimer.current !== null) window.clearTimeout(farewellTimer.current);
+  }, []);
 
   // Restore the session on boot and re-verify it when another tab signs in/out or switches account.
   useEffect(() => {
@@ -78,10 +97,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [setUser]);
 
   const value = useMemo<AuthContextValue>(
-    () => ({ user, authReady, startSession, logout, setUser }),
-    [user, authReady, startSession, logout, setUser],
+    () => ({ user, authReady, startSession, logout, logoutWithFarewell, setUser }),
+    [user, authReady, startSession, logout, logoutWithFarewell, setUser],
   );
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+  return (
+    <AuthContext.Provider value={value}>
+      {children}
+      <MascotTransitionOverlay visible={farewellVisible} mode="farewell" />
+    </AuthContext.Provider>
+  );
 }
 
 export function useAuthContext(): AuthContextValue {
