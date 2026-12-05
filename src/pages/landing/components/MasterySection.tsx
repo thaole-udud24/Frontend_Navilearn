@@ -197,11 +197,11 @@ export function MasterySection() {
                 {DEMO_CONCEPTS.map((c) => {
                   const isSelected = selectedConceptId === c.id;
                   return (
-                    <StaggerItem key={c.id}>
+                    <StaggerItem key={c.id} className="h-full">
                       <button
                         type="button"
                         onClick={() => setSelectedConceptId(c.id)}
-                        className={`w-full rounded-xl border p-4 text-left shadow-sm transition-all duration-200 hover:-translate-y-0.5 ${
+                        className={`h-full w-full rounded-xl border p-4 text-left shadow-sm transition-all duration-200 hover:-translate-y-0.5 ${
                           isSelected
                             ? 'border-[#4e88d9]/50 bg-[var(--bg-tertiary)] shadow-md'
                             : 'border-[var(--border-primary)] bg-[var(--surface-card)] hover:border-[#4e88d9]/30 hover:shadow-md'
