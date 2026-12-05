@@ -74,7 +74,7 @@ describe('My Documents course scope', () => {
     expect(vi.mocked(listAllStudentSubjects)).toHaveBeenCalledTimes(1);
     expect(vi.mocked(listStudentDocuments)).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }));
+    fireEvent.click(screen.getAllByRole('button', { name: 'Thử lại' })[0]);
 
     await waitFor(() => expect(vi.mocked(listStudentDocuments)).toHaveBeenCalledWith(expect.objectContaining({ studentSubject: 'personal-course' })));
   });
