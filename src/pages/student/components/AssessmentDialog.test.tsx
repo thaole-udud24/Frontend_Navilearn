@@ -89,6 +89,37 @@ describe('AssessmentDialog AI help and verification', () => {
     );
   });
 
+  it('shows AI loading only on the question being asked', async () => {
+    api.getAssessment.mockResolvedValue({ ...attempt('a1', 'in_progress'), questionsOverride: ['q1', 'q2'] });
+    api.getQuestion.mockImplementation((id: string) => Promise.resolve({
+      _id: id, type: 'mcq', text: `Câu hỏi ${id}`, options: [{ text: 'A' }, { text: 'B' }],
+    }));
+    let finish!: (value: { answer: string }) => void;
+    api.askAi.mockReturnValue(new Promise((resolve) => { finish = resolve; }));
+
+    renderDialog();
+    const buttons = await screen.findAllByRole('button', { name: 'Hỏi AI' });
+    fireEvent.click(buttons[0]);
+
+    expect((await screen.findByRole('button', { name: 'Đang hỏi AI…' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getAllByRole('button', { name: 'Hỏi AI' })).toHaveLength(1);
+    expect((screen.getByRole('button', { name: 'Hỏi AI' }) as HTMLButtonElement).disabled).toBe(false);
+
+    finish({ answer: 'Gợi ý cho q1' });
+    await waitFor(() => expect(screen.getAllByRole('button', { name: 'Hỏi AI' })).toHaveLength(2));
+  });
+
+  it('formats AI help as Markdown with rendered math', async () => {
+    api.askAi.mockResolvedValueOnce({ answer: '### Gợi ý\n1. Thay $x=2$ vào biểu thức.\n2. Tính kết quả.' });
+    renderDialog();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Hỏi AI' }));
+
+    expect(await screen.findByRole('heading', { name: 'Gợi ý' })).toBeTruthy();
+    expect(document.querySelectorAll('.ai-answer ol li')).toHaveLength(2);
+    expect(document.querySelector('.ai-answer .katex')).toBeTruthy();
+  });
+
   it('opens the independent verification attempt created by the backend', async () => {
     api.getAssessment.mockImplementation((id: string) =>
       Promise.resolve(
