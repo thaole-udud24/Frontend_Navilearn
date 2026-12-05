@@ -395,6 +395,10 @@ export default function MasteryPage() {
                   />
                   <YAxis hide domain={[0, 108]} />
                   <Tooltip
+                    cursor={{ fill: 'var(--muted)', opacity: 0.35 }}
+                    contentStyle={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)' }}
+                    labelStyle={{ color: 'var(--foreground)' }}
+                    itemStyle={{ color: 'var(--foreground)' }}
                     formatter={(val) => [`${val ?? 0}%`, 'Thành thạo']}
                     labelFormatter={(_, payload) => payload?.[0]?.payload?.fullName ?? ''}
                   />
@@ -429,9 +433,19 @@ export default function MasteryPage() {
               header: 'Chủ đề / Kiến thức',
               accessorFn: (r) => conceptName(r.concept),
               size: 280,
-              cell: ({ row }) => (
-                <span className="font-semibold text-foreground">{conceptName(row.original.concept)}</span>
-              ),
+              cell: ({ row }) => {
+                const concept = row.original.concept;
+                const id = typeof concept === 'string' ? concept : concept?._id;
+                return id ? (
+                  <button
+                    type="button"
+                    className="text-left font-semibold text-foreground hover:text-primary hover:underline"
+                    onClick={() => goPracticeConcept(id)}
+                  >
+                    {conceptName(concept)}
+                  </button>
+                ) : <span className="font-semibold text-foreground">{conceptName(concept)}</span>;
+              },
             },
             {
               id: 'level',
@@ -548,7 +562,12 @@ export default function MasteryPage() {
                   <CartesianGrid strokeDasharray="3 3" />
                   <XAxis dataKey="date" tick={{ fontSize: 11 }} />
                   <YAxis domain={[0, 100]} />
-                  <Tooltip />
+                  <Tooltip
+                    cursor={{ stroke: 'var(--border)' }}
+                    contentStyle={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)' }}
+                    labelStyle={{ color: 'var(--foreground)' }}
+                    itemStyle={{ color: 'var(--foreground)' }}
+                  />
                   <Line type="monotone" dataKey="score" stroke="var(--primary)" strokeWidth={2} dot />
                 </LineChart>
               </ResponsiveContainer>

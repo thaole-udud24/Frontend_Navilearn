@@ -22,7 +22,7 @@ import { cn } from '@/lib/utils';
 import { AppShell } from '@/layouts/AppShell';
 import { SubjectFilterPill } from '@/components/GlobalSubjectFilter';
 import { useAuthStore } from '@/hooks/useAuth';
-import { useSelectedSubject } from '@/hooks/useSubjectStore';
+import { useSelectedSubject, useSubjectStore } from '@/hooks/useSubjectStore';
 import { PATHS } from '@/routes/paths';
 import { studentMenu } from '@/config/menu.student';
 import { Button } from '@/components/ui/button';
@@ -69,13 +69,14 @@ import type { Asset } from '@/services/asset/types';
 import { getConcept, getSubjectGraph } from '@/services/knowledge';
 import { listMasteries } from '@/services/mastery';
 import { startPlacementCheck } from '@/services/assessment';
+import { addStudentSubject, studentSubjectKeys } from '@/services/student-subject';
 import { CalendarScheduleCard, type ScheduleItem } from './components/CalendarScheduleCard';
 import { RoadmapStagesSection } from './LearningRoadmap';
 import { RoadmapTree } from './components/RoadmapTree';
 import { SessionQuizDialog } from './components/SessionQuizDialog';
 import { AssessmentDialog } from './components/AssessmentDialog';
 import { ROLE_LABEL } from './MyDocuments';
-import { describeApiError } from '@/services/apiError';
+import { describeApiError, toApiError } from '@/services/apiError';
 
 const conceptName = (c: Goal['concept']) => (typeof c === 'string' ? c : c.name);
 
@@ -393,6 +394,13 @@ function GoalWizardDialog({
       const id = draftId ?? (await saveDraftGoal(draftPayload(step + 1)))._id;
       const goal = await activateGoal(id, payload);
       try {
+        await addStudentSubject({ concept });
+      } catch (err) {
+        if (toApiError(err).code !== 'ALREADY_ADDED') {
+          toast.warning(describeApiError(err, 'Đã tạo mục tiêu nhưng chưa thể thêm môn vào danh sách của bạn'));
+        }
+      }
+      try {
         await createProposal(goal._id);
       } catch (err) {
         // Mục tiêu đã kích hoạt thành công; đề xuất lộ trình lỗi (vd. AI lỗi + không có mẫu) không
@@ -416,11 +424,16 @@ function GoalWizardDialog({
   // examName/targetScore are required by the backend's activateGoalSchema (the wizard's "5 required
   // questions") but had no required-field gate here, so a blank exam name only surfaced as a raw
   // "Validation failed" toast at the final step — gate it at step 0 instead.
+  const score = Number(targetScore);
+  const dailyMinutes = Number(minutesPerDay);
+  const validGoal = !!concept && !!examName.trim() && !!targetScore.trim() && Number.isFinite(score) && score >= 0 && score <= 10;
+  const validSchedule = derivedStudyDays !== null && derivedStudyDays >= 1 && derivedStudyDays <= 180
+    && Number.isInteger(dailyMinutes) && dailyMinutes >= 10 && dailyMinutes <= 480;
   const canNext = [
-    !!concept && examName.trim().length > 0 && targetScore.trim().length > 0,
-    !!startDate && !!deadline && !!minutesPerDay,
+    validGoal,
+    validGoal && validSchedule,
     true,
-    true,
+    validGoal && validSchedule,
   ][step];
 
   const steps: StepperStep[] = WIZARD_STEPS.map((label, i) => ({
@@ -819,7 +832,7 @@ function GoalWizardDialog({
                           placementMutation.mutate();
                         }}
                       >
-                        Làm bài test nhanh (15 câu, ~15 phút)
+                        Làm bài test nhanh (tối đa 15 câu)
                       </Button>
                       <Button
                         type="button"
@@ -883,6 +896,7 @@ function GoalWizardDialog({
                   <Button
                     type="button"
                     variant="outline"
+                    disabled={saveDraftMutation.isPending}
                     onClick={() => {
                       saveDraftMutation.mutate(4);
                       setStep(3);
@@ -901,7 +915,7 @@ function GoalWizardDialog({
                 </Button>
                 <Button
                   type="button"
-                  disabled={!canNext}
+                  disabled={!canNext || saveDraftMutation.isPending}
                   onClick={() => {
                     saveDraftMutation.mutate(step + 2);
                     setStep((s) => s + 1);
@@ -921,7 +935,7 @@ function GoalWizardDialog({
                 >
                   Lưu nháp
                 </Button>
-                <Button type="button" disabled={!canNext || mutation.isPending} onClick={() => mutation.mutate()}>
+                <Button type="button" disabled={!canNext || saveDraftMutation.isPending || mutation.isPending} onClick={() => mutation.mutate()}>
                   {mutation.isPending ? 'Đang tạo…' : 'Tạo lộ trình'}
                 </Button>
               </>
@@ -948,7 +962,7 @@ function SessionForm({ planId, onCreated }: { planId: string; onCreated: () => v
   const mutation = useMutation({
     mutationFn: () =>
       addSession(planId, {
-        title,
+        title: title.trim(),
         concept,
         startAt: new Date(startAt).toISOString(),
         durationMin: Number(durationMin),
@@ -975,11 +989,7 @@ function SessionForm({ planId, onCreated }: { planId: string; onCreated: () => v
         </DialogHeader>
         <div className="flex flex-col gap-3">
           <Input placeholder="Nhập tên buổi học" value={title} onChange={(e) => setTitle(e.target.value)} />
-          <Input
-            placeholder="Nhập mã khái niệm"
-            value={concept}
-            onChange={(e) => setConcept(e.target.value)}
-          />
+          <ConceptSelect value={concept} onChange={setConcept} placeholder="Chọn kiến thức cho buổi học" />
           <Input type="datetime-local" value={startAt} onChange={(e) => setStartAt(e.target.value)} placeholder="Nhập thời gian bắt đầu" />
           <Input
             type="number"
@@ -996,7 +1006,7 @@ function SessionForm({ planId, onCreated }: { planId: string; onCreated: () => v
           </Button>
           <Button
             type="button"
-            disabled={!title || !concept || !startAt || mutation.isPending}
+            disabled={!title.trim() || !concept || !startAt || Number(durationMin) < 5 || Number(durationMin) > 480 || mutation.isPending}
             onClick={() => mutation.mutate()}
           >
             Thêm
@@ -1349,8 +1359,8 @@ export default function PlannerPage() {
   const [examResultScore, setExamResultScore] = useState('');
   const [closingNote, setClosingNote] = useState('');
   const [newPlanTitle, setNewPlanTitle] = useState('');
-  const [quizSessionId, setQuizSessionId] = useState<string | null>(null);
-  const [treePlan, setTreePlan] = useState<Plan | null>(null);
+  const [quizSession, setQuizSession] = useState<{ planId: string; sessionId: string } | null>(null);
+  const [treePlanId, setTreePlanId] = useState<string | null>(null);
   const [selectedGoalId, setSelectedGoalId] = useState<string | null>(null);
   const [shortfall, setShortfall] = useState<ReplanShortfall | null>(null);
   const [wizardTrigger, setWizardTrigger] = useState(false);
@@ -1368,6 +1378,8 @@ export default function PlannerPage() {
     queryFn: () => listPlans({ limit: 20, subjectId: selectedSubjectId ?? undefined }),
   });
   const plans = plansRes?.data ?? [];
+  const treePlan = plans.find((p) => p._id === treePlanId);
+  const quizPlan = plans.find((p) => p._id === quizSession?.planId);
   const activePlan = plans.find((p) => p.status === 'active');
   const proposedPlans = plans.filter((p) => p.status === 'proposed');
   const expiredPlans = plans.filter((p) => p.status === 'expired');
@@ -1383,8 +1395,9 @@ export default function PlannerPage() {
     goals[0] ??
     null;
   const selectedGoalPlan = selectedGoal
-    ? (plans.find((p) => p.goal === selectedGoal._id && p.status === 'active') ?? activePlan)
+    ? plans.find((p) => p.goal === selectedGoal._id && p.status === 'active')
     : activePlan;
+  const canCreateSchedule = !selectedGoal || (selectedGoal.status ?? 'active') === 'active';
 
   const invalidatePlans = () => queryClient.invalidateQueries({ queryKey: planningKeys.all });
 
@@ -1462,7 +1475,7 @@ export default function PlannerPage() {
   });
 
   const createPlanMutation = useMutation({
-    mutationFn: (title: string) => createPlan({ title }),
+    mutationFn: (title: string) => createPlan({ title: title.trim(), goalId: selectedGoal?._id }),
     onSuccess: () => {
       toast.success('Đã tạo kế hoạch học tập — thêm buổi học ở mục Lịch học bên dưới');
       setNewPlanTitle('');
@@ -1472,17 +1485,17 @@ export default function PlannerPage() {
   });
 
   const sessionActionMutation = useMutation({
-    mutationFn: async (action: { type: 'done' | 'cancel' | 'remove'; sessionId: string }) => {
-      if (!activePlan) throw new Error('No active plan');
-      if (action.type === 'remove') return removeSession(activePlan._id, action.sessionId);
-      await updateSession(activePlan._id, action.sessionId, {
+    mutationFn: async (action: { type: 'done' | 'cancel' | 'remove'; planId: string; sessionId: string }) => {
+      if (action.type === 'remove') return removeSession(action.planId, action.sessionId);
+      await updateSession(action.planId, action.sessionId, {
         status: action.type === 'done' ? 'done' : 'cancelled',
       });
     },
-    onSuccess: (_data, action) => {
+    onSuccess: async (_data, action) => {
+      await invalidatePlans();
       if (action.type === 'done') toast.success('Đã hoàn thành buổi học');
+      if (action.type === 'cancel') toast.success('Đã hủy buổi học');
       if (action.type === 'remove') toast.success('Xóa buổi học thành công');
-      invalidatePlans();
     },
     onError: (err) => toast.error(describeApiError(err, 'Cập nhật buổi học thất bại')),
   });
@@ -1534,7 +1547,12 @@ export default function PlannerPage() {
     mutationFn: (id: string) => removeGoal(id),
     onSuccess: () => {
       toast.success('Xóa mục tiêu thành công');
-      refetchGoals();
+      void Promise.all([
+        invalidatePlans(),
+        queryClient.invalidateQueries({ queryKey: ['dashboard-plans'] }),
+        queryClient.invalidateQueries({ queryKey: ['knowledge-map-active-goals'] }),
+        queryClient.invalidateQueries({ queryKey: ['mastery-goals'] }),
+      ]);
     },
     onError: (err) => toast.error(describeApiError(err, 'Xóa mục tiêu thất bại')),
     onSettled: () => setDeletingGoal(null),
@@ -1566,6 +1584,7 @@ export default function PlannerPage() {
     onSuccess: () => {
       toast.success('Đã đóng mục tiêu');
       refetchGoals();
+      invalidatePlans();
       setClosingGoal(null);
       setExamResultScore('');
       setClosingNote('');
@@ -1573,7 +1592,7 @@ export default function PlannerPage() {
     onError: (err) => toast.error(describeApiError(err, 'Đóng mục tiêu thất bại')),
   });
 
-  const scheduleItems: ScheduleItem[] = (activePlan?.sessions ?? [])
+  const scheduleItems: ScheduleItem[] = (selectedGoalPlan?.sessions ?? [])
     .filter((s) => s.status === 'planned')
     .map((s) => ({
       id: s._id,
@@ -1583,7 +1602,7 @@ export default function PlannerPage() {
       time: new Date(s.startAt).toLocaleString('vi-VN'),
       meta: s.note ?? '',
     }));
-  const calendarEvents = (activePlan?.sessions ?? []).map((s) => ({
+  const calendarEvents = (selectedGoalPlan?.sessions ?? []).filter((s) => s.status !== 'cancelled').map((s) => ({
     day: new Date(s.startAt).getDate(),
     type: 'class' as const,
   }));
@@ -1622,6 +1641,8 @@ export default function PlannerPage() {
               // Wizard đã tự gọi createProposal (BR-N04) — ở đây chỉ cần chọn mục tiêu vừa tạo và
               // để invalidatePlans (đã chạy trong onCreated/các mutation khác) hiển thị đề xuất mới.
               setSelectedGoalId(goal._id);
+              void queryClient.invalidateQueries({ queryKey: studentSubjectKeys.all });
+              void useSubjectStore.getState().loadSubjects(true);
               invalidatePlans();
             }}
             initialConcept={conceptFromCourses ?? undefined}
@@ -1828,7 +1849,7 @@ export default function PlannerPage() {
                         size="sm"
                         className="h-7 border-primary/20 bg-primary/10 px-2.5 text-xs font-semibold text-primary hover:bg-primary/20"
                         onClick={() => {
-                          if (selectedGoalPlan) setTreePlan(selectedGoalPlan);
+                          if (selectedGoalPlan) setTreePlanId(selectedGoalPlan._id);
                           else navigate(`${PATHS.student.knowledgeMap}?subject=${typeof g.concept === 'string' ? g.concept : g.concept._id}&mode=tree`);
                         }}
                       >
@@ -1877,6 +1898,21 @@ export default function PlannerPage() {
                           onClick={() => setPausingGoal(g)}
                         >
                           <PauseCircle className="h-3.5 w-3.5" /> Tạm dừng
+                        </Button>
+                      )}
+                      {(status === 'active' || status === 'paused' || status === 'expired') && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="h-7 px-2.5 text-xs"
+                          onClick={() => {
+                            setExamResultScore('');
+                            setClosingNote('');
+                            setClosingGoal(g);
+                          }}
+                        >
+                          Đóng mục tiêu
                         </Button>
                       )}
                       <button
@@ -1975,7 +2011,7 @@ export default function PlannerPage() {
             {/* Khối Lộ trình từng chặng (gộp trực tiếp từ LearningRoadmap) */}
             <RoadmapStagesSection
               activePlan={selectedGoalPlan}
-              onOpenTree={setTreePlan}
+              onOpenTree={(plan) => setTreePlanId(plan._id)}
               onCreateRoadmap={() => setWizardTrigger(true)}
             />
 
@@ -1985,9 +2021,9 @@ export default function PlannerPage() {
                 <p className="text-xs text-muted-foreground">Theo dõi các buổi học, hạn nộp bài và lịch thi trong tháng.</p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                {activePlan ? (
-                  <SessionForm planId={activePlan._id} onCreated={invalidatePlans} />
-                ) : (
+                {selectedGoalPlan ? (
+                  <SessionForm key={selectedGoalPlan._id} planId={selectedGoalPlan._id} onCreated={invalidatePlans} />
+                ) : canCreateSchedule && (
                   <div className="flex items-center gap-2">
                     <Input
                       placeholder="Nhập tên kế hoạch"
@@ -1998,7 +2034,7 @@ export default function PlannerPage() {
                     <Button
                       type="button"
                       size="sm"
-                      disabled={!newPlanTitle || createPlanMutation.isPending}
+                      disabled={!newPlanTitle.trim() || createPlanMutation.isPending}
                       onClick={() => createPlanMutation.mutate(newPlanTitle)}
                     >
                       Tạo kế hoạch
@@ -2008,7 +2044,7 @@ export default function PlannerPage() {
               </div>
             </div>
 
-            {activePlan ? (
+            {selectedGoalPlan ? (
               <CalendarScheduleCard
                 year={now.getFullYear()}
                 month={now.getMonth()}
@@ -2018,12 +2054,14 @@ export default function PlannerPage() {
               />
             ) : (
               <p className="text-sm text-muted-foreground">
-                Chưa có kế hoạch học tập nào đang hoạt động — tạo kế hoạch mới ở trên.
+                {canCreateSchedule
+                  ? 'Chưa có kế hoạch học tập nào đang hoạt động. Bạn có thể tạo kế hoạch ở trên.'
+                  : 'Mục tiêu này hiện không có lịch học đang hoạt động.'}
               </p>
             )}
           </div>
 
-      <Dialog open={!!treePlan} onOpenChange={(v) => !v && setTreePlan(null)}>
+      <Dialog open={!!treePlan} onOpenChange={(v) => !v && setTreePlanId(null)}>
         <DialogContent expandable size="lg" className="tw-scope flex max-h-[88dvh] flex-col">
           <DialogHeader>
             <DialogTitle>Sơ đồ cây lộ trình — {treePlan?.title ?? ''}</DialogTitle>
@@ -2032,16 +2070,18 @@ export default function PlannerPage() {
             {treePlan && (
               <RoadmapTree
                 sessions={treePlan.sessions}
-                onSessionAction={(action) => sessionActionMutation.mutate(action)}
+                onSessionAction={treePlan.status === 'active' && !sessionActionMutation.isPending
+                  ? (action) => sessionActionMutation.mutate({ ...action, planId: treePlan._id })
+                  : undefined}
                 onStartQuiz={(sessionId) => {
-                  setTreePlan(null);
-                  setQuizSessionId(sessionId);
+                  setTreePlanId(null);
+                  setQuizSession({ planId: treePlan._id, sessionId });
                 }}
               />
             )}
           </div>
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setTreePlan(null)}>
+            <Button type="button" variant="outline" onClick={() => setTreePlanId(null)}>
               Đóng
             </Button>
           </DialogFooter>
@@ -2127,7 +2167,7 @@ export default function PlannerPage() {
             </Button>
             <Button
               type="button"
-              disabled={closeGoalMutation.isPending}
+              disabled={closeGoalMutation.isPending || Number(examResultScore) < 0 || Number(examResultScore) > 10}
               onClick={() =>
                 closingGoal &&
                 closeGoalMutation.mutate({
@@ -2143,15 +2183,15 @@ export default function PlannerPage() {
         </DialogContent>
       </Dialog>
 
-      {activePlan && (
+      {quizPlan && quizSession && (
         <SessionQuizDialog
-          planId={activePlan._id}
-          sessionId={quizSessionId}
-          questionIds={activePlan.sessions.find((s) => s._id === quizSessionId)?.questions ?? []}
-          onClose={() => setQuizSessionId(null)}
+          planId={quizPlan._id}
+          sessionId={quizSession.sessionId}
+          questionIds={quizPlan.sessions.find((s) => s._id === quizSession.sessionId)?.questions ?? []}
+          onClose={() => setQuizSession(null)}
           onPassed={() => {
-            sessionActionMutation.mutate({ type: 'done', sessionId: quizSessionId! });
-            setQuizSessionId(null);
+            sessionActionMutation.mutate({ type: 'done', ...quizSession });
+            setQuizSession(null);
           }}
         />
       )}

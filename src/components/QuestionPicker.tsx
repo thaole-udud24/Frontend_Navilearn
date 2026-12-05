@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { Pencil, Trash2 } from 'lucide-react';
 
@@ -21,6 +21,7 @@ const QUESTION_TYPE_LABEL: Record<QuestionType, string> = {
   true_false: 'Đúng/sai',
   essay: 'Tự luận',
 };
+const QUESTION_PAGE_SIZE = 100;
 
 // Pedagogical framing shown to admins instead of the raw easy/medium/hard stored value — purely a
 // display label, the stored `difficulty` value never changes.
@@ -216,18 +217,40 @@ export function QuestionPicker({
   concept,
   selected,
   onChange,
+  selectedDetails = [],
+  canManageQuestions = true,
 }: {
   concept: string;
   selected: string[];
   onChange: (ids: string[]) => void;
+  selectedDetails?: Question[];
+  canManageQuestions?: boolean;
 }) {
   const [questions, setQuestions] = useState<Question[]>([]);
+  const [page, setPage] = useState(1);
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const currentConcept = useRef(concept);
   // 'new' = create form, a Question = edit form for that question, null = just the list.
   const [formTarget, setFormTarget] = useState<Question | 'new' | null>(null);
 
   useEffect(() => {
+    currentConcept.current = concept;
+    setQuestions([]);
+    setPage(1);
+    setHasMore(false);
+    setLoadingMore(false);
+    setFormTarget(null);
     if (!concept) return;
-    listQuestions({ concept, limit: 100 }).then((res) => setQuestions(res.data));
+    let cancelled = false;
+    listQuestions({ concept, limit: QUESTION_PAGE_SIZE })
+      .then((res) => {
+        if (cancelled) return;
+        setQuestions((current) => [...new Map([...res.data, ...current].map((q) => [q._id, q])).values()]);
+        setHasMore((res.meta?.total ?? res.data.length) > QUESTION_PAGE_SIZE);
+      })
+      .catch(() => { if (!cancelled) toast.error('Không tải được danh sách câu hỏi'); });
+    return () => { cancelled = true; };
   }, [concept]);
 
   const remove = (id: string) => onChange(selected.filter((s) => s !== id));
@@ -237,50 +260,64 @@ export function QuestionPicker({
     return <p className="text-xs text-muted-foreground">Chọn khái niệm trước để thêm câu hỏi.</p>;
   }
 
-  const selectedQuestions = questions.filter((q) => selected.includes(q._id));
+  const byId = new Map([...selectedDetails, ...questions].map((q) => [q._id, q]));
   const availableQuestions = questions.filter((q) => !selected.includes(q._id));
+
+  const loadMore = async () => {
+    const next = page + 1;
+    setLoadingMore(true);
+    try {
+      const res = await listQuestions({ concept, page: next, limit: QUESTION_PAGE_SIZE });
+      if (currentConcept.current !== concept) return;
+      setQuestions((current) => [...new Map([...current, ...res.data].map((q) => [q._id, q])).values()]);
+      setPage(next);
+      setHasMore((res.meta?.total ?? 0) > next * QUESTION_PAGE_SIZE);
+    } catch {
+      if (currentConcept.current === concept) toast.error('Không tải được danh sách câu hỏi');
+    } finally {
+      if (currentConcept.current === concept) setLoadingMore(false);
+    }
+  };
 
   return (
     <div className="flex flex-col gap-3 rounded-control border border-border bg-card p-2.5">
       <div className="flex items-center justify-between gap-2">
         <p className="text-xs font-semibold uppercase text-muted-foreground">
-          Câu hỏi đã chọn ({selectedQuestions.length})
+          Câu hỏi đã chọn ({selected.length})
         </p>
-        <AddButton
-          variant="outline"
-          size="sm"
-          onClick={() => setFormTarget((v) => (v === 'new' ? null : 'new'))}
-        >
-          Tạo câu hỏi mới
-        </AddButton>
+        {canManageQuestions && (
+          <AddButton variant="outline" size="sm" onClick={() => setFormTarget((v) => (v === 'new' ? null : 'new'))}>
+            Tạo câu hỏi mới
+          </AddButton>
+        )}
       </div>
 
-      {selectedQuestions.length === 0 ? (
+      {selected.length === 0 ? (
         <p className="text-xs text-muted-foreground">
-          Chưa có câu hỏi nào — chọn ở danh sách bên dưới hoặc tạo mới.
+          {canManageQuestions ? 'Chưa có câu hỏi nào. Chọn từ ngân hàng hoặc tạo mới.' : 'Chọn câu hỏi từ ngân hàng bên dưới.'}
         </p>
       ) : (
         <div className="flex flex-col gap-1.5">
-          {selectedQuestions.map((q) => (
-            <div key={q._id} className="flex items-start gap-2 rounded-control bg-primary/5 p-1.5 text-sm">
-              <span className="line-clamp-2 flex-1 text-foreground">{q.text}</span>
-              <button type="button" title="Sửa câu hỏi" onClick={() => setFormTarget(q)} className="shrink-0">
-                <Pencil className="h-3.5 w-3.5 text-muted-foreground hover:text-primary" />
-              </button>
-              <button
-                type="button"
-                title="Bỏ khỏi danh sách"
-                onClick={() => remove(q._id)}
-                className="shrink-0"
-              >
-                <Trash2 className="h-3.5 w-3.5 text-muted-foreground hover:text-danger" />
-              </button>
-            </div>
-          ))}
+          {selected.map((id) => {
+            const question = byId.get(id);
+            return (
+              <div key={id} className="flex items-start gap-2 rounded-control bg-primary/5 p-1.5 text-sm">
+                <span className="line-clamp-2 flex-1 text-foreground">{question?.text ?? `Câu hỏi ${id}`}</span>
+                {canManageQuestions && question && (
+                  <button type="button" title="Sửa câu hỏi" onClick={() => setFormTarget(question)} className="shrink-0">
+                    <Pencil className="h-3.5 w-3.5 text-muted-foreground hover:text-primary" />
+                  </button>
+                )}
+                <button type="button" title="Bỏ khỏi danh sách" onClick={() => remove(id)} className="shrink-0">
+                  <Trash2 className="h-3.5 w-3.5 text-muted-foreground hover:text-danger" />
+                </button>
+              </div>
+            );
+          })}
         </div>
       )}
 
-      {availableQuestions.length > 0 && (
+      {(availableQuestions.length > 0 || hasMore) && (
         <details className="text-sm">
           <summary className="cursor-pointer text-xs font-medium text-muted-foreground">
             Chọn thêm từ ngân hàng ({availableQuestions.length} câu)
@@ -292,6 +329,11 @@ export function QuestionPicker({
                 <span className="line-clamp-2 text-foreground">{q.text}</span>
               </label>
             ))}
+            {hasMore && (
+              <Button type="button" size="sm" variant="outline" onClick={loadMore} disabled={loadingMore}>
+                {loadingMore ? 'Đang tải…' : 'Xem thêm câu hỏi'}
+              </Button>
+            )}
           </div>
         </details>
       )}

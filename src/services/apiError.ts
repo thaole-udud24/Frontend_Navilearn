@@ -45,6 +45,19 @@ const FIELD_LABELS: Record<string, string> = {
   examScope: 'Phạm vi kiến thức thi',
   examFormat: 'Hình thức thi',
   selfReportedScore: 'Điểm tự đánh giá',
+  ruleCode: 'Mã quy tắc',
+  value: 'Giá trị',
+  questions: 'Câu hỏi',
+  criteria: 'Tiêu chí',
+};
+
+const KNOWN_MESSAGES: Record<string, string> = {
+  'Session not found': 'Không tìm thấy buổi học. Làm mới lộ trình rồi thử lại.',
+  'Session is not scheduled': 'Buổi học không còn ở trạng thái đã lên lịch.',
+  'Session overlaps another session': 'Giờ học bị trùng với một buổi khác.',
+  'No active questions for this concept yet': 'Kiến thức này chưa có câu hỏi để làm bài.',
+  'No wrong items to retry': 'Không còn câu sai để luyện lại trong chủ đề này.',
+  'Internal server error': 'Máy chủ gặp lỗi. Vui lòng thử lại sau.',
 };
 
 /**
@@ -58,8 +71,15 @@ export function describeApiError(error: unknown, fallback: string): string {
   const apiError = toApiError(error);
   if (apiError.fieldErrors?.length) {
     return apiError.fieldErrors
-      .map((e) => (e.field ? `${FIELD_LABELS[e.field] ?? e.field}: ${e.message}` : e.message))
+      .map((e) => {
+        const key = e.field?.split('.')[0];
+        const message = /^(Required|Expected |Invalid input|String must contain|Number must be )/.test(e.message)
+          ? 'Vui lòng nhập giá trị hợp lệ'
+          : e.message;
+        return e.field ? `${FIELD_LABELS[key ?? ''] ?? e.field}: ${message}` : message;
+      })
       .join('; ');
   }
-  return apiError.code === 'VALIDATION_ERROR' ? fallback : apiError.message || fallback;
+  if (apiError.code === 'VALIDATION_ERROR' || apiError.code === 'INTERNAL_ERROR' || apiError.code === 'NETWORK_ERROR') return fallback;
+  return KNOWN_MESSAGES[apiError.message] ?? (apiError.message || fallback);
 }

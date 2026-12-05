@@ -200,6 +200,7 @@ export function RoadmapTree({ sessions, readOnly = false, onSessionAction, onSta
                         type="button"
                         variant="ghost"
                         size="sm"
+                        aria-label="Xóa buổi học"
                         onClick={() => onSessionAction({ type: 'remove', sessionId: s._id })}
                       >
                         <Trash2 className="h-3.5 w-3.5 text-danger" />

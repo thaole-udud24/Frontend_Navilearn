@@ -38,10 +38,14 @@ export function AssessmentDialog({
   assessmentId,
   open,
   onClose,
+  onContinue,
+  continuing,
 }: {
   assessmentId: string | null;
   open: boolean;
   onClose: () => void;
+  onContinue?: () => void;
+  continuing?: boolean;
 }) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -354,6 +358,13 @@ export function AssessmentDialog({
           )}
         </DialogBody>
 
+        {view && onContinue && (
+          <DialogFooter>
+            <Button type="button" onClick={onContinue} disabled={continuing}>
+              {continuing ? 'Đang mở…' : 'Làm tiếp chủ đề sau'}
+            </Button>
+          </DialogFooter>
+        )}
         {!view && (
           <DialogFooter>
             <Button
