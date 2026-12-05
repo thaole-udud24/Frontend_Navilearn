@@ -9,6 +9,7 @@ import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { Input } from '@/components/ui/input';
+import { TableScrollArea } from '@/components/DataTablePage/TableScrollArea';
 import { toApiError } from '@/services/apiError';
 import {
   checkBackupIntegrity, cleanupExpiredBackups, createBackup, getBackupPolicy,
@@ -111,13 +112,15 @@ export default function DataOpsAdmin() {
             <Button type="button" variant="outline" disabled={busy} onClick={() => void requestCleanup()}>Dọn bản hết hạn</Button>
             <Button type="button" variant="outline" disabled={busy} onClick={verify}>Kiểm tra toàn vẹn</Button></div></div>
         <p className="mb-3 text-xs text-muted-foreground">Bản sao được mã hóa trên máy chủ. Cần cấu hình BACKUP_ENCRYPTION_KEY trước khi tạo hoặc khôi phục.</p>
-        <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr><th>Ngày tạo</th><th>Trạng thái</th><th>Dung lượng</th><th>Hết hạn</th><th>Toàn vẹn</th><th>Thao tác</th></tr></thead>
+        <TableScrollArea page={page} label="Bảng sao lưu">
+          <table className="w-full text-left text-sm"><thead className="sticky top-0 z-10 bg-card"><tr><th>Ngày tạo</th><th>Trạng thái</th><th>Dung lượng</th><th>Hết hạn</th><th>Toàn vẹn</th><th>Thao tác</th></tr></thead>
           <tbody>{backups.map((backup) => { const checked = integrity?.backups.find((item) => item.id === backup._id);
             return <tr key={backup._id} className="border-t border-border"><td>{new Date(backup.createdAt).toLocaleString('vi-VN')}</td>
               <td>{backup.status}</td><td>{bytes(backup.sizeBytes)}</td><td>{new Date(backup.expiresAt).toLocaleDateString('vi-VN')}</td>
               <td>{checked ? checked.valid ? 'Hợp lệ' : `Lỗi: ${checked.reason}` : 'Chưa kiểm tra'}</td>
               <td><Button type="button" size="sm" variant="outline" disabled={busy || backup.status !== 'ready'} onClick={() => void restore(backup)}>Khôi phục</Button></td></tr>; })}</tbody></table>
-          {!loading && backups.length === 0 && <p className="py-3 text-sm text-muted-foreground">Chưa có bản sao lưu.</p>}</div>
+          {!loading && backups.length === 0 && <p className="py-3 text-sm text-muted-foreground">Chưa có bản sao lưu.</p>}
+        </TableScrollArea>
         {total > 20 && <div className="mt-3 flex items-center gap-3 text-sm"><Button type="button" variant="outline" disabled={page === 1} onClick={() => setPage(page - 1)}>Trước</Button>
           Trang {page} / {Math.ceil(total / 20)}<Button type="button" variant="outline" disabled={page * 20 >= total} onClick={() => setPage(page + 1)}>Sau</Button></div>}
         {restoredDatabase && <p className="mt-3 text-sm">Cơ sở dữ liệu đã khôi phục: <code>{restoredDatabase}</code> · Tệp: <code>{restoredUploadDir}</code>. Quản trị hệ thống có thể kiểm tra trước khi chuyển ứng dụng sang dữ liệu này.</p>}

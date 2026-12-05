@@ -8,6 +8,7 @@ import { PATHS } from '@/routes/paths';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { TableScrollArea } from '@/components/DataTablePage/TableScrollArea';
 import { EmptyValue } from '@/components/DetailView';
 import { saveBlob } from '@/utils/download';
 import { toApiError } from '@/services/apiError';
@@ -121,11 +122,13 @@ export default function SystemMonitorAdmin() {
       <Button type="button" variant="outline" onClick={() => void load()} disabled={loading}>Làm mới</Button>
       {section === 'logs' && <Button type="button" onClick={downloadLogs} disabled={busy}>Xuất CSV</Button>}
     </Card>}
-    {loading && <p className="mb-3 text-sm">Đang tải…</p>}
-    {section === 'logs' && <Card className="overflow-x-auto">
-      <table className="w-full text-left text-sm"><thead><tr><th>Thời gian</th><th>Mức độ</th><th>Yêu cầu</th><th>Mã</th><th>Lỗi</th><th>Thời gian xử lý</th></tr></thead>
-        <tbody>{logs.map((item) => <tr key={item._id} className="border-t border-border"><td>{new Date(item.createdAt).toLocaleString('vi-VN')}</td><td>{item.level}</td><td>{item.method} {item.path}</td><td>{item.status}</td><td>{item.message || <EmptyValue />}</td><td>{item.durationMs.toFixed(0)} ms</td></tr>)}</tbody></table>
-      {!loading && logs.length === 0 && <p className="py-4 text-sm text-muted-foreground">Chưa có nhật ký.</p>}
+    {loading && (section === 'metrics' || section === 'alerts') && <p className="mb-3 text-sm">Đang tải…</p>}
+    {section === 'logs' && <Card>
+      <TableScrollArea page={page} label={sectionLabels.logs}>
+        <table className="w-full text-left text-sm"><thead className="sticky top-0 z-10 bg-card"><tr><th>Thời gian</th><th>Mức độ</th><th>Yêu cầu</th><th>Mã</th><th>Lỗi</th><th>Thời gian xử lý</th></tr></thead>
+          <tbody aria-busy={loading}>{logs.map((item) => <tr key={item._id} className="border-t border-border"><td>{new Date(item.createdAt).toLocaleString('vi-VN')}</td><td>{item.level}</td><td>{item.method} {item.path}</td><td>{item.status}</td><td>{item.message || <EmptyValue />}</td><td>{item.durationMs.toFixed(0)} ms</td></tr>)}</tbody></table>
+        {logs.length === 0 && <p className="py-4 text-sm text-muted-foreground">{loading ? 'Đang tải…' : 'Chưa có nhật ký.'}</p>}
+      </TableScrollArea>
     </Card>}
     {section === 'metrics' && <div className="grid gap-3 sm:grid-cols-3">
       <Card>Trạng thái: <strong>{health?.status ?? '—'}</strong><p>Cơ sở dữ liệu: {health?.database ?? '—'}</p></Card>
@@ -147,12 +150,18 @@ export default function SystemMonitorAdmin() {
             {alert.acknowledgedAt ? <span>Đã xác nhận</span> : <Button type="button" size="sm" disabled={busy} onClick={() => acknowledge(alert._id)}>Xác nhận</Button>}
           </div>)}</Card>
     </div>}
-    {(section === 'audit' || section === 'history') && <Card className="overflow-x-auto"><table className="w-full text-left text-sm">
-      <thead><tr><th>Thời gian</th><th>Người thực hiện</th><th>Hành động</th><th>Đối tượng</th><th>Chi tiết</th></tr></thead>
-      <tbody>{audit.map((entry, index) => <tr key={entry._id ?? `${entry.action}-${index}`} className="border-t border-border">
-        <td>{new Date(entry.createdAt).toLocaleString('vi-VN')}</td><td>{entry.actor?.fullName || entry.actor?.email || <EmptyValue />}</td>
-        <td>{entry.action}</td><td>{entry.targetType} {entry.targetId}</td><td className="max-w-xs truncate" title={JSON.stringify(entry.meta ?? {})}>{JSON.stringify(entry.meta ?? {})}</td>
-      </tr>)}</tbody></table>{!loading && audit.length === 0 && <p className="py-4 text-sm text-muted-foreground">Chưa có nhật ký.</p>}</Card>}
+    {(section === 'audit' || section === 'history') && <Card>
+      <TableScrollArea key={section} page={page} label={sectionLabels[section]}>
+        <table className="w-full text-left text-sm">
+          <thead className="sticky top-0 z-10 bg-card"><tr><th>Thời gian</th><th>Người thực hiện</th><th>Hành động</th><th>Đối tượng</th><th>Chi tiết</th></tr></thead>
+          <tbody aria-busy={loading}>{audit.map((entry, index) => <tr key={entry._id ?? `${entry.action}-${index}`} className="border-t border-border">
+            <td>{new Date(entry.createdAt).toLocaleString('vi-VN')}</td><td>{entry.actor?.fullName || entry.actor?.email || <EmptyValue />}</td>
+            <td>{entry.action}</td><td>{entry.targetType} {entry.targetId}</td><td className="max-w-xs truncate" title={JSON.stringify(entry.meta ?? {})}>{JSON.stringify(entry.meta ?? {})}</td>
+          </tr>)}</tbody>
+        </table>
+        {audit.length === 0 && <p className="py-4 text-sm text-muted-foreground">{loading ? 'Đang tải…' : 'Chưa có nhật ký.'}</p>}
+      </TableScrollArea>
+    </Card>}
     {(section === 'logs' || section === 'audit' || section === 'history') && total > 20 && <div className="mt-3 flex items-center gap-3 text-sm">
       <Button type="button" variant="outline" disabled={page === 1} onClick={() => setPage(page - 1)}>Trước</Button>
       Trang {page} / {Math.ceil(total / 20)}

@@ -22,6 +22,7 @@ import { PromptDialog } from '@/components/PromptDialog';
 import { StatusBadge } from '@/components/StatusBadge';
 import { SourceBadge } from '@/components/SourceBadge';
 import { ConceptSelect } from '@/components/ConceptSelect';
+import { QuestionPicker } from '@/components/QuestionPicker';
 import {
   archiveAssessmentConfig,
   createAssessmentConfig,
@@ -133,7 +134,7 @@ function ConfigRecordDialog({ record, onClose, onSaved }: {
   const readOnly = mode === 'view';
   const [title, setTitle] = useState(config?.title ?? '');
   const [concept, setConcept] = useState(config?.concept ?? '');
-  const [questionsCsv, setQuestionsCsv] = useState(config?.questions.join(', ') ?? '');
+  const [questionIds, setQuestionIds] = useState(config?.questions ?? []);
   const [kind, setKind] = useState<AssessmentConfigKind>(config?.kind ?? 'chapter_test');
   const [passScore, setPassScore] = useState(config?.passScore ?? 50);
   const [timeLimitMinutes, setTimeLimitMinutes] = useState(config?.timeLimitMinutes ?? 0);
@@ -159,13 +160,10 @@ function ConfigRecordDialog({ record, onClose, onSaved }: {
     };
   }, [config]);
 
-  // Resolve the typed/pasted question ids to their real records so the difficulty-mix summary,
+  // Resolve question ids so the difficulty-mix summary,
   // "Xem thử" preview and the Xem chi tiết question list all reflect what's actually in the bank.
   useEffect(() => {
-    const ids = questionsCsv
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean);
+    const ids = questionIds;
     if (!ids.length) {
       setSelectedQuestions([]);
       return;
@@ -177,13 +175,10 @@ function ConfigRecordDialog({ record, onClose, onSaved }: {
     return () => {
       cancelled = true;
     };
-  }, [questionsCsv]);
+  }, [questionIds]);
 
   const submit = async () => {
-    const questions = questionsCsv
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean);
+    const questions = questionIds;
     try {
       if (mode === 'edit') {
         await updateAssessmentConfig(config._id, { title, questions, passScore, timeLimitMinutes, kind });
@@ -198,10 +193,6 @@ function ConfigRecordDialog({ record, onClose, onSaved }: {
     }
   };
 
-  const questionIds = questionsCsv
-    .split(',')
-    .map((s) => s.trim())
-    .filter(Boolean);
   const questionMap = new Map(selectedQuestions.map((q) => [q._id, q]));
 
   return (
@@ -229,7 +220,7 @@ function ConfigRecordDialog({ record, onClose, onSaved }: {
               // Backend keeps concept immutable after creation (assessment-config.validation's
               // updateSchema has no concept field) — still shown, just read-only, so Edit never
               // drops a field View/Create both show.
-              <ConceptSelect value={concept} onChange={setConcept} disabled={mode === 'edit'} placeholder="Chọn kiến thức" />
+              <ConceptSelect value={concept} onChange={(value) => { setConcept(value); setQuestionIds([]); }} disabled={mode === 'edit'} placeholder="Chọn kiến thức" />
             )}
           </FormField>
           <FormField label="Loại">
@@ -306,12 +297,13 @@ function ConfigRecordDialog({ record, onClose, onSaved }: {
               </DetailFieldValue>
             ) : (
               <>
-                <textarea
-                  value={questionsCsv}
-                  onChange={(e) => setQuestionsCsv(e.target.value)}
-                  placeholder="Nhập mã câu hỏi"
-                  rows={2}
-                  className="w-full rounded-control border border-input bg-card px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                <QuestionPicker
+                  key={concept}
+                  concept={concept}
+                  selected={questionIds}
+                  selectedDetails={selectedQuestions}
+                  onChange={setQuestionIds}
+                  canManageQuestions={false}
                 />
                 <div className="mt-2 flex items-center justify-between gap-2">
                   <QuestionPreviewPanel questions={selectedQuestions} />

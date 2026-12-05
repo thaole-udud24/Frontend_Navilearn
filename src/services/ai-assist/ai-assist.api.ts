@@ -103,9 +103,9 @@ export async function generateTemplateDraft(input: {
 
 export async function askAi(
   input: AskInput,
-): Promise<{ answer: string; sources: { concept: string; label: string }[] }> {
+): Promise<{ answer: string; sources: { concept?: string; label: string }[]; logId?: string }> {
   const { data } = await request.post<
-    ApiSuccess<{ answer: string; sources: { concept: string; label: string }[] }>
+    ApiSuccess<{ answer: string; sources: { concept?: string; label: string }[]; logId?: string }>
   >('/ai-assist-items/ask', input);
   return data.data;
 }
@@ -118,8 +118,8 @@ export async function explainWrong(input: ExplainWrongInput): Promise<{ explanat
   return data.data;
 }
 
-export async function essayFeedback(input: EssayFeedbackInput): Promise<{ feedback: string }> {
-  const { data } = await request.post<ApiSuccess<{ feedback: string }>>(
+export async function essayFeedback(input: EssayFeedbackInput): Promise<{ feedback: string; logId?: string }> {
+  const { data } = await request.post<ApiSuccess<{ feedback: string; logId?: string }>>(
     '/ai-assist-items/essay-feedback',
     input,
   );
@@ -145,6 +145,10 @@ export async function listAiAssistLogs(filters: AiAssistFilters): Promise<ApiSuc
 
 export async function removeAiAssistLog(id: string): Promise<void> {
   await request.delete(ENDPOINTS.aiAssistItems.detail(id));
+}
+
+export async function removeAllAiAssistLogs(): Promise<void> {
+  await request.delete('/ai-assist-items/history');
 }
 
 export async function rateAiAssistLog(id: string, rating: number, comment?: string): Promise<AiAssistLog> {

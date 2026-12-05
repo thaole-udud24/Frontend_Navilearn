@@ -1,15 +1,16 @@
 import { lazy, Suspense, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
 import { motion, useReducedMotion } from 'framer-motion';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, RefreshCw } from 'lucide-react';
 
 import { AppShell } from '@/layouts/AppShell';
 import { useAuthStore } from '@/hooks/useAuth';
 import { PATHS } from '@/routes/paths';
 import { studentMenu } from '@/config/menu.student';
 import { StatusBadge } from '@/components/StatusBadge';
+import { Button } from '@/components/ui/button';
 import { DataTablePage } from '@/components/DataTablePage';
 import { fadeUp, pickVariants, staggerContainer } from '@/lib/motion';
 
@@ -65,6 +66,7 @@ const SESSION_STATUS_LABEL: Record<string, { status: WeeklySessionRow['status'];
 };
 
 export default function StudentDashboard() {
+  const queryClient = useQueryClient();
   const reduced = useReducedMotion();
   const navigate = useNavigate();
   const logout = useAuthStore((s) => s.logout);
@@ -217,6 +219,11 @@ export default function StudentDashboard() {
           variants={containerVariants}
           className="flex flex-col gap-6"
         >
+          <div className="flex justify-end">
+            <Button type="button" variant="outline" size="sm" onClick={() => void queryClient.refetchQueries({ type: 'active' })}>
+              <RefreshCw className="h-4 w-4" /> Làm mới
+            </Button>
+          </div>
           {/* Bento Row 1: Welcome Hero + Next Best Action */}
           <motion.div variants={itemVariants} className="grid items-stretch gap-5 lg:grid-cols-12">
             <div className="lg:col-span-7">
