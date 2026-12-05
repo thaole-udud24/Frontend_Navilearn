@@ -21,7 +21,7 @@ export interface StudentSubjectFilters {
 }
 
 export type CreateStudentSubjectInput =
-  | { concept: string }
+  | { concept: string; customColor?: string }
   | { customTitle: string; customDescription?: string; customColor?: string };
 
 export interface UpdateStudentSubjectInput {

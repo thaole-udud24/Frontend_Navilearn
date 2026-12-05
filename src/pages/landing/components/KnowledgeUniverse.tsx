@@ -354,7 +354,7 @@ export function KnowledgeUniverse({
             style={{ left: node.x, top: node.y }}
             className={`group absolute z-10 flex items-center gap-2.5 rounded-xl border bg-[var(--surface-card)]/85 px-3 py-2 text-left shadow-sm backdrop-blur-md transition-all duration-300 ${
               isSelected
-                ? '-translate-y-0.5 border-[var(--border-hover)] bg-[var(--surface-card-hover)]/95 shadow-lg shadow-[#4e88d9]/15'
+                ? '-translate-y-0.5 border-[var(--border-hover)] bg-[var(--surface-card-hover)]/95 shadow-lg shadow-[#4e88d9]/15 hover:-translate-y-1 hover:shadow-xl hover:shadow-[#4e88d9]/30'
                 : 'border-[var(--border-primary)] hover:border-[var(--border-hover)] hover:bg-[var(--surface-card-hover)]/90 hover:shadow-md'
             }`}
           >

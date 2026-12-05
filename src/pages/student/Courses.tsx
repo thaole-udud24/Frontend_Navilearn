@@ -107,8 +107,8 @@ const COURSE_CARD_TONE: Record<StatTone, CardTone> = {
   lavender: 'knowledge',
   mint: 'achievement',
   peach: 'progress',
-  blush: 'knowledge',
-  amber: 'learning',
+  blush: 'danger',
+  amber: 'warning',
 };
 
 // Cycle through NaviLearn's academic Blue / Ocean-Teal / Indigo-Knowledge / Sky-Progress palettes
@@ -220,9 +220,9 @@ function CourseCard({
               <DropdownMenuItem onSelect={onView}>
                 <Eye className="h-4 w-4" /> Xem chi tiết
               </DropdownMenuItem>
-              {data.isCustom && <DropdownMenuItem onSelect={onEdit}>
+              <DropdownMenuItem onSelect={onEdit}>
                 <Pencil className="h-4 w-4" /> Chỉnh sửa
-              </DropdownMenuItem>}
+              </DropdownMenuItem>
               <DropdownMenuItem onSelect={onArchive}>
                 <Archive className="h-4 w-4" /> Lưu trữ
               </DropdownMenuItem>
@@ -325,11 +325,12 @@ function PersonalSubjectDialog({ record, enrolledConceptIds, onClose, onSaved }:
   const { mode, subject } = record;
   const sharedConcept = subject && conceptOf(subject);
   const readOnly = mode === 'view';
+  const lockedInfo = readOnly || Boolean(sharedConcept); // môn có sẵn: chỉ đổi được màu
   const pickCatalog = mode === 'create' && record.source === 'catalog';
   const [catalogId, setCatalogId] = useState('');
   const [title, setTitle] = useState(sharedConcept?.name ?? subject?.customTitle ?? '');
   const [description, setDescription] = useState(sharedConcept?.description ?? subject?.customDescription ?? '');
-  const [color, setColor] = useState(subject?.customColor ?? (mode === 'create' ? CUSTOM_COLORS[0].value : ''));
+  const [color, setColor] = useState(subject?.customColor ?? (mode === 'create' && !pickCatalog ? CUSTOM_COLORS[0].value : ''));
   const savedColor = CUSTOM_COLORS.find((option) => option.value === color);
   const alreadyAdded = enrolledConceptIds.includes(catalogId);
   const catalogConcept = useQuery({
@@ -340,9 +341,10 @@ function PersonalSubjectDialog({ record, enrolledConceptIds, onClose, onSaved }:
   const mutation = useMutation({
     mutationFn: () => {
       const fields = { customTitle: title.trim(), customDescription: description.trim() };
-      if (pickCatalog) return addStudentSubject({ concept: catalogId });
+      if (pickCatalog) return addStudentSubject({ concept: catalogId, ...(color ? { customColor: color } : {}) });
       if (mode === 'create') return addStudentSubject({ ...fields, customColor: color });
-      if (mode === 'edit' && !subject.concept) {
+      if (mode === 'edit' && subject.concept) return updateStudentSubject(subject._id, { customColor: color });
+      if (mode === 'edit') {
         return updateStudentSubject(subject._id, {
           ...fields,
           ...(color !== (subject.customColor ?? '') ? { customColor: color } : {}),
@@ -380,27 +382,27 @@ function PersonalSubjectDialog({ record, enrolledConceptIds, onClose, onSaved }:
           placeholder="Chọn môn học"
         /> : <Input
           value={title}
-          readOnly={readOnly}
+          readOnly={lockedInfo}
           onChange={(event) => setTitle(event.target.value)}
-          placeholder={readOnly ? '—' : 'VD: Tự học Photoshop'}
+          placeholder={lockedInfo ? '—' : 'VD: Tự học Photoshop'}
         />}
       </FormField>
       {alreadyAdded && <p role="status" className="text-xs text-muted-foreground">Môn này đã có trong danh sách.</p>}
       <FormField label="Mô tả">
         <textarea
           value={pickCatalog ? catalogConcept.data?.description ?? '' : description}
-          readOnly={pickCatalog || readOnly}
+          readOnly={pickCatalog || lockedInfo}
           onChange={(event) => setDescription(event.target.value)}
           rows={2}
-          placeholder={pickCatalog || readOnly ? '—' : 'Mô tả ngắn (không bắt buộc)'}
+          placeholder={pickCatalog || lockedInfo ? '—' : 'Mô tả ngắn (không bắt buộc)'}
           className="w-full rounded-control border border-input bg-card px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         />
       </FormField>
-      {pickCatalog || readOnly ? (
+      {readOnly ? (
         <FormField label="Màu">
           <span className="flex min-h-10 items-center gap-2 rounded-control border border-input px-3 font-normal">
-            {!pickCatalog && savedColor && <span aria-hidden="true" className={cn('h-4 w-4 shrink-0 rounded-full', savedColor.className)} />}
-            {pickCatalog ? '—' : savedColor?.label ?? (color || '—')}
+            {savedColor && <span aria-hidden="true" className={cn('h-4 w-4 shrink-0 rounded-full', savedColor.className)} />}
+            {savedColor?.label ?? (color || '—')}
           </span>
         </FormField>
       ) : (
@@ -804,7 +806,10 @@ export default function CoursesPage() {
           (g) => toConceptId(g.concept) === conceptId,
         ).length;
         const activePlan = plans.find(
-          (p) => p.status === 'active' && p.sessions.some((sess) => sess.concept === conceptId),
+          (p) =>
+            p.status === 'active' &&
+            (p.sessions.some((sess) => sess.concept === conceptId) ||
+              goals.some((g) => g._id === p.goal && toConceptId(g.concept) === conceptId)),
         );
         const total = activePlan?.sessions.length ?? 0;
         const done = activePlan?.sessions.filter((sess) => sess.status === 'done').length ?? 0;
@@ -889,6 +894,7 @@ export default function CoursesPage() {
   type TodoItem = { id: string; title: string; subjectName: string; due: Date; dueLabel: string };
   const todos = useMemo<TodoItem[]>(() => {
     const now = new Date();
+    const goalById = new Map(goals.map((g) => [g._id, g]));
     const sessionTodos: TodoItem[] = plans
       .filter((p) => p.status === 'active')
       .flatMap((p) =>
@@ -897,7 +903,9 @@ export default function CoursesPage() {
           .map((sess) => ({
             id: sess._id,
             title: `Hoàn thành buổi học: ${sess.title ?? conceptNameById.get(sess.concept) ?? 'Môn học'}`,
-            subjectName: conceptNameById.get(sess.concept) ?? 'Môn học',
+            subjectName:
+              conceptNameById.get(toConceptId(goalById.get(p.goal ?? '')?.concept) ?? '') ??
+              conceptNameById.get(sess.concept) ?? 'Môn học',
             due: new Date(sess.startAt),
             dueLabel: new Date(sess.startAt).toLocaleDateString('vi-VN', {
               day: '2-digit',
@@ -1190,7 +1198,6 @@ export default function CoursesPage() {
                   key: 'edit',
                   label: 'Chỉnh sửa',
                   icon: <Pencil className="h-4 w-4" />,
-                  hidden: (c) => !c.isCustom,
                   onSelect: (c) => setSubjectRecord({ mode: 'edit', subject: c.subject }),
                 },
                 {

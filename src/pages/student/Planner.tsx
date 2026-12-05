@@ -425,8 +425,11 @@ function GoalWizardDialog({
   // questions") but had no required-field gate here, so a blank exam name only surfaced as a raw
   // "Validation failed" toast at the final step — gate it at step 0 instead.
   const score = Number(targetScore);
+  const selfScoreNum = selfReportedScore.trim() === '' ? null : Number(selfReportedScore);
+  const selfScoreError =
+    selfScoreNum !== null && !(selfScoreNum >= 0 && selfScoreNum <= 10) ? 'Điểm hiện tại phải từ 0 đến 10' : null;
   const dailyMinutes = Number(minutesPerDay);
-  const validGoal = !!concept && !!examName.trim() && !!targetScore.trim() && Number.isFinite(score) && score >= 0 && score <= 10;
+  const validGoal = !!concept && !!examName.trim() && !!targetScore.trim() && Number.isFinite(score) && score >= 0 && score <= 10 && !selfScoreError;
   const validSchedule = derivedStudyDays !== null && derivedStudyDays >= 1 && derivedStudyDays <= 180
     && Number.isInteger(dailyMinutes) && dailyMinutes >= 10 && dailyMinutes <= 480;
   const canNext = [
@@ -587,7 +590,9 @@ function GoalWizardDialog({
                     placeholder="Nhập điểm số hiện tại"
                     value={selfReportedScore}
                     onChange={(e) => setSelfReportedScore(e.target.value)}
+                    className={selfScoreError ? 'border-danger' : undefined}
                   />
+                  {selfScoreError && <p className="text-xs text-danger">{selfScoreError}</p>}
                 </div>
               )}
             </>
