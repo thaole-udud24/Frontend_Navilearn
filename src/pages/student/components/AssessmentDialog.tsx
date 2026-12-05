@@ -23,6 +23,7 @@ import {
   submitAssessment,
 } from '@/services/assessment';
 import { assessmentKeys } from '@/services/assessment/queryKeys';
+import { invalidateStudyActivity } from '@/services/account';
 import type { Assessment } from '@/services/assessment/types';
 import { getAssessmentConfig, listRubrics } from '@/services/assessment-config';
 import { getQuestion } from '@/services/question-bank';
@@ -135,6 +136,7 @@ export function AssessmentDialog({
     onSuccess: (graded) => {
       setResult(graded);
       queryClient.invalidateQueries({ queryKey: assessmentKeys.all });
+      void invalidateStudyActivity(queryClient);
       toast('Đã nộp bài, xem kết quả bên dưới');
     },
     onError: () => toast('Nộp bài thất bại, thử lại sau.'),

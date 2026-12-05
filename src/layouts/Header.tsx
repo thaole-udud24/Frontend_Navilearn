@@ -286,6 +286,7 @@ function StreakBadge() {
     queryKey: accountKeys.streak,
     queryFn: getStreak,
     staleTime: 60_000,
+    refetchOnWindowFocus: true,
   });
   const { data: badgesData } = useQuery({
     queryKey: accountKeys.badges,
@@ -319,6 +320,9 @@ function StreakBadge() {
             <DialogTitle>Chuỗi ngày học &amp; Tủ huy hiệu</DialogTitle>
           </DialogHeader>
           <div className="flex flex-col gap-4 py-2">
+            <p className="text-sm text-muted-foreground">
+              Hoàn thành bài học, nộp bài có câu trả lời hoặc ôn một thẻ để tính ngày học. Mỗi ngày được tính một lần theo giờ Việt Nam.
+            </p>
             <div className="grid grid-cols-2 gap-3">
               <div className="rounded-xl border border-amber-foreground/30 bg-amber p-3 text-center">
                 <p className="flex items-center justify-center gap-1.5 text-2xl font-bold text-amber-foreground">
