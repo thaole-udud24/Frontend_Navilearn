@@ -61,6 +61,7 @@ import {
   updateSession,
 } from '@/services/planning';
 import { planningKeys } from '@/services/planning/queryKeys';
+import { invalidateStudyActivity } from '@/services/account';
 import type { Goal, GoalOverlapWarning, Plan, PlanSession } from '@/services/planning/types';
 import { listStudentDocuments, uploadStudentDocument } from '@/services/student-document';
 import type { StudentDocument } from '@/services/student-document/types';
@@ -1497,6 +1498,7 @@ export default function PlannerPage() {
       });
     },
     onSuccess: async (_data, action) => {
+      if (action.type === 'done') void invalidateStudyActivity(queryClient);
       await invalidatePlans();
       if (action.type === 'done') toast.success('Đã hoàn thành buổi học');
       if (action.type === 'cancel') toast.success('Đã hủy buổi học');

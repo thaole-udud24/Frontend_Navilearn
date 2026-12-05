@@ -14,7 +14,7 @@ import { Button } from '@/components/ui/button';
 import { ListSkeleton } from '@/components/ui/skeleton';
 import { getDailyPlan, updateSession } from '@/services/planning';
 import { planningKeys } from '@/services/planning/queryKeys';
-import { accountKeys } from '@/services/account';
+import { invalidateStudyActivity } from '@/services/account';
 import type { DailyTask } from '@/services/planning/types';
 import { SessionQuizDialog } from './components/SessionQuizDialog';
 import { STATUS_STYLE } from './components/RoadmapTree';
@@ -53,9 +53,9 @@ export default function TodayPage() {
   const actionMutation = useMutation({
     mutationFn: (action: { task: DailyTask; status: 'done' | 'cancelled' }) =>
       updateSession(action.task.planId, action.task.sessionId, { status: action.status }),
-    onSuccess: () => {
+    onSuccess: (_session, action) => {
       queryClient.invalidateQueries({ queryKey: planningKeys.all });
-      queryClient.invalidateQueries({ queryKey: accountKeys.streak });
+      if (action.status === 'done') void invalidateStudyActivity(queryClient);
     },
     onError: (err) => toast.error(describeApiError(err, 'Cập nhật buổi học thất bại')),
   });
@@ -219,7 +219,7 @@ export default function TodayPage() {
         onClose={() => setQuizTask(null)}
         onPassed={() => {
           queryClient.invalidateQueries({ queryKey: planningKeys.all });
-          queryClient.invalidateQueries({ queryKey: accountKeys.streak });
+          void invalidateStudyActivity(queryClient);
           setQuizTask(null);
         }}
       />
