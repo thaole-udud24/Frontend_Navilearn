@@ -89,7 +89,7 @@ export function ProfileSection({ variant }: ProfileSectionProps) {
     const current = useAuthStore.getState().user;
     if (current?.id !== next.id) return;
     queryClient.setQueryData(accountKeys.profile, next);
-    setUser({ ...current, fullName: next.fullName, avatarUrl: next.avatarUrl, googleLinked: next.googleLinked });
+    setUser({ ...current, fullName: next.fullName, avatarUrl: next.avatarUrl, googleLinked: next.googleLinked, locale: next.locale });
   };
 
   const saveMutation = useMutation({
