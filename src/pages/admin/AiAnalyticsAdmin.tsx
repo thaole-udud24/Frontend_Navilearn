@@ -95,14 +95,18 @@ export default function AiAnalyticsAdmin() {
             <h2 className="mb-3 text-base font-semibold text-foreground">Lượt gọi AI theo ngày</h2>
             <div className="h-64" role="img" aria-label="Biểu đồ lượt gọi AI và lượt lỗi theo ngày">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={usage.data.days}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                <BarChart data={usage.data.days.map(({ requests, errors, ...day }) => ({
+                  ...day,
+                  successfulRequests: Math.max(0, requests - errors),
+                  errors,
+                }))}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
                   <XAxis dataKey="date" tickFormatter={(date: string) => date.slice(5)} />
                   <YAxis allowDecimals={false} />
                   <Tooltip />
                   <Legend />
-                  <Bar dataKey="requests" name="Lượt gọi" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="errors" name="Lượt lỗi" fill="hsl(var(--danger))" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="successfulRequests" name="Lượt gọi thành công" stackId="calls" fill="var(--brand-primary)" />
+                  <Bar dataKey="errors" name="Lượt lỗi" stackId="calls" fill="var(--status-danger)" />
                 </BarChart>
               </ResponsiveContainer>
             </div>
