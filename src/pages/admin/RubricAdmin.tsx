@@ -21,7 +21,6 @@ import { SourceBadge } from '@/components/SourceBadge';
 import { getConcept } from '@/services/knowledge';
 import {
   createRubric,
-  exportRubrics,
   importRubrics,
   listRubrics,
   updateRubric,
@@ -124,8 +123,8 @@ function RubricRecordDialog({ record, onClose, onSaved }: {
               type="number"
               min={1}
               max={1000}
-              value={totalPoints}
-              onChange={(e) => setTotalPoints(Number(e.target.value))}
+              value={totalPoints || ''}
+              onChange={(e) => setTotalPoints(e.target.value === '' ? 0 : Number(e.target.value))}
               placeholder="Nhập tổng điểm"
               className="w-28"
             />
@@ -177,10 +176,10 @@ function RubricRecordDialog({ record, onClose, onSaved }: {
                     min={0.01}
                     max={100}
                     step={0.01}
-                    value={c.weightPct}
+                    value={c.weightPct || ''}
                     onChange={(e) =>
                       setCriteria(
-                        criteria.map((x, idx) => (idx === i ? { ...x, weightPct: Number(e.target.value) } : x)),
+                        criteria.map((x, idx) => (idx === i ? { ...x, weightPct: e.target.value === '' ? 0 : Number(e.target.value) } : x)),
                       )
                     }
                     placeholder="Nhập % trọng số"
@@ -279,27 +278,8 @@ export default function RubricAdmin() {
         }}
         toolbarActions={[
           {
-            key: 'create',
-            label: 'Tạo rubric mới',
-            onSelect: () => setRecord({ mode: 'create' }),
-          },
-          {
-            key: 'export',
-            label: 'Xuất rubric',
-            onSelect: async () => {
-              const items = await exportRubrics();
-              const blob = new Blob([JSON.stringify(items, null, 2)], { type: 'application/json' });
-              const url = URL.createObjectURL(blob);
-              const a = document.createElement('a');
-              a.href = url;
-              a.download = 'rubric-cham-tu-luan.json';
-              a.click();
-              URL.revokeObjectURL(url);
-            },
-          },
-          {
             key: 'import',
-            label: 'Nhập rubric (dán JSON)',
+            label: 'Nhập dữ liệu',
             onSelect: () => setImportOpen(true),
           },
         ]}
@@ -349,11 +329,11 @@ export default function RubricAdmin() {
         open={importOpen}
         onOpenChange={setImportOpen}
         title="Nhập rubric (JSON)"
-        description="Dán danh sách rubric dạng JSON (mảng object title, concept, criteria...)."
+        description="Dán mảng JSON các rubric (tổng weightPct trong criteria bắt buộc = 100). Mẫu chuẩn: [{ title, concept (ObjectId 24 ký tự), totalPoints, criteria: [{ name, weightPct, description }] }]"
         label="Dữ liệu JSON"
-        placeholder='[{"title": "...", "criteria": []}]'
+        placeholder={'[\n  {\n    "title": "Rubric mẫu",\n    "concept": "<ObjectId kiến thức 24 ký tự>",\n    "totalPoints": 100,\n    "criteria": [\n      { "name": "Tiêu chí 1", "weightPct": 60, "description": "..." },\n      { "name": "Tiêu chí 2", "weightPct": 40, "description": "..." }\n    ]\n  }\n]'}
         multiline
-        rows={6}
+        rows={10}
         required
         confirmLabel="Nhập rubric"
         onConfirm={async (raw) => {

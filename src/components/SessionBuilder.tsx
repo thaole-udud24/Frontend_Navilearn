@@ -108,9 +108,11 @@ function SessionItem({
             type="number"
             min={1}
             max={60}
-            value={step.dayOffset}
-            onChange={(e) => onUpdate({ dayOffset: Number(e.target.value) })}
-            placeholder="Nhập ngày"
+            value={step.dayOffset || ''}
+            onChange={(e) => onUpdate({ dayOffset: e.target.value === '' ? 0 : Number(e.target.value) })}
+            onBlur={() => {
+              if (!step.dayOffset) onUpdate({ dayOffset: 1 });
+            }}
             className="h-7 w-14 px-1.5 text-center"
           />
         </label>
@@ -120,9 +122,11 @@ function SessionItem({
             type="number"
             min={5}
             max={480}
-            value={step.durationMin}
-            onChange={(e) => onUpdate({ durationMin: Number(e.target.value) })}
-            placeholder="Nhập số phút"
+            value={step.durationMin || ''}
+            onChange={(e) => onUpdate({ durationMin: e.target.value === '' ? 0 : Number(e.target.value) })}
+            onBlur={() => {
+              if (!step.durationMin) onUpdate({ durationMin: 30 });
+            }}
             className="h-7 w-16 px-1.5 text-center"
           />
           phút

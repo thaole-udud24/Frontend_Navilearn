@@ -24,7 +24,7 @@ interface ToolbarProps<T> {
   searchPlaceholder: string;
   total: number;
   isFetching: boolean;
-  onRefresh: () => void;
+  onRefresh?: () => void;
   toolbarActions?: ToolbarAction[];
   onExportCsv?: () => void;
   isExportingCsv?: boolean;
@@ -94,17 +94,29 @@ export function Toolbar<T>({
 
         <div className="flex-1" />
 
-        <Button
-          variant="outline"
-          size="icon"
-          className="h-11 w-11 shrink-0"
-          aria-label="Làm mới dữ liệu"
-          onClick={onRefresh}
-        >
-          <RefreshCw className={cn('h-5 w-5', isFetching && 'animate-spin')} />
-        </Button>
+        {onRefresh && (
+          <Button
+            variant="outline"
+            size="icon"
+            className="h-11 w-11 shrink-0"
+            aria-label="Làm mới dữ liệu"
+            onClick={onRefresh}
+          >
+            <RefreshCw className={cn('h-5 w-5', isFetching && 'animate-spin')} />
+          </Button>
+        )}
 
-        {visibleToolbarActions.length > 0 && (
+        {visibleToolbarActions.length === 1 && (
+          <Button
+            variant="outline"
+            className="shrink-0 whitespace-nowrap"
+            onClick={visibleToolbarActions[0].onSelect}
+          >
+            {visibleToolbarActions[0].label}
+          </Button>
+        )}
+
+        {visibleToolbarActions.length > 1 && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="outline" className="shrink-0 whitespace-nowrap uppercase">
