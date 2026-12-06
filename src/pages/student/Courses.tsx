@@ -281,7 +281,7 @@ function CourseCard({
         </div>
       )}
 
-      <div className="relative mt-auto flex items-center justify-between gap-2">
+      <div className="relative mt-auto flex flex-wrap items-center gap-2">
         <Button
           type="button"
           size="sm"
