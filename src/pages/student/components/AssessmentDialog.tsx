@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { CheckCircle2, Flag, XCircle } from 'lucide-react';
+import { CheckCircle2, Flag, Sparkles, XCircle } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { AiAnswer } from '@/components/AiAnswer';
@@ -28,7 +28,7 @@ import type { Assessment } from '@/services/assessment/types';
 import { getAssessmentConfig, listRubrics } from '@/services/assessment-config';
 import { getQuestion } from '@/services/question-bank';
 import type { Question } from '@/services/question-bank/types';
-import { askAi } from '@/services/ai-assist';
+import { askAi, explainWrong } from '@/services/ai-assist';
 import { ReportQuestionIssueButton } from './ReportQuestionIssueButton';
 
 interface AnswerDraft {
@@ -55,6 +55,8 @@ export function AssessmentDialog({
   const [flags, setFlags] = useState<Record<string, boolean>>({});
   const [result, setResult] = useState<Assessment | null>(null);
   const [aiAnswers, setAiAnswers] = useState<Record<string, string>>({});
+  const [explanations, setExplanations] = useState<Record<string, string>>({});
+  const [explainingId, setExplainingId] = useState<string | null>(null);
   const [pendingAiQuestions, setPendingAiQuestions] = useState<Set<string>>(() => new Set());
   const [followUpId, setFollowUpId] = useState<string | null>(null);
   const currentAssessmentId = followUpId ?? assessmentId;
@@ -272,7 +274,36 @@ export function AssessmentDialog({
                   {a.feedback && (
                     <p className="mt-1 text-sm italic text-muted-foreground">Nhận xét AI: {a.feedback}</p>
                   )}
-                  <ReportQuestionIssueButton questionId={a.question} />
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <ReportQuestionIssueButton questionId={a.question} />
+                    {!a.isCorrect && !explanations[a.question] && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={explainingId === a.question}
+                        onClick={async () => {
+                          setExplainingId(a.question);
+                          try {
+                            const res = await explainWrong({ assessmentItemId: view._id, question: a.question });
+                            setExplanations((prev) => ({ ...prev, [a.question]: res.explanation }));
+                          } catch {
+                            toast.error('Không thể tạo giải thích từ AI');
+                          } finally {
+                            setExplainingId(null);
+                          }
+                        }}
+                      >
+                        <Sparkles className="h-3.5 w-3.5" />
+                        {explainingId === a.question ? 'Đang giải thích…' : 'AI giải thích câu sai'}
+                      </Button>
+                    )}
+                  </div>
+                  {explanations[a.question] && (
+                    <div className="mt-2 rounded-control border border-primary/20 bg-primary-soft/40 p-2.5 text-sm">
+                      <AiAnswer text={explanations[a.question]} />
+                    </div>
+                  )}
                 </div>
                 );
               })}

@@ -14,7 +14,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { Award, Download, FileCheck, LineChart as LineChartIcon, Route, Target, TrendingUp } from 'lucide-react';
+import { Award, CheckCircle2, Download, FileCheck, LineChart as LineChartIcon, Route, Target, TrendingUp } from 'lucide-react';
 import type { ColumnDef } from '@tanstack/react-table';
 
 import { AppShell } from '@/layouts/AppShell';
@@ -32,7 +32,7 @@ import { RecordFormDialog } from '@/components/RecordFormDialog';
 import { FormField } from '@/components/DialogForm';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
-import { exportMasteryReport, getMasteryProgressAnalysis, getMasteryTrend, listMasteries, setMasteryGoal } from '@/services/mastery';
+import { exportMasteryReport, getMasteryProgressAnalysis, getMasteryTrend, listMasteries, markContentComplete, setMasteryGoal } from '@/services/mastery';
 import type { Mastery } from '@/services/mastery/types';
 import { listGoals } from '@/services/planning';
 import { useExamReadiness } from './components/ExamReadinessCard';
@@ -520,6 +520,18 @@ export default function MasteryPage() {
               label: 'Xem xu hướng',
               icon: <LineChartIcon className="h-4 w-4" />,
               onSelect: (m) => setTrendTarget(m),
+            },
+            {
+              key: 'complete-content',
+              label: 'Đánh dấu đã học',
+              icon: <CheckCircle2 className="h-4 w-4" />,
+              onSelect: async (m) => {
+                const cid = typeof m.concept === 'string' ? m.concept : m.concept?._id;
+                if (!cid) return;
+                await markContentComplete(cid, 'mastery-review');
+                toast.success('Đã đánh dấu hoàn thành nội dung học');
+                refetch();
+              },
             },
           ] satisfies RowAction<Mastery>[]}
         />

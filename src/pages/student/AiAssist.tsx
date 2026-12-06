@@ -19,6 +19,7 @@ import {
 import { AppShell } from '@/layouts/AppShell';
 import { AiAnswer } from '@/components/AiAnswer';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { PromptDialog } from '@/components/PromptDialog';
 import { SubjectFilterPill } from '@/components/GlobalSubjectFilter';
 import { useAuthStore } from '@/hooks/useAuth';
 import { cleanLogPrompt, getLogTitle, useAiChatStore } from '@/hooks/useAiChatStore';
@@ -74,6 +75,7 @@ export default function AiAssistPage() {
   const [historySearch, setHistorySearch] = useState('');
   const [activeLogId, setActiveLogId] = useState<string | null>(null);
   const [confirmClearAll, setConfirmClearAll] = useState(false);
+  const [reportTarget, setReportTarget] = useState<string | null>(null);
   const [deletingAll, setDeletingAll] = useState(false);
 
   const selectedSubject = useMemo(
@@ -514,27 +516,31 @@ export default function AiAssistPage() {
                       {log.rating ? ` · ${log.rating}/5 ★` : ''}
                     </p>
                   </button>
-                  <div className="mt-2 flex items-center gap-2 opacity-75 group-hover:opacity-100">
-                    <button
-                      type="button"
-                      title="Đánh giá 5 sao"
-                      onClick={async () => {
-                        await rateAiAssistLog(log._id, 5);
-                        toast('Đã đánh giá câu trả lời');
-                        refetchLogs();
-                      }}
-                      className="inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-warning"
-                    >
-                      <Star className="h-3 w-3" /> 5 sao
-                    </button>
+                  <div className="mt-2 flex items-center gap-1.5 opacity-75 group-hover:opacity-100">
+                    <span className="inline-flex items-center gap-0.5 text-[11px] text-muted-foreground">
+                      {[1, 2, 3, 4, 5].map((star) => (
+                        <button
+                          key={star}
+                          type="button"
+                          title={`Đánh giá ${star} sao`}
+                          onClick={async () => {
+                            await rateAiAssistLog(log._id, star);
+                            toast(`Đã đánh giá ${star} sao`);
+                            refetchLogs();
+                          }}
+                          className={cn(
+                            'p-0.5 transition-colors hover:text-warning',
+                            (log.rating ?? 0) >= star ? 'text-warning' : 'text-muted-foreground',
+                          )}
+                        >
+                          <Star className="h-3 w-3" />
+                        </button>
+                      ))}
+                    </span>
                     <button
                       type="button"
                       title="Báo cáo"
-                      onClick={async () => {
-                        await reportAiAssistLog(log._id, 'Nội dung không phù hợp hoặc không chính xác');
-                        toast('Đã gửi báo cáo');
-                        refetchLogs();
-                      }}
+                      onClick={() => setReportTarget(log._id)}
                       className="inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground"
                     >
                       <Flag className="h-3 w-3" /> Báo cáo
@@ -574,13 +580,32 @@ export default function AiAssistPage() {
         confirmLabel={deletingAll ? 'Đang xoá…' : 'Xoá tất cả'}
         onConfirm={handleDeleteAllLogs}
       />
+
+      <PromptDialog
+        open={Boolean(reportTarget)}
+        onOpenChange={(v) => {
+          if (!v) setReportTarget(null);
+        }}
+        title="Báo cáo câu trả lời AI"
+        label="Lý do báo cáo"
+        placeholder="VD: Nội dung chưa chính xác hoặc không phù hợp"
+        confirmLabel="Gửi báo cáo"
+        onConfirm={async (reason) => {
+          if (!reportTarget) return;
+          await reportAiAssistLog(reportTarget, reason.trim() || 'Nội dung không phù hợp hoặc không chính xác');
+          toast.success('Đã gửi báo cáo');
+          setReportTarget(null);
+          refetchLogs();
+        }}
+      />
     </AppShell>
   );
 }
 
-function PracticeCard({ text, options }: { text: string; options: { text: string }[] }) {
+function PracticeCard({ text, options }: { text: string; options: { text: string; isCorrect?: boolean }[] }) {
   const [selected, setSelected] = useState<number | null>(null);
   const [checked, setChecked] = useState(false);
+  const selectedIsCorrect = selected !== null ? Boolean(options[selected]?.isCorrect) : false;
 
   return (
     <div className="flex items-start gap-2">
@@ -595,14 +620,23 @@ function PracticeCard({ text, options }: { text: string; options: { text: string
               key={i}
               className={cn(
                 'flex cursor-pointer items-center gap-2 rounded-control border px-3 py-1.5 text-sm',
-                selected === i ? 'border-primary bg-primary-soft' : 'border-border bg-card',
+                checked && o.isCorrect
+                  ? 'border-success bg-success-soft'
+                  : checked && selected === i && !o.isCorrect
+                    ? 'border-danger bg-danger-soft'
+                    : selected === i
+                      ? 'border-primary bg-primary-soft'
+                      : 'border-border bg-card',
               )}
             >
               <input
                 type="radio"
                 name="practice-option"
                 checked={selected === i}
-                onChange={() => setSelected(i)}
+                onChange={() => {
+                  setSelected(i);
+                  setChecked(false);
+                }}
               />
               <AiAnswer text={o.text} className="text-sm" />
             </label>
@@ -618,8 +652,8 @@ function PracticeCard({ text, options }: { text: string; options: { text: string
           Kiểm tra kết quả
         </Button>
         {checked && (
-          <p className="mt-2 text-xs text-muted-foreground">
-            Đây là câu hỏi luyện tập do AI tạo để tham khảo — đáp án đúng do AI đề xuất, không tính điểm chính thức.
+          <p className={cn('mt-2 text-xs font-medium', selectedIsCorrect ? 'text-success' : 'text-danger')}>
+            {selectedIsCorrect ? 'Chính xác! Bạn đã chọn đúng đáp án.' : 'Chưa đúng — đáp án đúng đã được tô xanh.'}
           </p>
         )}
       </div>
