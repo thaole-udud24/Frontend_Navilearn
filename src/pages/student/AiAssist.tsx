@@ -21,7 +21,7 @@ import { AiAnswer } from '@/components/AiAnswer';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { SubjectFilterPill } from '@/components/GlobalSubjectFilter';
 import { useAuthStore } from '@/hooks/useAuth';
-import { cleanLogPrompt, useAiChatStore } from '@/hooks/useAiChatStore';
+import { cleanLogPrompt, getLogTitle, useAiChatStore } from '@/hooks/useAiChatStore';
 import { useSelectedSubject } from '@/hooks/useSubjectStore';
 import { getSubjectId, getSubjectLabel } from '@/lib/subjectUtils';
 import { PATHS } from '@/routes/paths';
@@ -508,7 +508,7 @@ export default function AiAssistPage() {
                     onClick={() => handleSelectHistory(log)}
                     className="w-full text-left"
                   >
-                    <p className="line-clamp-1 text-xs font-semibold text-foreground">{log.prompt}</p>
+                    <p className="line-clamp-1 text-xs font-semibold text-foreground">{getLogTitle(log)}</p>
                     <p className="mt-1 line-clamp-1 text-[11px] text-muted-foreground">
                       {new Date(log.createdAt).toLocaleDateString('vi-VN')}
                       {log.rating ? ` · ${log.rating}/5 ★` : ''}
@@ -588,7 +588,7 @@ function PracticeCard({ text, options }: { text: string; options: { text: string
         <Bot className="h-4 w-4" />
       </span>
       <div className="w-full max-w-md rounded-2xl border border-border bg-muted/20 p-3.5">
-        <p className="mb-2 text-sm font-medium text-foreground">{text}</p>
+        <AiAnswer text={text} className="mb-2 text-sm font-medium text-foreground" />
         <div className="flex flex-col gap-1.5">
           {options.map((o, i) => (
             <label
@@ -604,7 +604,7 @@ function PracticeCard({ text, options }: { text: string; options: { text: string
                 checked={selected === i}
                 onChange={() => setSelected(i)}
               />
-              {o.text}
+              <AiAnswer text={o.text} className="text-sm" />
             </label>
           ))}
         </div>

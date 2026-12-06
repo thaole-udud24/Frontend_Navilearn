@@ -1156,7 +1156,10 @@ export default function CoursesPage() {
                     c.goalCount === 0
                       ? navigate(`${PATHS.student.planner}?concept=${c.conceptId}`)
                       : c.status === 'active'
-                        ? navigate(c.nextSessionPath ?? PATHS.student.learningRoadmap)
+                        ? (() => {
+                            useSubjectStore.getState().setSelectedSubjectId(c.conceptId ?? c.subject._id);
+                            navigate(PATHS.student.planner);
+                          })()
                         : navigate(PATHS.student.planner),
                 },
                 {
@@ -1211,7 +1214,10 @@ export default function CoursesPage() {
                     c.goalCount === 0
                       ? navigate(`${PATHS.student.planner}?concept=${c.conceptId}`)
                       : c.status === 'active'
-                        ? navigate(c.nextSessionPath ?? PATHS.student.learningRoadmap)
+                        ? (() => {
+                            useSubjectStore.getState().setSelectedSubjectId(c.conceptId ?? c.subject._id);
+                            navigate(PATHS.student.planner);
+                          })()
                         : navigate(PATHS.student.planner)
                   }
                   onViewRoadmap={() => navigate(PATHS.student.goalRoadmap)}

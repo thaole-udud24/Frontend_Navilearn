@@ -12,6 +12,18 @@ export function cleanLogPrompt(prompt: string): string {
   return match ? match[1].trim() : prompt;
 }
 
+const KIND_LABELS: Partial<Record<AiAssistLog['kind'], string>> = {
+  practice_question: 'Câu hỏi luyện tập',
+  generate_question: 'Câu hỏi luyện tập',
+  grade_essay: 'Nhận xét bài tự luận',
+  essay_feedback: 'Nhận xét bài tự luận',
+};
+
+/** Human-readable (Vietnamese) label for a history entry; falls back to the cleaned prompt for Q&A. */
+export function getLogTitle(log: AiAssistLog): string {
+  return KIND_LABELS[log.kind] ?? cleanLogPrompt(log.prompt);
+}
+
 interface AiChatState {
   messages: AiChatMessage[];
   hydratedFromLogs: boolean;

@@ -45,7 +45,6 @@ export function ProfileSection({ variant }: ProfileSectionProps) {
 
   const [fullName, setFullName] = useState('');
   const [learningGoal, setLearningGoal] = useState('');
-  const [locale, setLocale] = useState<'vi' | 'en'>('vi');
   const [timezone, setTimezone] = useState('Asia/Ho_Chi_Minh');
   const [availability, setAvailability] = useState<Record<Weekday, number>>(
     () => Object.fromEntries(WEEKDAYS.map((day) => [day, 0])) as Record<Weekday, number>,
@@ -57,7 +56,6 @@ export function ProfileSection({ variant }: ProfileSectionProps) {
     id: profileId,
     fullName: savedName = '',
     learningGoal: savedGoal = '',
-    locale: savedLocale = 'vi',
     timezone: savedTimezone = 'Asia/Ho_Chi_Minh',
     availability: savedAvailability,
     avatarUrl: savedAvatarUrl,
@@ -68,10 +66,9 @@ export function ProfileSection({ variant }: ProfileSectionProps) {
     if (!profileId || !savedAvailability) return;
     setFullName(savedName ?? '');
     setLearningGoal(savedGoal ?? '');
-    setLocale(savedLocale);
     setTimezone(savedTimezone);
     setAvailability(savedAvailability);
-  }, [profileId, savedAvailability, savedGoal, savedLocale, savedName, savedTimezone]);
+  }, [profileId, savedAvailability, savedGoal, savedName, savedTimezone]);
 
   useEffect(() => {
     if (!profileId) return;
@@ -89,15 +86,15 @@ export function ProfileSection({ variant }: ProfileSectionProps) {
     const current = useAuthStore.getState().user;
     if (current?.id !== next.id) return;
     queryClient.setQueryData(accountKeys.profile, next);
-    setUser({ ...current, fullName: next.fullName, avatarUrl: next.avatarUrl, googleLinked: next.googleLinked, locale: next.locale });
+    setUser({ ...current, fullName: next.fullName, avatarUrl: next.avatarUrl, googleLinked: next.googleLinked });
   };
 
   const saveMutation = useMutation({
     mutationFn: () =>
       updateProfile(
         isStudent
-          ? { fullName, learningGoal, locale, timezone, availability }
-          : { fullName, locale, timezone },
+          ? { fullName, learningGoal, timezone, availability }
+          : { fullName, timezone },
       ),
     onSuccess: (next) => {
       syncAuthUser(next);
@@ -232,18 +229,6 @@ export function ProfileSection({ variant }: ProfileSectionProps) {
           Email
           <Input className="mt-1" value={profile.email} disabled />
         </label>
-        <div className="text-sm">
-          Ngôn ngữ
-          <Select value={locale} onValueChange={(v) => setLocale(v as 'vi' | 'en')}>
-            <SelectTrigger className="mt-1">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="vi">Tiếng Việt</SelectItem>
-              <SelectItem value="en">English</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
         <div className="text-sm">
           Múi giờ
           <Select value={timezone} onValueChange={setTimezone}>

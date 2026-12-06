@@ -191,12 +191,6 @@ export default function StudentKnowledgeStructurePage({
       {/* Toolbar card matching Ảnh 2 */}
       <div className="flex flex-col gap-3 rounded-card border border-border bg-card p-4 shadow-card">
         <div className="flex flex-wrap items-center gap-4">
-          {embedded && <Select value={subjectId} onValueChange={changeSubject}>
-            <SelectTrigger className="w-full sm:w-56" aria-label="Môn trong cấu trúc cá nhân"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              {courses.map((course) => <SelectItem key={course._id} value={course._id}>{subjectLabel(course)}</SelectItem>)}
-            </SelectContent>
-          </Select>}
           <label className="relative block w-full sm:w-72">
             <span className="sr-only">Tìm khái niệm</span>
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />

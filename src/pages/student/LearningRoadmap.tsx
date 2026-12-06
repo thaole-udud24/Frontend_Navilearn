@@ -14,6 +14,7 @@ import {
   Flag,
   Layers,
   ListChecks,
+  Loader2,
   Lock,
   Network,
   Play,
@@ -249,7 +250,9 @@ function StageContentTab({
           <div className="flex flex-wrap gap-1.5">
             {[
               ...new Set(
-                questions!.map((q) => (typeof q.concept === 'string' ? q.concept : q.concept.name)),
+                questions!
+                  .map((q) => (typeof q.concept === 'string' ? q.concept : q.concept?.name))
+                  .filter((n): n is string => Boolean(n)),
               ),
             ].map((name) => (
               <span
@@ -627,10 +630,14 @@ export function RoadmapStagesSection({
   activePlan,
   onOpenTree,
   onCreateRoadmap,
+  isGenerating,
 }: {
   activePlan?: Plan;
   onOpenTree?: (plan: Plan) => void;
   onCreateRoadmap?: () => void;
+  /** AI đang sinh lộ trình cho mục tiêu này (goal vừa kích hoạt hoặc bấm "AI đề xuất") — hiện trạng
+   * thái chờ thay vì để màn "Chưa có lộ trình" trông như đã xong mà không có gì. */
+  isGenerating?: boolean;
 }) {
   const queryClient = useQueryClient();
   const [selectedChapterId, setSelectedChapterId] = useState<string | null>(null);
@@ -780,14 +787,23 @@ export function RoadmapStagesSection({
       {(!activePlan || orderedSessions.length === 0) && (
         <div className="flex min-h-[260px] flex-col items-center justify-center gap-3 rounded-card border border-dashed border-border bg-card p-8 text-center">
           <span className="flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary">
-            <Flag className="h-6 w-6" />
+            {isGenerating ? <Loader2 className="h-6 w-6 animate-spin" /> : <Flag className="h-6 w-6" />}
           </span>
-          <div>
-            <h3 className="text-base font-bold text-foreground">Chưa có lộ trình từng chặng cho mục tiêu này</h3>
-            <p className="mt-1 max-w-md text-xs text-muted-foreground">
-              Hãy bấm “AI đề xuất” hoặc “Tự thiết kế” ở mục tiêu phía trên để tạo các chặng học chi tiết.
-            </p>
-          </div>
+          {isGenerating ? (
+            <div>
+              <h3 className="text-base font-bold text-foreground">AI đang tạo lộ trình…</h3>
+              <p className="mt-1 max-w-md text-xs text-muted-foreground">
+                Có thể mất vài chục giây, chặng học sẽ hiện ra ở đây khi xong.
+              </p>
+            </div>
+          ) : (
+            <div>
+              <h3 className="text-base font-bold text-foreground">Chưa có lộ trình từng chặng cho mục tiêu này</h3>
+              <p className="mt-1 max-w-md text-xs text-muted-foreground">
+                Hãy bấm “AI đề xuất” hoặc “Tự thiết kế” ở mục tiêu phía trên để tạo các chặng học chi tiết.
+              </p>
+            </div>
+          )}
         </div>
       )}
 

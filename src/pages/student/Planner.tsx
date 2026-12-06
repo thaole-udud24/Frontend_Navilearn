@@ -10,6 +10,7 @@ import {
   ChevronRight,
   Clock,
   Flag,
+  Loader2,
   Network,
   PauseCircle,
   PenLine,
@@ -193,6 +194,7 @@ function GoalWizardDialog({
   forceOpen?: boolean;
   onForceOpenHandled?: () => void;
 }) {
+  const { subjects } = useSelectedSubject();
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState(0);
 
@@ -255,7 +257,8 @@ function GoalWizardDialog({
     queryFn: () => getConcept(concept),
     enabled: !!concept,
   });
-  const conceptLabel = conceptDetail?.name ?? '';
+  const matchedCustom = subjects.find((s) => s._id === concept);
+  const conceptLabel = conceptDetail?.name ?? matchedCustom?.customTitle ?? '';
 
   const { data: masteryRes } = useQuery({
     queryKey: ['mastery-for-wizard-all'],
@@ -471,7 +474,17 @@ function GoalWizardDialog({
     onError: (err) => toast.error((err as ApiError).message || 'Tạo mục tiêu thất bại'),
   });
 
-  const canNext = [!!concept, !!startDate && !!deadline && !!minutesPerDay, true, true][step];
+  const todayStr = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
+  const isStartPast = Boolean(startDate && startDate < todayStr);
+  const isDeadlinePast = Boolean(deadline && deadline < todayStr);
+  const isDeadlineBeforeStart = Boolean(startDate && deadline && deadline < startDate);
+
+  const canNext = [
+    !!concept && (examType !== 'other' || examName.trim().length > 0),
+    !!startDate && !!deadline && !!minutesPerDay && !isStartPast && !isDeadlinePast && !isDeadlineBeforeStart,
+    true,
+    true,
+  ][step];
 
   const steps: StepperStep[] = WIZARD_STEPS.map((label, i) => ({
     key: String(i),
@@ -535,6 +548,9 @@ function GoalWizardDialog({
                   <div>
                     <p className="mb-1 text-xs font-medium text-foreground">Tên kỳ thi *</p>
                     <Input placeholder="VD: Kiểm tra định kỳ" value={examName} onChange={(e) => setExamName(e.target.value)} />
+                    {!examName.trim() && (
+                      <p className="mt-1 text-xs text-danger">Tên kỳ thi không được để trống</p>
+                    )}
                   </div>
                 )}
               </div>
@@ -932,7 +948,8 @@ function GoalWizardDialog({
                   Lưu nháp
                 </Button>
                 <Button type="button" disabled={!canNext || mutation.isPending} onClick={() => mutation.mutate()}>
-                  {mutation.isPending ? 'Đang tạo…' : 'Tạo lộ trình'}
+                  {mutation.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
+                  {mutation.isPending ? 'Đang tạo lộ trình bằng AI…' : 'Tạo lộ trình'}
                 </Button>
               </>
             )}
@@ -948,12 +965,21 @@ function GoalWizardDialog({
   );
 }
 
-function SessionForm({ planId, onCreated }: { planId: string; onCreated: () => void }) {
+function SessionForm({ planId, defaultConceptId, onCreated }: { planId: string; defaultConceptId?: string; onCreated: () => void }) {
+  const defaultStart = () => {
+    const d = new Date(Date.now() + 86400000 + 7 * 3600000);
+    return `${d.toISOString().slice(0, 10)}T09:00`;
+  };
+  const { subjects } = useSelectedSubject();
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState('');
-  const [concept, setConcept] = useState('');
-  const [startAt, setStartAt] = useState('');
+  const [concept, setConcept] = useState(defaultConceptId ?? '');
+  const [startAt, setStartAt] = useState(defaultStart);
   const [durationMin, setDurationMin] = useState('45');
+
+  useEffect(() => {
+    if (defaultConceptId) setConcept(defaultConceptId);
+  }, [defaultConceptId]);
 
   const mutation = useMutation({
     mutationFn: () =>
@@ -984,21 +1010,38 @@ function SessionForm({ planId, onCreated }: { planId: string; onCreated: () => v
           <DialogTitle>Thêm buổi học</DialogTitle>
         </DialogHeader>
         <DialogBody className="flex flex-col gap-3">
-          <Input placeholder="Nhập tên buổi học" value={title} onChange={(e) => setTitle(e.target.value)} />
-          <Input
-            placeholder="Nhập mã khái niệm"
-            value={concept}
-            onChange={(e) => setConcept(e.target.value)}
-          />
-          <Input type="datetime-local" value={startAt} onChange={(e) => setStartAt(e.target.value)} placeholder="Nhập thời gian bắt đầu" />
-          <Input
-            type="number"
-            min={5}
-            max={480}
-            value={durationMin}
-            onChange={(e) => setDurationMin(e.target.value)}
-            placeholder="Nhập số phút"
-          />
+          <div>
+            <p className="mb-1 text-xs font-medium text-foreground">Môn học *</p>
+            <Select value={concept} onValueChange={setConcept}>
+              <SelectTrigger><SelectValue placeholder="Chọn môn học" /></SelectTrigger>
+              <SelectContent>
+                {subjects.map((s) => {
+                  const id = (typeof s.concept === 'string' ? s.concept : s.concept?._id) ?? s._id;
+                  const label = (typeof s.concept === 'object' ? s.concept?.name : undefined) ?? 'Môn học';
+                  return <SelectItem key={s._id} value={id}>{label}</SelectItem>;
+                })}
+              </SelectContent>
+            </Select>
+          </div>
+          <div>
+            <p className="mb-1 text-xs font-medium text-foreground">Tên buổi học *</p>
+            <Input placeholder="VD: Ôn tập chương 1" value={title} onChange={(e) => setTitle(e.target.value)} />
+          </div>
+          <div>
+            <p className="mb-1 text-xs font-medium text-foreground">Thời gian bắt đầu *</p>
+            <Input type="datetime-local" value={startAt} onChange={(e) => setStartAt(e.target.value)} />
+          </div>
+          <div>
+            <p className="mb-1 text-xs font-medium text-foreground">Thời lượng (phút) *</p>
+            <Input
+              type="number"
+              min={5}
+              max={480}
+              value={durationMin}
+              onChange={(e) => setDurationMin(e.target.value)}
+              placeholder="45"
+            />
+          </div>
         </DialogBody>
         <DialogFooter>
           <Button type="button" variant="outline" onClick={() => setOpen(false)}>
@@ -1006,7 +1049,7 @@ function SessionForm({ planId, onCreated }: { planId: string; onCreated: () => v
           </Button>
           <Button
             type="button"
-            disabled={!title || !concept || !startAt || mutation.isPending}
+            disabled={!title || !startAt || mutation.isPending}
             onClick={() => mutation.mutate()}
           >
             Thêm
@@ -1495,6 +1538,7 @@ export default function PlannerPage() {
     onSuccess: () => {
       toast.success('Đã xoá mục tiêu');
       refetchGoals();
+      invalidatePlans();
     },
     onError: (err) => toast.error((err as ApiError).message || 'Xoá mục tiêu thất bại'),
     onSettled: () => setDeletingGoal(null),
@@ -1502,7 +1546,8 @@ export default function PlannerPage() {
 
   const pauseGoalMutation = useMutation({
     mutationFn: ({ id, reason }: { id: string; reason?: string }) => pauseGoal(id, { reason }),
-    onSuccess: () => {
+    onSuccess: (_data, variables) => {
+      setSelectedGoalId(variables.id);
       toast.success('Đã tạm dừng mục tiêu');
       refetchGoals();
       setPausingGoal(null);
@@ -1584,7 +1629,7 @@ export default function PlannerPage() {
               setSelectedGoalId(goal._id);
               invalidatePlans();
             }}
-            initialConcept={conceptFromCourses ?? undefined}
+            initialConcept={conceptFromCourses ?? selectedSubjectId ?? undefined}
             forceOpen={!!conceptFromCourses || openGoalFromCourses || wizardTrigger}
             onForceOpenHandled={() => {
               setWizardTrigger(false);
@@ -1809,6 +1854,9 @@ export default function PlannerPage() {
                     disabled={generatePlanMutation.isPending && generatePlanMutation.variables === g._id}
                     onClick={() => generatePlanMutation.mutate(g._id)}
                   >
+                    {generatePlanMutation.isPending && generatePlanMutation.variables === g._id && (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    )}
                     {generatePlanMutation.isPending && generatePlanMutation.variables === g._id
                       ? 'Đang tạo…'
                       : 'AI đề xuất'}
@@ -1855,7 +1903,7 @@ export default function PlannerPage() {
                       </>
                     )}
                   </p>
-                  {g.summary.weakConcepts.length > 0 && (
+                  {(g.summary.weakConcepts?.length ?? 0) > 0 && (
                     <p className="mt-1 text-xs text-muted-foreground">
                       Chủ đề còn yếu: {g.summary.weakConcepts.map((w) => w.name).join(', ')}
                     </p>
@@ -1922,6 +1970,7 @@ export default function PlannerPage() {
           activePlan={selectedGoalPlan}
           onOpenTree={setTreePlan}
           onCreateRoadmap={() => setWizardTrigger(true)}
+          isGenerating={generatePlanMutation.isPending && generatePlanMutation.variables === selectedGoalId}
         />
 
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1931,7 +1980,11 @@ export default function PlannerPage() {
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {activePlan ? (
-              <SessionForm planId={activePlan._id} onCreated={invalidatePlans} />
+              <SessionForm
+                planId={activePlan._id}
+                defaultConceptId={activePlan.sessions?.[0]?.concept ?? selectedSubjectId ?? undefined}
+                onCreated={invalidatePlans}
+              />
             ) : (
               <div className="flex items-center gap-2">
                 <Input

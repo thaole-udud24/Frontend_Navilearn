@@ -4,10 +4,9 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { ChevronDown, GraduationCap } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
-import { useAuthStore } from '@/hooks/useAuth';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
-import { menuLabel, type MenuGroup, type MenuItem } from './types';
+import type { MenuGroup, MenuItem } from './types';
 
 interface SidebarProps {
   groups: MenuGroup[];
@@ -37,10 +36,10 @@ const TOUR_ID_BY_PATH: Record<string, string> = {
   '/student/flashcard-review': 'tour-flashcards',
 };
 
-function MenuLeaf({ item, collapsed, active, english }: { item: MenuItem; collapsed: boolean; active: boolean; english: boolean }) {
+function MenuLeaf({ item, collapsed, active }: { item: MenuItem; collapsed: boolean; active: boolean }) {
   const Icon = item.icon;
   const tourId = item.path ? TOUR_ID_BY_PATH[item.path] : undefined;
-  const label = menuLabel(item, english);
+  const label = item.label;
   // Every leaf renders the same way regardless of any other flag on it — only the route that's
   // actually open gets the "selected" look, so no item ever stands out as its own special case.
   const content = (
@@ -89,9 +88,9 @@ let savedSidebarScrollTop = (() => {
 })();
 const savedMenuOpenState = new Map<string, boolean>();
 
-function MenuParent({ item, collapsed, pathname, english }: { item: MenuItem; collapsed: boolean; pathname: string; english: boolean }) {
+function MenuParent({ item, collapsed, pathname }: { item: MenuItem; collapsed: boolean; pathname: string }) {
   const active = isActive(pathname, item);
-  const label = menuLabel(item, english);
+  const label = item.label;
   const [open, setOpen] = useState(() => active || (savedMenuOpenState.get(item.label) ?? false));
   const Icon = item.icon;
   const reduced = useReducedMotion();
@@ -136,7 +135,7 @@ function MenuParent({ item, collapsed, pathname, english }: { item: MenuItem; co
                 isActive(pathname, child) && 'font-semibold text-primary',
               )}
             >
-              {menuLabel(child, english)}
+              {child.label}
             </Link>
           ))}
         </PopoverContent>
@@ -188,7 +187,7 @@ function MenuParent({ item, collapsed, pathname, english }: { item: MenuItem; co
                       isActive(pathname, child) && 'bg-primary',
                     )}
                   />
-                  <span className="break-words">{menuLabel(child, english)}</span>
+                  <span className="break-words">{child.label}</span>
                 </Link>
               ))}
             </div>
@@ -203,12 +202,10 @@ function SidebarBody({
   groups,
   collapsed,
   pathname,
-  english,
 }: {
   groups: MenuGroup[];
   collapsed: boolean;
   pathname: string;
-  english: boolean;
 }) {
   const navRef = useRef<HTMLElement>(null);
 
@@ -237,20 +234,19 @@ function SidebarBody({
         <div key={group.label ?? gi} className={cn(gi > 0 && 'border-t border-border/70 pt-4')}>
           {group.label && !collapsed && (
             <div className="px-3 pb-2 text-[11px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
-              {menuLabel(group, english)}
+              {group.label}
             </div>
           )}
           <div className="space-y-1">
             {group.items.map((item) =>
               item.children?.length ? (
-                <MenuParent key={item.label} item={item} collapsed={collapsed} pathname={pathname} english={english} />
+                <MenuParent key={item.label} item={item} collapsed={collapsed} pathname={pathname} />
               ) : (
                 <MenuLeaf
                   key={item.label}
                   item={item}
                   collapsed={collapsed}
                   active={isActive(pathname, item)}
-                  english={english}
                 />
               ),
             )}
@@ -273,7 +269,6 @@ export function Sidebar({
   variant = 'light',
 }: SidebarProps) {
   const { pathname } = useLocation();
-  const english = useAuthStore((s) => s.user?.locale === 'en');
   const dark = variant === 'dark';
 
   useEffect(() => {
@@ -311,7 +306,7 @@ export function Sidebar({
         )}
       >
         {header(collapsed)}
-        <SidebarBody groups={groups} collapsed={collapsed} pathname={pathname} english={english} />
+        <SidebarBody groups={groups} collapsed={collapsed} pathname={pathname} />
       </aside>
 
       {/* Mobile drawer */}
@@ -337,7 +332,7 @@ export function Sidebar({
               )}
             >
               {header(false)}
-              <SidebarBody groups={groups} collapsed={false} pathname={pathname} english={english} />
+              <SidebarBody groups={groups} collapsed={false} pathname={pathname} />
             </motion.aside>
           </>
         )}
