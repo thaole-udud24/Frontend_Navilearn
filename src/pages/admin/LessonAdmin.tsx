@@ -67,7 +67,7 @@ function LessonRecordDialog({
   const [objectives, setObjectives] = useState<string[]>(lesson?.objectives ?? []);
   const [theoryContent, setTheoryContent] = useState(lesson?.theoryContent ?? '');
   const [questions, setQuestions] = useState<string[]>(lesson?.questions ?? []);
-  const [estimatedMinutes, setEstimatedMinutes] = useState(lesson?.estimatedMinutes ?? 30);
+  const [estimatedMinutes, setEstimatedMinutes] = useState(String(lesson?.estimatedMinutes ?? 30));
   const [saving, setSaving] = useState(false);
 
   const submit = async () => {
@@ -87,7 +87,7 @@ function LessonRecordDialog({
         objectives,
         theoryContent,
         questions,
-        estimatedMinutes,
+        estimatedMinutes: Number(estimatedMinutes) || 30,
       };
       if (mode === 'create') await createLesson(payload);
       else if (lesson) await updateLesson(lesson._id, payload);
@@ -141,7 +141,7 @@ function LessonRecordDialog({
             min={5}
             max={480}
             value={estimatedMinutes}
-            onChange={(e) => setEstimatedMinutes(Number(e.target.value))}
+            onChange={(e) => setEstimatedMinutes(e.target.value)}
             placeholder="Nhập thời lượng ước tính"
             className="w-28"
           />
