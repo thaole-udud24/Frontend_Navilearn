@@ -1,10 +1,13 @@
 import type { Role } from '@/constants/enums';
 
+export type AccountLocale = 'vi' | 'en';
+
 export interface User {
   id: string;
   email: string;
   fullName: string;
   role: Role;
+  locale?: AccountLocale;
   avatarUrl?: string | null;
   googleLinked?: boolean;
 }

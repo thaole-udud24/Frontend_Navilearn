@@ -4,9 +4,10 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { ChevronDown, GraduationCap } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
+import { useAuthStore } from '@/hooks/useAuth';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
-import type { MenuGroup, MenuItem } from './types';
+import { menuLabel, type MenuGroup, type MenuItem } from './types';
 
 interface SidebarProps {
   groups: MenuGroup[];
@@ -28,23 +29,15 @@ function isActive(pathname: string, item: MenuItem): boolean {
   return item.children?.some((c) => isActive(pathname, c)) ?? false;
 }
 
-const TOUR_ID_BY_PATH: Record<string, string> = {
-  '/student/courses': 'tour-courses',
-  '/student/goals': 'tour-goals',
-  '/student/today': 'tour-today',
-  '/student/practice': 'tour-practice',
-  '/student/flashcard-review': 'tour-flashcards',
-};
-
-function MenuLeaf({ item, collapsed, active }: { item: MenuItem; collapsed: boolean; active: boolean }) {
+function MenuLeaf({ item, collapsed, active, english }: { item: MenuItem; collapsed: boolean; active: boolean; english: boolean }) {
   const Icon = item.icon;
-  const tourId = item.path ? TOUR_ID_BY_PATH[item.path] : undefined;
+  const label = menuLabel(item, english);
   // Every leaf renders the same way regardless of any other flag on it — only the route that's
   // actually open gets the "selected" look, so no item ever stands out as its own special case.
   const content = (
     <Link
       to={item.path ?? '#'}
-      data-tour-id={tourId}
+      aria-label={collapsed ? label : undefined}
       className={cn(
         'flex min-h-11 items-center gap-3 rounded-control px-3 py-2 text-[15px] leading-snug transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
         collapsed && 'justify-center px-0',
@@ -61,7 +54,7 @@ function MenuLeaf({ item, collapsed, active }: { item: MenuItem; collapsed: bool
         ) : (
           <Icon className="h-5 w-5 shrink-0" />
         ))}
-      {!collapsed && <span className="min-w-0 break-words">{item.label}</span>}
+      {!collapsed && <span className="min-w-0 break-words">{label}</span>}
     </Link>
   );
 
@@ -70,7 +63,7 @@ function MenuLeaf({ item, collapsed, active }: { item: MenuItem; collapsed: bool
     <Tooltip delayDuration={200}>
       <TooltipTrigger asChild>{content}</TooltipTrigger>
       <TooltipContent side="right" className="tw-scope">
-        {item.label}
+        {label}
       </TooltipContent>
     </Tooltip>
   );
@@ -86,17 +79,12 @@ let savedSidebarScrollTop = (() => {
 })();
 const savedMenuOpenState = new Map<string, boolean>();
 
-function MenuParent({ item, collapsed, pathname }: { item: MenuItem; collapsed: boolean; pathname: string }) {
+function MenuParent({ item, collapsed, pathname, english }: { item: MenuItem; collapsed: boolean; pathname: string; english: boolean }) {
   const active = isActive(pathname, item);
+  const label = menuLabel(item, english);
   const [open, setOpen] = useState(() => active || (savedMenuOpenState.get(item.label) ?? false));
   const Icon = item.icon;
   const reduced = useReducedMotion();
-  const parentTourId =
-    item.label === 'Mục tiêu ôn thi'
-      ? 'tour-goals'
-      : item.label === 'Luyện tập'
-        ? 'tour-practice'
-        : undefined;
 
   const toggleOpen = () => {
     setOpen((prev) => {
@@ -112,7 +100,7 @@ function MenuParent({ item, collapsed, pathname }: { item: MenuItem; collapsed: 
         <PopoverTrigger asChild>
           <button
             type="button"
-            aria-label={item.label}
+            aria-label={label}
             className={cn(
               'flex h-11 w-full items-center justify-center rounded-control',
               active ? 'bg-primary text-primary-foreground' : 'text-foreground hover:bg-muted',
@@ -122,7 +110,7 @@ function MenuParent({ item, collapsed, pathname }: { item: MenuItem; collapsed: 
           </button>
         </PopoverTrigger>
         <PopoverContent side="right" align="start" className="tw-scope w-56 p-2">
-          <div className="mb-1 px-2 text-sm font-semibold text-foreground">{item.label}</div>
+          <div className="mb-1 px-2 text-sm font-semibold text-foreground">{label}</div>
           {item.children?.map((child) => (
             <Link
               key={child.label}
@@ -132,7 +120,7 @@ function MenuParent({ item, collapsed, pathname }: { item: MenuItem; collapsed: 
                 isActive(pathname, child) && 'font-semibold text-primary',
               )}
             >
-              {child.label}
+              {menuLabel(child, english)}
             </Link>
           ))}
         </PopoverContent>
@@ -146,14 +134,13 @@ function MenuParent({ item, collapsed, pathname }: { item: MenuItem; collapsed: 
         type="button"
         onClick={toggleOpen}
         aria-expanded={open}
-        data-tour-id={parentTourId}
         className={cn(
           'flex min-h-11 w-full items-center gap-3 rounded-control px-3 py-2 text-[15px] leading-snug transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
           active ? 'bg-muted/60 font-semibold text-foreground' : 'text-foreground hover:bg-muted',
         )}
       >
         {Icon && <Icon className="h-5 w-5 shrink-0" />}
-        <span className="min-w-0 flex-1 break-words text-left">{item.label}</span>
+        <span className="min-w-0 flex-1 break-words text-left">{label}</span>
         <motion.span animate={{ rotate: open ? 180 : 0 }} transition={{ duration: reduced ? 0 : 0.2 }}>
           <ChevronDown className="h-4 w-4" />
         </motion.span>
@@ -184,7 +171,7 @@ function MenuParent({ item, collapsed, pathname }: { item: MenuItem; collapsed: 
                       isActive(pathname, child) && 'bg-primary',
                     )}
                   />
-                  <span className="break-words">{child.label}</span>
+                  <span className="break-words">{menuLabel(child, english)}</span>
                 </Link>
               ))}
             </div>
@@ -199,10 +186,12 @@ function SidebarBody({
   groups,
   collapsed,
   pathname,
+  english,
 }: {
   groups: MenuGroup[];
   collapsed: boolean;
   pathname: string;
+  english: boolean;
 }) {
   const navRef = useRef<HTMLElement>(null);
 
@@ -231,19 +220,20 @@ function SidebarBody({
         <div key={group.label ?? gi} className={cn(gi > 0 && 'border-t border-border/70 pt-4')}>
           {group.label && !collapsed && (
             <div className="px-3 pb-2 text-[11px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
-              {group.label}
+              {menuLabel(group, english)}
             </div>
           )}
           <div className="space-y-1">
             {group.items.map((item) =>
               item.children?.length ? (
-                <MenuParent key={item.label} item={item} collapsed={collapsed} pathname={pathname} />
+                <MenuParent key={item.label} item={item} collapsed={collapsed} pathname={pathname} english={english} />
               ) : (
                 <MenuLeaf
                   key={item.label}
                   item={item}
                   collapsed={collapsed}
                   active={isActive(pathname, item)}
+                  english={english}
                 />
               ),
             )}
@@ -266,6 +256,7 @@ export function Sidebar({
   variant = 'light',
 }: SidebarProps) {
   const { pathname } = useLocation();
+  const english = useAuthStore((s) => s.user?.locale === 'en');
   const dark = variant === 'dark';
 
   useEffect(() => {
@@ -303,7 +294,7 @@ export function Sidebar({
         )}
       >
         {header(collapsed)}
-        <SidebarBody groups={groups} collapsed={collapsed} pathname={pathname} />
+        <SidebarBody groups={groups} collapsed={collapsed} pathname={pathname} english={english} />
       </aside>
 
       {/* Mobile drawer */}
@@ -329,7 +320,7 @@ export function Sidebar({
               )}
             >
               {header(false)}
-              <SidebarBody groups={groups} collapsed={false} pathname={pathname} />
+              <SidebarBody groups={groups} collapsed={false} pathname={pathname} english={english} />
             </motion.aside>
           </>
         )}

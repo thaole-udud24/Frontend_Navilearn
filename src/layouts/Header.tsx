@@ -19,11 +19,12 @@ import {
 } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
+import { useAuthContext } from '@/contexts/AuthContext';
 import { useAuthStore } from '@/hooks/useAuth';
 import { studentMenu } from '@/config/menu.student';
 import { adminMenu } from '@/config/menu.admin';
-import { useAuthContext } from '@/contexts/AuthContext';
 import { PATHS } from '@/routes/paths';
+import { menuLabel } from './types';
 import { assetUrl } from '@/utils/assetUrl';
 import { resolveNotificationLink } from '@/utils/notificationLink';
 import { ThemeToggle } from '@/components/ThemeToggle';
@@ -209,20 +210,23 @@ function AvatarMenu({
   const initial = displayName.trim().charAt(0).toUpperCase();
   const avatar = assetUrl(user?.avatarUrl);
   const isAdmin = user?.role === 'admin';
+  const english = user?.locale === 'en';
+  const displayRole = english ? (isAdmin ? 'Administrator' : 'Student') : roleLabel;
   const profilePath = isAdmin ? PATHS.admin.profile : PATHS.student.profile;
   const passwordPath = isAdmin ? PATHS.admin.changePassword : PATHS.student.changePassword;
   const handleLogout = () => {
     logoutWithFarewell(onLogout ?? (() => {
       logout();
-      navigate(PATHS.login);
+      navigate(PATHS.login, { replace: true });
     }));
   };
+
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <button
           type="button"
-          aria-label="Tài khoản"
+          aria-label={english ? 'Account' : 'Tài khoản'}
           data-testid="header-avatar-menu"
           className="flex h-10 shrink-0 items-center gap-2 rounded-full py-0.5 pl-0.5 pr-1.5 transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:pr-2.5"
         >
@@ -231,7 +235,7 @@ function AvatarMenu({
           </span>
           <span className="hidden max-w-[160px] text-left md:block">
             <span className="block truncate text-sm font-semibold leading-tight text-foreground">{displayName}</span>
-            <span className="block truncate text-[11px] leading-tight text-muted-foreground">{roleLabel}</span>
+            <span className="block truncate text-[11px] leading-tight text-muted-foreground">{displayRole}</span>
           </span>
           <ChevronDown className="hidden h-4 w-4 text-muted-foreground sm:block" />
         </button>
@@ -241,26 +245,26 @@ function AvatarMenu({
         <div className="px-2.5 py-2">
           <p className="truncate text-sm font-semibold text-foreground">{displayName}</p>
           {user?.email && <p className="truncate text-xs text-muted-foreground">{user.email}</p>}
-          <p className="mt-0.5 text-[11px] font-medium text-primary">{roleLabel}</p>
+          <p className="mt-0.5 text-[11px] font-medium text-primary">{displayRole}</p>
         </div>
         <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={() => navigate(profilePath)}>
-          <User className="h-4 w-4" /> Hồ sơ cá nhân
+          <User className="h-4 w-4" /> {english ? 'Profile' : 'Hồ sơ cá nhân'}
         </DropdownMenuItem>
         {!isAdmin && (
           <DropdownMenuItem onSelect={() => navigate(PATHS.student.settings)}>
-            <Settings className="h-4 w-4" /> Cài đặt tài khoản
+            <Settings className="h-4 w-4" /> {english ? 'Account settings' : 'Cài đặt tài khoản'}
           </DropdownMenuItem>
         )}
         <DropdownMenuItem onSelect={() => navigate(passwordPath)}>
-          <KeyRound className="h-4 w-4" /> Đổi mật khẩu
+          <KeyRound className="h-4 w-4" /> {english ? 'Change password' : 'Đổi mật khẩu'}
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={() => navigate('/')}>
-          <Home className="h-4 w-4" /> Về trang chủ
+          <Home className="h-4 w-4" /> {english ? 'Back to homepage' : 'Về trang chủ'}
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem className="text-danger focus:text-danger" onSelect={handleLogout}>
-          <LogOut className="h-4 w-4" /> Đăng xuất
+          <LogOut className="h-4 w-4" /> {english ? 'Sign out' : 'Đăng xuất'}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -388,6 +392,7 @@ function SidebarToggles({
   onMobileMenuClick: () => void;
   onBanner?: boolean;
 }) {
+  const english = useAuthStore((state) => state.user?.locale === 'en');
   const base =
     'h-9 w-9 shrink-0 items-center justify-center rounded-control focus-visible:outline-none focus-visible:ring-2';
   const tone = onBanner
@@ -398,13 +403,13 @@ function SidebarToggles({
       {/* Exactly one hamburger per breakpoint: collapse on desktop, drawer on mobile/tablet. */}
       <button
         type="button"
-        aria-label="Thu gọn / mở rộng thanh điều hướng"
+        aria-label={english ? 'Toggle navigation sidebar' : 'Thu gọn / mở rộng thanh điều hướng'}
         onClick={onToggleSidebar}
         className={cn(base, tone, 'hidden lg:flex')}
       >
         <Menu className="h-5 w-5" />
       </button>
-      <button type="button" aria-label="Mở menu" onClick={onMobileMenuClick} className={cn(base, tone, 'flex lg:hidden')}>
+      <button type="button" aria-label={english ? 'Open menu' : 'Mở menu'} onClick={onMobileMenuClick} className={cn(base, tone, 'flex lg:hidden')}>
         <Menu className="h-5 w-5" />
       </button>
     </>
@@ -414,6 +419,7 @@ function SidebarToggles({
 function HeaderQuickSearch() {
   const navigate = useNavigate();
   const user = useAuthStore((state) => state.user);
+  const english = user?.locale === 'en';
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState(false);
 
@@ -421,16 +427,17 @@ function HeaderQuickSearch() {
     const groups = user?.role === 'admin' ? adminMenu : studentMenu;
     const flat: { label: string; group: string; path: string }[] = [];
     groups.forEach((g) => {
-      const groupName = g.label ?? 'Chung';
+      const groupName = menuLabel(g, english) || (english ? 'General' : 'Chung');
       g.items.forEach((item) => {
-        if (item.path) flat.push({ label: item.label, group: groupName, path: item.path });
+        const label = menuLabel(item, english);
+        if (item.path) flat.push({ label, group: groupName, path: item.path });
         item.children?.forEach((child) => {
-          if (child.path) flat.push({ label: child.label, group: item.label, path: child.path });
+          if (child.path) flat.push({ label: menuLabel(child, english), group: label, path: child.path });
         });
       });
     });
     return flat;
-  }, [user?.role]);
+  }, [user?.role, english]);
 
   const matches = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -449,7 +456,7 @@ function HeaderQuickSearch() {
   return (
     <div className="relative hidden w-full max-w-md md:block">
       <label className="relative block w-full">
-        <span className="sr-only">Tìm kiếm trang hoặc tính năng</span>
+        <span className="sr-only">{english ? 'Search pages or features' : 'Tìm kiếm trang hoặc tính năng'}</span>
         <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
         <input
           type="search"
@@ -469,13 +476,13 @@ function HeaderQuickSearch() {
               goTo(matches[0].path);
             }
           }}
-          placeholder="Tìm nhanh trang, tính năng..."
+          placeholder={english ? 'Search pages and features…' : 'Tìm nhanh trang, tính năng...'}
           className="h-10 w-full rounded-control border border-input bg-background pl-10 pr-9 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         />
         {query && (
           <button
             type="button"
-            aria-label="Xoá tìm kiếm"
+            aria-label={english ? 'Clear search' : 'Xoá tìm kiếm'}
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => setQuery('')}
             className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:text-foreground"
@@ -488,7 +495,7 @@ function HeaderQuickSearch() {
       {open && query.trim().length > 0 && (
         <div className="absolute left-0 right-0 top-full z-50 mt-1.5 overflow-hidden rounded-card border border-border bg-card shadow-card">
           {matches.length === 0 ? (
-            <p className="px-3.5 py-3 text-xs text-muted-foreground">Không tìm thấy trang phù hợp.</p>
+            <p className="px-3.5 py-3 text-xs text-muted-foreground">{english ? 'No matching pages.' : 'Không tìm thấy trang phù hợp.'}</p>
           ) : (
             <ul className="max-h-64 overflow-y-auto py-1">
               {matches.map((item) => (

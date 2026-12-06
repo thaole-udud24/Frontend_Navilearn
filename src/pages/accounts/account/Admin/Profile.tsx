@@ -1,3 +1,4 @@
+import { useAuthStore } from '@/hooks/useAuth';
 import { AppearanceSection } from '../components/AppearanceSection';
 import { ProfileSection } from '../components/ProfileSection';
 
@@ -6,12 +7,15 @@ import { ProfileSection } from '../components/ProfileSection';
  *  Card 2 — Giao diện sáng/tối.
  *  Trang được mount bên trong AdminAppShellLayout (router đã wrap AppShell). */
 export default function AdminProfilePage() {
+  const english = useAuthStore((s) => s.user?.locale === 'en');
   return (
     <div className="mx-auto flex max-w-4xl flex-col gap-6">
       {/* Tiêu đề trang */}
       <div>
-        <h1 className="text-xl font-bold text-foreground">Hồ sơ quản trị viên</h1>
-        <p className="mt-1 text-sm text-muted-foreground">Cập nhật ảnh đại diện, ngôn ngữ và múi giờ.</p>
+        <h1 className="text-xl font-bold text-foreground">{english ? 'Administrator profile' : 'Hồ sơ quản trị viên'}</h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          {english ? 'Update your profile picture, menu language, and time zone.' : 'Cập nhật ảnh đại diện, ngôn ngữ menu và múi giờ.'}
+        </p>
       </div>
 
       {/* Card 1 — Hồ sơ */}
