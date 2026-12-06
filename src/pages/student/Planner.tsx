@@ -222,7 +222,6 @@ function GoalWizardDialog({
   const [docSearch, setDocSearch] = useState('');
 
   const [placementAttemptId, setPlacementAttemptId] = useState<string | null>(null);
-  const [skipBaseline, setSkipBaseline] = useState(false);
   const [draftId, setDraftId] = useState<string | null>(null);
 
   // B2: the student's single open draft (if any) — used both for the "Tiếp tục thiết lập" resume
@@ -840,20 +839,9 @@ function GoalWizardDialog({
                         type="button"
                         size="sm"
                         disabled={placementMutation.isPending}
-                        onClick={() => {
-                          setSkipBaseline(false);
-                          placementMutation.mutate();
-                        }}
+                        onClick={() => placementMutation.mutate()}
                       >
                         Làm bài test nhanh (15 câu, ~15 phút)
-                      </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant={skipBaseline ? 'secondary' : 'outline'}
-                        onClick={() => setSkipBaseline((v) => !v)}
-                      >
-                        Bỏ qua — dùng mức mặc định
                       </Button>
                     </div>
 
@@ -1371,8 +1359,8 @@ export default function PlannerPage() {
   const [examResultScore, setExamResultScore] = useState('');
   const [closingNote, setClosingNote] = useState('');
   const [newPlanTitle, setNewPlanTitle] = useState('');
-  const [quizSessionId, setQuizSessionId] = useState<string | null>(null);
-  const [treePlan, setTreePlan] = useState<Plan | null>(null);
+  const [quizSession, setQuizSession] = useState<{ planId: string; sessionId: string } | null>(null);
+  const [treePlanId, setTreePlanId] = useState<string | null>(null);
   const [selectedGoalId, setSelectedGoalId] = useState<string | null>(null);
   const [shortfall, setShortfall] = useState<ReplanShortfall | null>(null);
   const [wizardTrigger, setWizardTrigger] = useState(false);
@@ -1390,6 +1378,8 @@ export default function PlannerPage() {
     queryFn: () => listPlans({ limit: 20, subjectId: selectedSubjectId ?? undefined }),
   });
   const plans = plansRes?.data ?? [];
+  const treePlan = plans.find((p) => p._id === treePlanId);
+  const quizPlan = plans.find((p) => p._id === quizSession?.planId);
   const activePlan = plans.find((p) => p.status === 'active');
   const proposedPlans = plans.filter((p) => p.status === 'proposed');
 
@@ -1490,14 +1480,16 @@ export default function PlannerPage() {
   });
 
   const sessionActionMutation = useMutation({
-    mutationFn: async (action: { type: 'done' | 'cancel' | 'remove'; sessionId: string }) => {
-      if (!activePlan) throw new Error('No active plan');
-      if (action.type === 'remove') return removeSession(activePlan._id, action.sessionId);
-      await updateSession(activePlan._id, action.sessionId, {
+    mutationFn: async (action: { type: 'done' | 'cancel' | 'remove'; planId: string; sessionId: string }) => {
+      if (action.type === 'remove') return removeSession(action.planId, action.sessionId);
+      await updateSession(action.planId, action.sessionId, {
         status: action.type === 'done' ? 'done' : 'cancelled',
       });
     },
-    onSuccess: () => invalidatePlans(),
+    onSuccess: async (_data, action) => {
+      await invalidatePlans();
+      if (action.type === 'remove') toast.success('Xóa buổi học thành công');
+    },
     onError: (err) => toast.error((err as ApiError).message || 'Cập nhật buổi học thất bại'),
   });
 
@@ -1818,7 +1810,7 @@ export default function PlannerPage() {
                     size="sm"
                     className="h-7 border-primary/20 bg-primary/10 px-2.5 text-xs font-semibold text-primary hover:bg-primary/20"
                     onClick={() => {
-                      if (selectedGoalPlan) setTreePlan(selectedGoalPlan);
+                      if (selectedGoalPlan) setTreePlanId(selectedGoalPlan._id);
                       else navigate(`${PATHS.student.knowledgeMap}?subject=${typeof g.concept === 'string' ? g.concept : g.concept._id}&mode=tree`);
                     }}
                   >
@@ -1968,7 +1960,7 @@ export default function PlannerPage() {
         {/* Khối Lộ trình từng chặng (gộp trực tiếp từ LearningRoadmap) */}
         <RoadmapStagesSection
           activePlan={selectedGoalPlan}
-          onOpenTree={setTreePlan}
+          onOpenTree={(plan) => setTreePlanId(plan._id)}
           onCreateRoadmap={() => setWizardTrigger(true)}
           isGenerating={generatePlanMutation.isPending && generatePlanMutation.variables === selectedGoalId}
         />
@@ -2021,7 +2013,7 @@ export default function PlannerPage() {
         )}
       </div>
 
-      <Dialog open={!!treePlan} onOpenChange={(v) => !v && setTreePlan(null)}>
+      <Dialog open={!!treePlan} onOpenChange={(v) => !v && setTreePlanId(null)}>
         <DialogContent expandable size="lg" className="tw-scope">
           <DialogHeader>
             <DialogTitle>Sơ đồ cây lộ trình — {treePlan?.title ?? ''}</DialogTitle>
@@ -2030,16 +2022,18 @@ export default function PlannerPage() {
             {treePlan && (
               <RoadmapTree
                 sessions={treePlan.sessions}
-                onSessionAction={(action) => sessionActionMutation.mutate(action)}
+                onSessionAction={treePlan.status === 'active' && !sessionActionMutation.isPending
+                  ? (action) => sessionActionMutation.mutate({ ...action, planId: treePlan._id })
+                  : undefined}
                 onStartQuiz={(sessionId) => {
-                  setTreePlan(null);
-                  setQuizSessionId(sessionId);
+                  setTreePlanId(null);
+                  setQuizSession({ planId: treePlan._id, sessionId });
                 }}
               />
             )}
           </DialogBody>
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setTreePlan(null)}>
+            <Button type="button" variant="outline" onClick={() => setTreePlanId(null)}>
               Đóng
             </Button>
           </DialogFooter>
@@ -2141,15 +2135,15 @@ export default function PlannerPage() {
         </DialogContent>
       </Dialog>
 
-      {activePlan && (
+      {quizPlan && quizSession && (
         <SessionQuizDialog
-          planId={activePlan._id}
-          sessionId={quizSessionId}
-          questionIds={activePlan.sessions.find((s) => s._id === quizSessionId)?.questions ?? []}
-          onClose={() => setQuizSessionId(null)}
+          planId={quizPlan._id}
+          sessionId={quizSession.sessionId}
+          questionIds={quizPlan.sessions.find((s) => s._id === quizSession.sessionId)?.questions ?? []}
+          onClose={() => setQuizSession(null)}
           onPassed={() => {
-            sessionActionMutation.mutate({ type: 'done', sessionId: quizSessionId! });
-            setQuizSessionId(null);
+            sessionActionMutation.mutate({ type: 'done', ...quizSession });
+            setQuizSession(null);
           }}
         />
       )}
