@@ -4,7 +4,6 @@ import {
   CheckSquare,
   FileText,
   Home,
-  LayoutGrid,
   Layers,
   LifeBuoy,
   Network,
@@ -70,8 +69,7 @@ export const studentMenu: MenuGroup[] = [
   {
     label: 'Tài nguyên', labelEn: 'Resources',
     items: [
-      { label: 'Tài liệu học tập', labelEn: 'Study materials', icon: FileText, path: PATHS.student.resources, roles: ['student'] },
-      { label: 'Tài nguyên khoá', labelEn: 'Course resources', icon: LayoutGrid, path: PATHS.student.courseResources, roles: ['student'] },
+      { label: 'Tài nguyên chung', labelEn: 'Shared resources', icon: FileText, path: PATHS.student.resources, roles: ['student'] },
     ],
   },
   {
