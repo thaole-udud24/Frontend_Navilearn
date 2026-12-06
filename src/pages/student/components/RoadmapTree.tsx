@@ -196,6 +196,10 @@ export function RoadmapTree({ sessions, readOnly = false, onSessionAction, onSta
                       >
                         Hủy
                       </Button>
+                    </div>
+                  )}
+                  {!isLocked && !readOnly && s.status === 'cancelled' && onSessionAction && (
+                    <div className="mt-2 flex gap-1.5 border-t border-border pt-2">
                       <Button
                         type="button"
                         variant="ghost"
