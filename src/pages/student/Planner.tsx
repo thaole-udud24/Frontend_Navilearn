@@ -533,7 +533,7 @@ function GoalWizardDialog({
                 </div>
                 {examType === 'other' && (
                   <div>
-                    <p className="mb-1 text-xs font-medium text-foreground">Tên kỳ thi (tùy chọn)</p>
+                    <p className="mb-1 text-xs font-medium text-foreground">Tên kỳ thi *</p>
                     <Input placeholder="VD: Kiểm tra định kỳ" value={examName} onChange={(e) => setExamName(e.target.value)} />
                   </div>
                 )}
